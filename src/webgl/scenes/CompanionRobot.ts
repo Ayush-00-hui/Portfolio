@@ -79,7 +79,7 @@ export class CompanionRobot {
       this.robotRoot.add(gltf.scene);
     });
 
-    this.robotRoot.scale.setScalar(1.35);
+    this.robotRoot.scale.setScalar(2.05);
     this.group.add(this.robotRoot);
 
     this.drawOLED(0);

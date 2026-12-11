@@ -1,22 +1,18 @@
 import './styles/main.css';
-import gsap from 'gsap';
 import {
   CASE_STUDIES,
   CERTIFICATIONS,
-  DESI_HIPHOP_TRACKS,
   EXPERIENCE,
   IDENTITY,
   TECHNICAL_SKILLS,
 } from './data/theOtherSideData';
-import { NexusEngine } from './webgl/NexusEngine';
+import { MUSIC_CONFIG } from './data/musicConfig';
+import { CatVibeCanvas } from './ui/CatVibeCanvas';
+import { NexusEngine, type ActiveStageId } from './webgl/NexusEngine';
+import type { TerritoryViewMode } from './webgl/scenes/TerritoryRunnerScene';
 import type { RobotExpression } from './webgl/scenes/CompanionRobot';
 
 function renderStaticContent(): void {
-  const whoBody = document.getElementById('who-body');
-  const whoMeta = document.getElementById('who-meta');
-  if (whoBody) whoBody.textContent = IDENTITY.whoAmI;
-  if (whoMeta) whoMeta.textContent = IDENTITY.whoMeta;
-
   const expList = document.getElementById('exp-list');
   if (expList) {
     expList.innerHTML = EXPERIENCE.map(
@@ -58,12 +54,11 @@ function setupTerritoryDraw(engine: NexusEngine | null, updateArea: (a: number) 
   if (!ctx) return;
 
   const pts: { x: number; y: number }[] = [];
-
   const redraw = () => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.strokeStyle = 'rgba(244,241,234,0.08)';
-    for (let x = 0; x < canvas.width; x += 38) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
-    for (let y = 0; y < canvas.height; y += 34) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+    for (let x = 0; x < canvas.width; x += 36) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+    for (let y = 0; y < canvas.height; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
 
     if (pts.length > 0) {
       ctx.beginPath();
@@ -96,15 +91,11 @@ function setupTerritoryDraw(engine: NexusEngine | null, updateArea: (a: number) 
         ((p.x / canvas.width) - 0.5) * 7.5,
         ((p.y / canvas.height) - 0.5) * 7.5,
       ]);
-      const area = engine.extrudeCustomPolygon(worldCoords);
-      updateArea(area);
+      updateArea(engine.extrudeCustomPolygon(worldCoords));
     }
   });
 
-  clearBtn?.addEventListener('click', () => {
-    pts.length = 0;
-    redraw();
-  });
+  clearBtn?.addEventListener('click', () => { pts.length = 0; redraw(); });
   redraw();
 }
 
@@ -184,22 +175,10 @@ function init(): void {
   renderStaticContent();
   setupModals();
 
-  // Synchronized Hero GSAP Entry Reveal
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (!reducedMotion) {
-    gsap.from(['#hero-role', '#hero-name', '#hero-lead', '.hero-cta', '.scroll-invite'], {
-      y: 24,
-      opacity: 0,
-      duration: 0.9,
-      stagger: 0.14,
-      delay: 1.0,
-      ease: 'power3.out',
-    });
-  }
-
   const canvas = document.getElementById('nexus-canvas') as HTMLCanvasElement | null;
   const skipBtn = document.getElementById('skip-intro-btn');
-  const bubbleEl = document.getElementById('robot-bubble');
+  const steveBubble = document.getElementById('steve-bubble');
+  const robotBubble = document.getElementById('robot-bubble');
 
   let engine: NexusEngine | null = null;
   if (canvas) {
@@ -208,13 +187,14 @@ function init(): void {
         canvas,
         () => skipBtn?.classList.add('hidden'),
         (msg) => {
-          if (!bubbleEl) return;
-          if (msg) {
-            bubbleEl.textContent = msg;
-            bubbleEl.hidden = false;
-          } else {
-            bubbleEl.hidden = true;
-          }
+          if (!steveBubble) return;
+          if (msg) { steveBubble.textContent = msg; steveBubble.hidden = false; }
+          else { steveBubble.hidden = true; }
+        },
+        (msg) => {
+          if (!robotBubble) return;
+          if (msg) { robotBubble.textContent = msg; robotBubble.hidden = false; }
+          else { robotBubble.hidden = true; }
         }
       );
     } catch {
@@ -223,31 +203,32 @@ function init(): void {
     }
   }
 
-  // Exact DOM Section Anchor Sync
-  const anchorIds = ['arrival', 'who-i-am', 'territory', 'ulpin', 'robot', 'after-hours', 'experience'];
-  const anchorEls = anchorIds.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => el !== null);
+  // Centralized Single-Section Lifecycle Manager (Zero cross-section bleed!)
+  const stages = document.querySelectorAll<HTMLElement>('[data-stage]');
+  const navLinks = document.querySelectorAll<HTMLAnchorElement>('.nav-link');
+  let sandboxOpen = false;
 
-  const syncScroll = () => {
-    const y = window.scrollY;
-    let stage = 0;
-    for (let i = 0; i < anchorEls.length - 1; i++) {
-      const topA = anchorEls[i].offsetTop;
-      const topB = anchorEls[i + 1].offsetTop;
-      if (y >= topA && y <= topB) {
-        stage = i + (y - topA) / Math.max(1, topB - topA);
-        break;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (sandboxOpen) return;
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const id = entry.target.getAttribute('data-stage') as ActiveStageId;
+          engine?.setActiveStage(id);
+          navLinks.forEach((l) => l.classList.toggle('active', l.getAttribute('data-sec') === id));
+        }
       }
-      if (y > topB) stage = i + 1;
-    }
-    engine?.setWorldStage(stage);
-  };
-  window.addEventListener('scroll', syncScroll, { passive: true });
-  syncScroll();
+    },
+    { threshold: 0.45 }
+  );
+  stages.forEach((s) => observer.observe(s));
 
   skipBtn?.addEventListener('click', () => {
     engine?.skipIntro();
     skipBtn.classList.add('hidden');
   });
+
+  document.getElementById('poke-steve-btn')?.addEventListener('click', () => engine?.pokeSteve());
 
   const plainBtn = document.getElementById('plain-view-btn');
   plainBtn?.addEventListener('click', () => {
@@ -258,18 +239,30 @@ function init(): void {
   // Territory Runner Controls
   const areaEl = document.getElementById('terr-area');
   const updateArea = (a: number) => {
-    if (areaEl) areaEl.textContent = `${a.toLocaleString()} m² demo polygon`;
+    if (areaEl) areaEl.textContent = `${a.toLocaleString()} m² demo route`;
   };
   setupTerritoryDraw(engine, updateArea);
 
-  document.getElementById('terr-run-btn')?.addEventListener('click', () => {
-    engine?.startTerritoryRun();
-    if (engine) updateArea(engine.getTerritoryState().areaSqM);
+  document.getElementById('terr-start-btn')?.addEventListener('click', () => {
+    engine?.startTerritoryDemo();
+    if (engine) updateArea(engine.getTerritoryInfo().areaSqM);
   });
-  document.getElementById('terr-topdown-btn')?.addEventListener('click', (e) => {
-    const on = engine?.toggleTerritoryTopDown() ?? false;
-    (e.currentTarget as HTMLElement).classList.toggle('active', on);
+
+  const viewModes: TerritoryViewMode[] = ['overview', 'runner', 'topdown', 'phone'];
+  const viewLabels: Record<TerritoryViewMode, string> = {
+    overview: 'View: Overview',
+    runner: 'View: Runner',
+    topdown: 'View: Top-Down Map',
+    phone: 'View: Mobile App',
+  };
+  let viewIdx = 0;
+  document.getElementById('terr-view-btn')?.addEventListener('click', (e) => {
+    viewIdx = (viewIdx + 1) % viewModes.length;
+    const mode = viewModes[viewIdx];
+    engine?.setTerritoryView(mode);
+    (e.currentTarget as HTMLElement).textContent = viewLabels[mode];
   });
+
   document.getElementById('terr-draw-btn')?.addEventListener('click', (e) => {
     const box = document.getElementById('terr-draw-box');
     if (box) {
@@ -277,15 +270,9 @@ function init(): void {
       (e.currentTarget as HTMLElement).classList.toggle('active', !box.hidden);
     }
   });
-  document.querySelectorAll<HTMLElement>('[data-phone-scr]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const m = btn.getAttribute('data-phone-scr') as 'map' | 'live' | 'home';
-      engine?.setPhoneScreen(m);
-    });
-  });
   document.getElementById('terr-reset-btn')?.addEventListener('click', () => {
     engine?.resetTerritory();
-    if (engine) updateArea(engine.getTerritoryState().areaSqM);
+    if (engine) updateArea(engine.getTerritoryInfo().areaSqM);
   });
 
   // 3D ULPIN Controls
@@ -328,66 +315,43 @@ function init(): void {
     });
   });
 
-  // AFTER HOURS — Desi Hip-Hop Crate
-  const crate = document.getElementById('track-crate');
-  if (crate) {
-    crate.innerHTML = DESI_HIPHOP_TRACKS.map(
-      (t, i) => `
-      <div class="track-row ${i === 0 ? 'active' : ''}" data-track-id="${t.id}">
-        <div>
-          <strong>${t.title}</strong>
-          <span>${t.artists}</span>
-        </div>
-        <div class="track-links">
-          <a href="${t.spotifySearchUrl}" target="_blank" rel="noopener noreferrer">Spotify ↗</a>
-          <a href="${t.youtubeSearchUrl}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
-        </div>
-      </div>`
-    ).join('');
+  // AFTER HOURS — Cute Cats + Play/Pause Music
+  const catCanvas = document.getElementById('cat-vibe-canvas') as HTMLCanvasElement | null;
+  const catVibe = catCanvas ? new CatVibeCanvas(catCanvas) : null;
+  const playMusicBtn = document.getElementById('play-music-btn');
+  const playlistNote = document.getElementById('playlist-note');
+  let musicPlaying = false;
 
-    crate.addEventListener('click', (e) => {
-      const row = (e.target as HTMLElement).closest<HTMLElement>('.track-row');
-      const id = row?.getAttribute('data-track-id');
-      if (!id) return;
-      const track = DESI_HIPHOP_TRACKS.find((t) => t.id === id);
-      if (track) {
-        engine?.setStudioAccent(track.accentHex);
-        engine?.setDecorativeSpin(true);
-        crate.querySelectorAll('.track-row').forEach((r) => r.classList.toggle('active', r.getAttribute('data-track-id') === id));
+  playMusicBtn?.addEventListener('click', () => {
+    musicPlaying = !musicPlaying;
+    catVibe?.setPlaying(musicPlaying);
+    playMusicBtn.textContent = musicPlaying ? 'PAUSE MUSIC' : 'PLAY MUSIC';
+
+    if (playlistNote) {
+      if (musicPlaying) {
+        if (MUSIC_CONFIG.playlistUrl) {
+          playlistNote.innerHTML = `Playlist active · <a href="${MUSIC_CONFIG.playlistUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--amber)">Open Playlist ↗</a>`;
+        } else {
+          playlistNote.textContent = 'Playlist URL can be configured in src/data/musicConfig.ts (cats are vibing in decorative mode).';
+        }
+        playlistNote.hidden = false;
+      } else {
+        playlistNote.hidden = true;
       }
-    });
-  }
-
-  let decSpin = false;
-  document.getElementById('vinyl-spin-btn')?.addEventListener('click', (e) => {
-    decSpin = !decSpin;
-    engine?.setDecorativeSpin(decSpin);
-    (e.currentTarget as HTMLElement).classList.toggle('active', decSpin);
-  });
-
-  const audioInput = document.getElementById('local-audio-input') as HTMLInputElement | null;
-  const stopAudioBtn = document.getElementById('stop-audio-btn');
-  audioInput?.addEventListener('change', () => {
-    const file = audioInput.files?.[0];
-    if (file && engine) {
-      engine.loadLocalAudio(file);
-      if (stopAudioBtn) stopAudioBtn.hidden = false;
     }
   });
-  stopAudioBtn?.addEventListener('click', () => {
-    engine?.stopLocalAudio();
-    stopAudioBtn.hidden = true;
-  });
 
-  // Glass Display Case (Voxel Easter Egg)
+  // Glass Display Case Easter Egg
   const sbHud = document.getElementById('sandbox-hud');
   document.getElementById('open-sandbox-btn')?.addEventListener('click', () => {
-    engine?.setSandboxActive(true);
+    sandboxOpen = true;
+    engine?.setActiveStage('sandbox');
     document.body.classList.add('sandbox-mode');
     if (sbHud) sbHud.hidden = false;
   });
   document.getElementById('exit-sandbox-btn')?.addEventListener('click', () => {
-    engine?.setSandboxActive(false);
+    sandboxOpen = false;
+    engine?.setActiveStage('after-hours');
     document.body.classList.remove('sandbox-mode');
     if (sbHud) sbHud.hidden = true;
   });
@@ -419,7 +383,10 @@ function init(): void {
     }
   });
 
-  window.addEventListener('beforeunload', () => engine?.dispose());
+  window.addEventListener('beforeunload', () => {
+    catVibe?.dispose();
+    engine?.dispose();
+  });
 }
 
 init();
