@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Ayush Arya — Software, Spatial Systems & AI Engineer. Featuring Territory Runner, 3D-ULPIN, Traffic Lights RL, and production automation."
+      content="AYUSH NEXUS — Beyond the Interface. Portfolio of Ayush Arya: AI/ML Engineering, Robotics Simulation, Spatial Systems & Production Automation."
     />
-    <title>Ayush Arya — Software, Spatial Systems &amp; AI</title>
+    <title>AYUSH NEXUS — Beyond the Interface</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -21,232 +21,385 @@
     <canvas id="nexus-canvas" aria-hidden="true"></canvas>
     <div class="vignette-overlay" aria-hidden="true"></div>
 
+    <!-- Top Navigation -->
     <header class="top-bar" role="banner">
-      <a href="#hero" class="brand" aria-label="Ayush Arya Home">
-        <span class="brand-mark" aria-hidden="true"></span>
-        <span class="brand-text">AYUSH <span class="brand-slash">//</span> ARYA</span>
+      <a href="#hero" class="brand" aria-label="AYUSH NEXUS Home">
+        <span class="brand-aa" aria-hidden="true">AA</span>
+        <span class="brand-text">AYUSH <span class="brand-blue">NEXUS</span></span>
       </a>
 
       <nav class="main-nav" aria-label="Primary navigation">
-        <a href="#hero" class="nav-link" data-section="hero">00. Intro</a>
-        <a href="#territory" class="nav-link" data-section="territory">01. Territory Runner</a>
-        <a href="#archive" class="nav-link" data-section="archive">02. Projects</a>
-        <a href="#trajectory" class="nav-link" data-section="trajectory">03. Experience</a>
-        <a href="#uplink" class="nav-link" data-section="uplink">04. Contact</a>
+        <a href="#hero" class="nav-link active" data-sec="hero">Portal</a>
+        <a href="#indra" class="nav-link" data-sec="indra">01. INDRA</a>
+        <a href="#territory" class="nav-link" data-sec="territory">02. Territory</a>
+        <a href="#traffic" class="nav-link" data-sec="traffic">03. Traffic RL</a>
+        <a href="#ulpin" class="nav-link" data-sec="ulpin">04. 3D-ULPIN</a>
+        <a href="#crudeflow" class="nav-link" data-sec="crudeflow">05. CrudeFlow</a>
+        <a href="#ai-lab" class="nav-link" data-sec="ai-lab">06. AI Lab</a>
+        <a href="#experience" class="nav-link" data-sec="experience">07. Profile</a>
       </nav>
 
-      <div class="perf-pill" id="perf-pill" title="Live WebGL2 Performance Telemetry">
-        <span class="perf-dot" aria-hidden="true"></span>
-        <span id="perf-readout">60 FPS · 16.6 ms</span>
+      <div class="header-right">
+        <button type="button" class="skip-intro-btn" id="skip-intro-btn">Skip Intro</button>
+        <div class="perf-pill" id="perf-pill" title="Live WebGL2 Performance Telemetry">
+          <span class="perf-dot" aria-hidden="true"></span>
+          <span id="perf-readout">60 FPS · 16 ms</span>
+        </div>
+        <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle navigation menu" aria-expanded="false">
+          ☰
+        </button>
       </div>
     </header>
 
+    <!-- Mobile Drawer -->
+    <nav class="mobile-drawer" id="mobile-drawer" aria-label="Mobile navigation" hidden>
+      <a href="#hero">00. Portal</a>
+      <a href="#indra">01. Project INDRA</a>
+      <a href="#territory">02. Territory Runner</a>
+      <a href="#traffic">03. Traffic Lights RL</a>
+      <a href="#ulpin">04. 3D-ULPIN</a>
+      <a href="#crudeflow">05. CrudeFlow</a>
+      <a href="#ai-lab">06. AI/ML Lab</a>
+      <a href="#skills">07. Skills Architecture</a>
+      <a href="#experience">08. Experience &amp; Résumé</a>
+      <a href="#contact">09. Contact</a>
+    </nav>
+
     <main id="main-content">
-      <!-- 00: LANDING HERO -->
-      <section id="hero" class="section section-hero" aria-label="Introduction">
+      <!-- 00: CINEMATIC PORTAL HERO -->
+      <section id="hero" class="section section-hero" aria-label="Landing Portal">
         <div class="hero-content">
-          <div class="eyebrow anim-stagger" style="--delay: 0.05s">
-            <span class="mono-tag">00 // PORTFOLIO &amp; WORK</span>
-            <span class="eyebrow-line"></span>
-          </div>
+          <p class="hero-roleline anim-reveal" style="--d: 0.2s" id="hero-roleline">
+            AI/ML ENGINEERING · AUTOMATION · APPLIED SOFTWARE
+          </p>
 
-          <h1 class="hero-title">
-            <span class="line-mask"><span class="line-inner" style="--delay: 0.12s">Building</span></span>
-            <span class="line-mask"><span class="line-inner" style="--delay: 0.22s">Software,</span></span>
-            <span class="line-mask"><span class="line-inner accent-amber" style="--delay: 0.32s">Systems &amp; AI.</span></span>
-          </h1>
+          <h1 class="hero-name anim-reveal" style="--d: 0.45s" id="hero-name">AYUSH ARYA</h1>
 
-          <p class="hero-summary anim-stagger" style="--delay: 0.44s" id="hero-summary"></p>
-
-          <div class="hero-actions anim-stagger" style="--delay: 0.54s">
-            <a href="#territory" class="btn-primary">
-              <span>Explore Territory Runner</span>
-              <span class="btn-arrow" aria-hidden="true">→</span>
-            </a>
-            <button type="button" class="btn-ghost" id="pulse-core-btn">
-              Spin 3D Prism
-            </button>
-          </div>
-
-          <dl class="hero-specs anim-stagger" style="--delay: 0.64s">
-            <div>
-              <dt>Featured Project</dt>
-              <dd>Territory Runner (Flutter + Go)</dd>
-            </div>
-            <div>
-              <dt>Production Agent</dt>
-              <dd>300+ req/day Live</dd>
-            </div>
-            <div>
-              <dt>Certifications</dt>
-              <dd>Oracle OCI · Google Cloud</dd>
-            </div>
-          </dl>
-        </div>
-      </section>
-
-      <!-- 01: TERRITORY RUNNER -->
-      <section id="territory" class="section section-indra" aria-label="Territory Runner">
-        <div class="indra-layout">
-          <div class="indra-panel reveal">
-            <div class="eyebrow">
-              <span class="mono-tag">01 // FEATURED PROJECT</span>
-              <span class="eyebrow-line"></span>
-            </div>
-
-            <h2 class="section-title" id="territory-title">TERRITORY RUNNER</h2>
-            <p class="indra-subtitle" id="territory-subtitle"></p>
-            <p class="indra-summary" id="territory-summary"></p>
-
-            <div class="indra-telemetry" aria-live="polite">
-              <div class="tel-row">
-                <span class="tel-label">ARENA</span>
-                <span class="tel-val cyan" id="territory-state-label">LOOP CAPTURE ACTIVE</span>
-              </div>
-              <div class="tel-grid">
-                <div>
-                  <span class="tel-label">PLAYER TURF</span>
-                  <span class="tel-val cyan" id="territory-player-pct">20%</span>
-                </div>
-                <div>
-                  <span class="tel-label">RIVAL TURF</span>
-                  <span class="tel-val warn" id="territory-rival-pct">20%</span>
-                </div>
-                <div>
-                  <span class="tel-label">LOOPS CLOSED</span>
-                  <span class="tel-val" id="territory-loops">3</span>
-                </div>
-              </div>
-            </div>
-
-            <div class="indra-controls" role="group" aria-label="Territory Runner Arena Controls">
-              <button type="button" class="ctrl-btn active" id="btn-snap-capture">
-                Snap-to-Close Boost
-              </button>
-              <button type="button" class="ctrl-btn warn" id="btn-rival-raid">
-                Rival Raid
-              </button>
-              <button type="button" class="ctrl-btn" id="btn-reset-arena">
-                Reset Arena
-              </button>
-            </div>
-
-            <div class="indra-metrics" id="territory-metrics"></div>
-
-            <div class="indra-footer">
-              <div class="stack-row" id="territory-stack"></div>
-              <a
-                id="territory-repo"
-                href="https://github.com/Ayush-00-hui/Territory-Runner-Game"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="repo-link"
-              >
-                View Repository ↗
-              </a>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 02: PROJECTS ARCHIVE -->
-      <section id="archive" class="section section-archive" aria-label="Selected Projects">
-        <div class="archive-shell reveal">
-          <div class="archive-header">
-            <div class="eyebrow">
-              <span class="mono-tag">02 // PROJECTS ARCHIVE</span>
-              <span class="eyebrow-line"></span>
-            </div>
-            <h2 class="section-title">Selected Engineering</h2>
-          </div>
-
-          <div class="archive-grid">
-            <div class="archive-list" id="archive-list" role="listbox" aria-label="Project list"></div>
-
-            <article class="archive-dossier" id="archive-dossier" aria-live="polite">
-              <div class="dossier-meta">
-                <span class="mono-tag" id="dossier-index">02</span>
-                <span class="dossier-cat" id="dossier-category">Spatial AI</span>
-                <span class="dossier-year" id="dossier-year">2026</span>
-              </div>
-              <h3 class="dossier-title" id="dossier-title">3D-ULPIN</h3>
-              <p class="dossier-subtitle" id="dossier-subtitle"></p>
-              <p class="dossier-summary" id="dossier-summary"></p>
-
-              <div class="dossier-arch">
-                <span class="tel-label">ARCHITECTURE</span>
-                <p id="dossier-architecture"></p>
-              </div>
-
-              <div class="dossier-metrics" id="dossier-metrics"></div>
-              <div class="stack-row" id="dossier-stack"></div>
-
-              <a
-                id="dossier-repo"
-                href="#"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="btn-primary dossier-btn"
-              >
-                <span>Open on GitHub</span>
-                <span class="btn-arrow" aria-hidden="true">↗</span>
-              </a>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      <!-- 03: EXPERIENCE & CREDENTIALS -->
-      <section id="trajectory" class="section section-trajectory" aria-label="Experience and Credentials">
-        <div class="trajectory-shell reveal">
-          <div class="eyebrow">
-            <span class="mono-tag">03 // EXPERIENCE</span>
-            <span class="eyebrow-line"></span>
-          </div>
-          <h2 class="section-title">Work &amp; Production</h2>
-
-          <div class="timeline" id="experience-timeline"></div>
-
-          <div class="certs-bar" id="certs-bar"></div>
-        </div>
-      </section>
-
-      <!-- 04: CONTACT -->
-      <footer id="uplink" class="section section-uplink" aria-label="Contact">
-        <div class="uplink-shell reveal">
-          <div class="eyebrow">
-            <span class="mono-tag">04 // CONTACT</span>
-            <span class="eyebrow-line"></span>
-          </div>
-
-          <h2 class="uplink-title">
-            Let's build something<br />
-            <span class="accent-amber">worth shipping.</span>
+          <h2 class="hero-headline anim-reveal" style="--d: 0.7s" id="hero-headline">
+            Building intelligence <span class="text-blue">beyond the interface.</span>
           </h2>
 
-          <div class="uplink-actions">
-            <a href="mailto:ayusharya.25a@gmail.com" class="btn-primary">
-              <span>ayusharya.25a@gmail.com</span>
-              <span class="btn-arrow" aria-hidden="true">↗</span>
+          <div class="hero-actions anim-reveal" style="--d: 0.95s">
+            <a href="#indra" class="btn-primary magnetic">
+              <span>Enter Exhibition</span>
+              <span aria-hidden="true">→</span>
             </a>
-            <button type="button" class="btn-ghost" id="copy-email-btn">
-              Copy Email
+            <button type="button" class="btn-ghost magnetic" id="pulse-artifact-btn">
+              Pulse AA Core
+            </button>
+            <button type="button" class="btn-ghost magnetic" id="open-resume-btn">
+              View Résumé
             </button>
           </div>
 
-          <div class="uplink-links">
+          <a href="#indra" class="scroll-invite anim-reveal" style="--d: 1.2s">
+            <span class="scroll-line" aria-hidden="true"></span>
+            <span>Enter my world.</span>
+          </a>
+        </div>
+      </section>
+
+      <!-- 01: PROJECT INDRA -->
+      <section id="indra" class="section world-section" aria-label="Project INDRA">
+        <div class="world-card reveal">
+          <div class="world-eyebrow">
+            <span class="mono-idx">01 // ROBOTICS SIMULATION</span>
+            <span class="world-badge">Simulation / Research</span>
+          </div>
+          <h2 class="world-title">PROJECT INDRA</h2>
+          <p class="world-sub">Indian Neural Dynamics, Reasoning &amp; Autonomy</p>
+          <p class="world-desc">
+            Autonomous ground robotics simulation navigating high-entropy Indian corridors—shared rights-of-way, auto-rickshaws, cattle, and monsoon waterlogging (μ ≈ 0.28).
+          </p>
+
+          <div class="telemetry-box" aria-live="polite">
+            <div class="tel-top">
+              <span class="tel-k">SYSTEM</span>
+              <span class="tel-v blue" id="indra-state">CINEMATIC · MPC H=14</span>
+            </div>
+            <div class="tel-cols">
+              <div><span class="tel-k">PLANNING</span><span class="tel-v" id="indra-lat">4.2 ms</span></div>
+              <div><span class="tel-k">CLEARANCE</span><span class="tel-v" id="indra-clr">3.20 m</span></div>
+              <div><span class="tel-k">FRICTION μ</span><span class="tel-v" id="indra-mu">0.85</span></div>
+            </div>
+          </div>
+
+          <div class="ctrl-row" role="group" aria-label="INDRA camera and simulation controls">
+            <button type="button" class="ctrl-btn active" data-indra-view="cinematic">Cinematic</button>
+            <button type="button" class="ctrl-btn" data-indra-view="perception">Perception</button>
+            <button type="button" class="ctrl-btn" data-indra-view="topdown">Top-Down</button>
+            <button type="button" class="ctrl-btn" data-indra-view="trajectory">Trajectory</button>
+            <button type="button" class="ctrl-btn" id="indra-monsoon-btn">Monsoon (μ=0.28)</button>
+            <button type="button" class="ctrl-btn warn" id="indra-watchdog-btn">Watchdog</button>
+          </div>
+
+          <div class="world-footer">
+            <button type="button" class="btn-ghost sm" data-case-study="indra">Case Study</button>
+            <a href="https://github.com/Ayush-00-hui/INDRA" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02: TERRITORY RUNNER -->
+      <section id="territory" class="section world-section" aria-label="Territory Runner">
+        <div class="world-card reveal">
+          <div class="world-eyebrow">
+            <span class="mono-idx">02 // SPATIAL GAMING · FULL-STACK</span>
+            <span class="world-badge">847 Tests Passing</span>
+          </div>
+          <h2 class="world-title">TERRITORY RUNNER</h2>
+          <p class="world-sub">Server-Authoritative GPS Territory Conquest</p>
+          <p class="world-desc">
+            Closed-loop GPS polygon capture on foot with 120-minute defense shields, PostgreSQL 16 + PostGIS advisory locks, Go concurrency, and PyTorch/LightGBM anti-cheat.
+          </p>
+
+          <div class="telemetry-box" aria-live="polite">
+            <div class="tel-top">
+              <span class="tel-k">ARENA</span>
+              <span class="tel-v cyan" id="terr-state">LOOP CAPTURE ACTIVE</span>
+            </div>
+            <div class="tel-cols">
+              <div><span class="tel-k">PLAYER</span><span class="tel-v cyan" id="terr-player">20%</span></div>
+              <div><span class="tel-k">RIVAL</span><span class="tel-v warn" id="terr-rival">20%</span></div>
+              <div><span class="tel-k">LOOPS</span><span class="tel-v" id="terr-loops">3</span></div>
+            </div>
+          </div>
+
+          <div class="ctrl-row" role="group" aria-label="Territory Runner controls">
+            <button type="button" class="ctrl-btn active" id="terr-snap-btn">Snap-to-Close Loop</button>
+            <button type="button" class="ctrl-btn warn" id="terr-raid-btn">Rival Breach</button>
+            <button type="button" class="ctrl-btn" id="terr-reset-btn">Reset Map</button>
+          </div>
+
+          <div class="world-footer">
+            <button type="button" class="btn-ghost sm" data-case-study="territory-runner">Case Study</button>
+            <a href="https://github.com/Ayush-00-hui/Territory-Runner-Game" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03: TRAFFIC LIGHTS RL -->
+      <section id="traffic" class="section world-section align-right" aria-label="Traffic Lights RL">
+        <div class="world-card reveal">
+          <div class="world-eyebrow">
+            <span class="mono-idx">03 // MULTI-AGENT RL</span>
+            <span class="world-badge">~30% Less Congestion</span>
+          </div>
+          <h2 class="world-title">TRAFFIC LIGHTS RL</h2>
+          <p class="world-sub">16 Decentralized PPO Agents in SUMO</p>
+          <p class="world-desc">
+            PyTorch Actor-Critic PPO agents trained with curriculum learning and GAE advantage estimation across a 4×4 SUMO urban intersection grid.
+          </p>
+
+          <div class="telemetry-box" aria-live="polite">
+            <div class="tel-top">
+              <span class="tel-k">CONTROL POLICY</span>
+              <span class="tel-v green" id="traffic-mode-label">PPO MARL</span>
+            </div>
+            <div class="tel-cols">
+              <div><span class="tel-k">AVG WAIT (ILLUS.)</span><span class="tel-v" id="traffic-wait">11.4 s</span></div>
+              <div><span class="tel-k">THROUGHPUT</span><span class="tel-v green" id="traffic-tput">1.30×</span></div>
+              <div><span class="tel-k">DENSITY</span><span class="tel-v" id="traffic-density">NOMINAL</span></div>
+            </div>
+          </div>
+
+          <div class="ctrl-row" role="group" aria-label="Traffic RL controls">
+            <button type="button" class="ctrl-btn active" id="traffic-ppo-btn">PPO Adaptive</button>
+            <button type="button" class="ctrl-btn" id="traffic-fixed-btn">Fixed-Time</button>
+            <button type="button" class="ctrl-btn" id="traffic-dense-btn">Toggle Rush Hour</button>
+          </div>
+
+          <div class="world-footer">
+            <button type="button" class="btn-ghost sm" data-case-study="traffic-rl">Case Study</button>
+            <a href="https://github.com/Ayush-00-hui/Traffic-Lights-RL" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04: 3D-ULPIN -->
+      <section id="ulpin" class="section world-section" aria-label="3D-ULPIN">
+        <div class="world-card reveal">
+          <div class="world-eyebrow">
+            <span class="mono-idx">04 // GEOSPATIAL DIGITAL TWINS</span>
+            <span class="world-badge">PostGIS + Gemini Vision</span>
+          </div>
+          <h2 class="world-title">3D-ULPIN</h2>
+          <p class="world-sub">AI-Powered 3D Cadastral Land Registry</p>
+          <p class="world-desc">
+            Extrudes flat 2D land parcels into multi-storey volumetric strata twins with subsurface utility mapping and PostGIS topological validation.
+          </p>
+
+          <div class="slider-wrap">
+            <label for="ulpin-explode-range" class="tel-k">EXPLODED STRATA &amp; SUBSURFACE DEPTH</label>
+            <input id="ulpin-explode-range" type="range" min="0" max="1" step="0.05" value="0.45" />
+          </div>
+
+          <div class="world-footer">
+            <button type="button" class="btn-ghost sm" data-case-study="3d-ulpin">Case Study</button>
+            <a href="https://github.com/Ayush-00-hui/3D-ULPIN" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- 05: CRUDEFLOW -->
+      <section id="crudeflow" class="section world-section" aria-label="CrudeFlow">
+        <div class="world-card reveal">
+          <div class="world-eyebrow">
+            <span class="mono-idx">05 // MARITIME INTELLIGENCE</span>
+            <span class="world-badge">Illustrative Globe</span>
+          </div>
+          <h2 class="world-title">CRUDEFLOW</h2>
+          <p class="world-sub">Global Oil Corridors &amp; Disruption Risk Index</p>
+          <p class="world-desc">
+            Command-center visualization of 5 critical maritime chokepoints paired with a scikit-learn Supply Disruption Risk Index and What-If crisis simulator.
+          </p>
+
+          <div class="ctrl-row" role="group" aria-label="CrudeFlow chokepoints">
+            <button type="button" class="ctrl-btn active" data-chokepoint="0">Hormuz</button>
+            <button type="button" class="ctrl-btn" data-chokepoint="1">Malacca</button>
+            <button type="button" class="ctrl-btn" data-chokepoint="2">Suez</button>
+            <button type="button" class="ctrl-btn warn" id="crudeflow-crisis-btn">Simulate Crisis</button>
+          </div>
+
+          <div class="world-footer">
+            <button type="button" class="btn-ghost sm" data-case-study="crudeflow">Case Study</button>
+            <a href="https://github.com/Ayush-00-hui/crudeflow" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
+          </div>
+        </div>
+      </section>
+
+      <!-- 06: AI/ML INTERACTIVE LAB & ADDITIONAL PROJECTS -->
+      <section id="ai-lab" class="section section-lab" aria-label="AI and ML Interactive Lab">
+        <div class="container reveal">
+          <div class="eyebrow-row">
+            <span class="mono-idx">06 // AI &amp; ML ENGINEERING LAB</span>
+          </div>
+          <h2 class="section-heading">Interactive ML &amp; Specialized Systems</h2>
+
+          <div class="lab-grid">
+            <!-- RAG-Sous-Chef Interactive Retrieval -->
+            <div class="lab-panel">
+              <div class="lab-head">
+                <h3>RAG-Sous-Chef</h3>
+                <a href="https://github.com/Ayush-00-hui/RAG-Sous-Chef" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
+              </div>
+              <p class="lab-desc">Live vector-retrieval simulation over a local culinary corpus (Query → Tokenize → Cosine Match → Context).</p>
+              <div class="lab-input-row">
+                <input id="rag-input" type="text" value="high protein spicy indian paneer" aria-label="Enter recipe query" />
+                <button type="button" class="btn-primary sm" id="rag-run-btn">Retrieve</button>
+              </div>
+              <div class="lab-output" id="rag-output" aria-live="polite"></div>
+            </div>
+
+            <!-- Traccia / Sentiment Analysis Interactive -->
+            <div class="lab-panel">
+              <div class="lab-head">
+                <h3>Traccia / Sentiment NLP</h3>
+                <a href="https://github.com/Ayush-00-hui/Social-Media-Sentiment-Analysis" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
+              </div>
+              <p class="lab-desc">Client-side tokenization &amp; negation-aware sentiment scoring inspired by the DistilBERT/TF-IDF pipeline.</p>
+              <div class="lab-input-row">
+                <input id="sent-input" type="text" value="The deployment is fast, clean and not broken at all!" aria-label="Enter sample text for sentiment analysis" />
+                <button type="button" class="btn-primary sm" id="sent-run-btn">Classify</button>
+              </div>
+              <div class="lab-output" id="sent-output" aria-live="polite"></div>
+            </div>
+          </div>
+
+          <div class="lab-cards" id="lab-cards"></div>
+        </div>
+      </section>
+
+      <!-- 07: LIVING SKILLS KNOWLEDGE ARCHITECTURE -->
+      <section id="skills" class="section section-skills" aria-label="Skills Architecture">
+        <div class="container reveal">
+          <div class="eyebrow-row">
+            <span class="mono-idx">07 // TECHNICAL ARCHITECTURE</span>
+          </div>
+          <h2 class="section-heading">Systems &amp; Capabilities Graph</h2>
+          <p class="section-lead">Select any capability to highlight the verified projects that demonstrate it in code.</p>
+
+          <div class="skills-architecture">
+            <div class="skills-nodes" id="skills-nodes" role="listbox" aria-label="Technical capabilities"></div>
+            <div class="skills-linked" id="skills-linked" aria-live="polite"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 08: EXPERIENCE, EDUCATION & CREDENTIALS -->
+      <section id="experience" class="section section-exp" aria-label="Experience and Education">
+        <div class="container reveal">
+          <div class="eyebrow-row">
+            <span class="mono-idx">08 // CREDENTIALS &amp; EXPERIENCE</span>
+          </div>
+          <h2 class="section-heading">Production &amp; Internships</h2>
+
+          <div class="exp-timeline" id="exp-timeline"></div>
+
+          <div class="edu-certs">
+            <div class="edu-box">
+              <span class="tel-k">EDUCATION</span>
+              <strong id="edu-text"></strong>
+            </div>
+            <div class="certs-list" id="certs-list"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 09: MEMORABLE FINALE -->
+      <footer id="contact" class="section section-contact" aria-label="Contact">
+        <div class="container contact-shell reveal">
+          <div class="eyebrow-row">
+            <span class="mono-idx">09 // BEYOND THE INTERFACE</span>
+          </div>
+          <h2 class="contact-title">
+            The next thing I build <span class="text-blue">could be with you.</span>
+          </h2>
+          <p class="contact-sub">Delhi, India · Open to AI/ML Engineering, Automation &amp; Applied Software roles.</p>
+
+          <div class="contact-actions">
+            <a href="mailto:ayusharya.25a@gmail.com" class="btn-primary magnetic">ayusharya.25a@gmail.com ↗</a>
+            <button type="button" class="btn-ghost magnetic" id="copy-email-btn">Copy Email</button>
+            <button type="button" class="btn-ghost magnetic" id="footer-resume-btn">View Résumé</button>
+          </div>
+
+          <div class="contact-links">
             <a href="https://github.com/Ayush-00-hui" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
             <a href="https://linkedin.com/in/ayush-arya-0b7b89331" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
             <a href="https://discord.com/users/743835311792062495" target="_blank" rel="noopener noreferrer">Discord ↗</a>
           </div>
-
-          <div class="uplink-meta">
-            <span>AYUSH ARYA · INDIA</span>
-            <span id="webgl-meta">THREE.JS WEBGL2 · INSTANCED 3D</span>
-          </div>
         </div>
       </footer>
     </main>
+
+    <!-- Discreet "Ask Ayush's Portfolio" Trigger & Drawer -->
+    <button type="button" class="ask-fab" id="ask-fab" aria-label="Ask Ayush's Portfolio">
+      <span>Ask Portfolio</span>
+    </button>
+
+    <aside class="ask-drawer" id="ask-drawer" aria-label="Ask Ayush's Portfolio" hidden>
+      <div class="drawer-head">
+        <strong>Ask Ayush's Portfolio</strong>
+        <button type="button" id="ask-close-btn" aria-label="Close assistant">✕</button>
+      </div>
+      <p class="drawer-note">Grounded semantic search over verified projects, internships, and skills.</p>
+      <div class="lab-input-row">
+        <input id="ask-input" type="text" placeholder="e.g. robotics, PPO, PostGIS, 300+ requests..." aria-label="Search portfolio" />
+        <button type="button" class="btn-primary sm" id="ask-send-btn">Search</button>
+      </div>
+      <div class="ask-results" id="ask-results"></div>
+    </aside>
+
+    <!-- Case Study / Résumé Modal -->
+    <div class="modal-backdrop" id="modal-backdrop" hidden>
+      <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+        <div class="drawer-head">
+          <strong id="modal-title">Case Study</strong>
+          <button type="button" id="modal-close-btn" aria-label="Close dialog">✕</button>
+        </div>
+        <div class="modal-body" id="modal-body"></div>
+      </div>
+    </div>
 
     <script type="module" src="/src/main.ts"></script>
   </body>
