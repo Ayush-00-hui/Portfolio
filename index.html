@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="Ayush Arya (AYUSH // NEXUS) — Autonomous Ground Robotics, Neural World Models, Project INDRA, and Production AI Engineering."
+    />
+    <title>AYUSH // NEXUS — Autonomous Systems &amp; AI Engineering</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600&family=Syne:wght@600;700;800&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <a class="skip-link" href="#hero">Skip to content</a>
+
+    <canvas id="nexus-canvas" aria-hidden="true"></canvas>
+    <div class="vignette-overlay" aria-hidden="true"></div>
+
+    <header class="top-bar" role="banner">
+      <a href="#hero" class="brand" aria-label="AYUSH NEXUS Home">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-text">AYUSH <span class="brand-slash">//</span> NEXUS</span>
+      </a>
+
+      <nav class="main-nav" aria-label="Primary navigation">
+        <a href="#hero" class="nav-link" data-section="hero">00. Core</a>
+        <a href="#indra" class="nav-link" data-section="indra">01. INDRA</a>
+        <a href="#archive" class="nav-link" data-section="archive">02. Systems</a>
+        <a href="#trajectory" class="nav-link" data-section="trajectory">03. Trajectory</a>
+        <a href="#uplink" class="nav-link" data-section="uplink">04. Uplink</a>
+      </nav>
+
+      <div class="perf-pill" id="perf-pill" title="Live WebGL2 Performance Telemetry">
+        <span class="perf-dot" aria-hidden="true"></span>
+        <span id="perf-readout">60 FPS · 16.6 ms</span>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <!-- 00: HERO / INTELLIGENCE CORE -->
+      <section id="hero" class="section section-hero" aria-label="Intelligence Core">
+        <div class="hero-content reveal">
+          <div class="eyebrow">
+            <span class="mono-tag">SYS.00 // INTELLIGENCE CORE</span>
+            <span class="eyebrow-line"></span>
+          </div>
+
+          <h1 class="hero-title">
+            Physically<br />
+            Grounded<br />
+            <span class="accent-amber">Intelligence.</span>
+          </h1>
+
+          <p class="hero-summary" id="hero-summary"></p>
+
+          <div class="hero-actions">
+            <a href="#indra" class="btn-primary">
+              <span>Inspect Project INDRA</span>
+              <span class="btn-arrow" aria-hidden="true">→</span>
+            </a>
+            <button type="button" class="btn-ghost" id="pulse-core-btn">
+              Excite Neural Lattice
+            </button>
+          </div>
+
+          <dl class="hero-specs">
+            <div>
+              <dt>Primary Focus</dt>
+              <dd>Neural World Models &amp; MPC</dd>
+            </div>
+            <div>
+              <dt>Production Agent</dt>
+              <dd>300+ req/day Live</dd>
+            </div>
+            <div>
+              <dt>Credentials</dt>
+              <dd>Oracle OCI · Google Cloud</dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <!-- 01: PROJECT INDRA -->
+      <section id="indra" class="section section-indra" aria-label="Project INDRA">
+        <div class="indra-layout">
+          <div class="indra-panel reveal">
+            <div class="eyebrow">
+              <span class="mono-tag">SYS.01 // FLAGSHIP AUTONOMY</span>
+              <span class="eyebrow-line"></span>
+            </div>
+
+            <h2 class="section-title" id="indra-title">PROJECT INDRA</h2>
+            <p class="indra-subtitle" id="indra-subtitle"></p>
+            <p class="indra-summary" id="indra-summary"></p>
+
+            <div class="indra-telemetry" aria-live="polite">
+              <div class="tel-row">
+                <span class="tel-label">STATE</span>
+                <span class="tel-val cyan" id="indra-state-label">MIND VIEW: MPC ROLLOUT (H=14)</span>
+              </div>
+              <div class="tel-grid">
+                <div>
+                  <span class="tel-label">PLANNING</span>
+                  <span class="tel-val" id="indra-latency">4.2 ms</span>
+                </div>
+                <div>
+                  <span class="tel-label">MIN CLEARANCE</span>
+                  <span class="tel-val" id="indra-clearance">3.20 m</span>
+                </div>
+                <div>
+                  <span class="tel-label">SURFACE μ</span>
+                  <span class="tel-val" id="indra-mu">0.85</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="indra-controls" role="group" aria-label="Project INDRA simulation controls">
+              <button
+                type="button"
+                class="ctrl-btn active"
+                id="btn-mind-view"
+                aria-pressed="true"
+              >
+                Mind View (MPC)
+              </button>
+              <button
+                type="button"
+                class="ctrl-btn"
+                id="btn-monsoon"
+                aria-pressed="false"
+              >
+                Monsoon (<span class="no-upper">μ</span> = 0.28)
+              </button>
+              <button type="button" class="ctrl-btn warn" id="btn-watchdog">
+                Trigger Watchdog
+              </button>
+            </div>
+
+            <div class="indra-metrics" id="indra-metrics"></div>
+
+            <div class="indra-footer">
+              <div class="stack-row" id="indra-stack"></div>
+              <a
+                id="indra-repo"
+                href="https://github.com/Ayush-00-hui/INDRA"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="repo-link"
+              >
+                View Repository ↗
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02: SYSTEMS ARCHIVE -->
+      <section id="archive" class="section section-archive" aria-label="Systems Archive">
+        <div class="archive-shell reveal">
+          <div class="archive-header">
+            <div class="eyebrow">
+              <span class="mono-tag">SYS.02 // SYSTEMS ARCHIVE</span>
+              <span class="eyebrow-line"></span>
+            </div>
+            <h2 class="section-title">Selected Engineering</h2>
+          </div>
+
+          <div class="archive-grid">
+            <div class="archive-list" id="archive-list" role="listbox" aria-label="Project list"></div>
+
+            <article class="archive-dossier" id="archive-dossier" aria-live="polite">
+              <div class="dossier-meta">
+                <span class="mono-tag" id="dossier-index">02</span>
+                <span class="dossier-cat" id="dossier-category">Spatial AI</span>
+                <span class="dossier-year" id="dossier-year">2026</span>
+              </div>
+              <h3 class="dossier-title" id="dossier-title">3D-ULPIN</h3>
+              <p class="dossier-subtitle" id="dossier-subtitle"></p>
+              <p class="dossier-summary" id="dossier-summary"></p>
+
+              <div class="dossier-arch">
+                <span class="tel-label">ARCHITECTURE</span>
+                <p id="dossier-architecture"></p>
+              </div>
+
+              <div class="dossier-metrics" id="dossier-metrics"></div>
+              <div class="stack-row" id="dossier-stack"></div>
+
+              <a
+                id="dossier-repo"
+                href="#"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="btn-primary dossier-btn"
+              >
+                <span>Open on GitHub</span>
+                <span class="btn-arrow" aria-hidden="true">↗</span>
+              </a>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03: TRAJECTORY & CREDENTIALS -->
+      <section id="trajectory" class="section section-trajectory" aria-label="Experience and Credentials">
+        <div class="trajectory-shell reveal">
+          <div class="eyebrow">
+            <span class="mono-tag">SYS.03 // FIELD TELEMETRY</span>
+            <span class="eyebrow-line"></span>
+          </div>
+          <h2 class="section-title">Trajectory &amp; Production</h2>
+
+          <div class="timeline" id="experience-timeline"></div>
+
+          <div class="certs-bar" id="certs-bar"></div>
+        </div>
+      </section>
+
+      <!-- 04: UPLINK -->
+      <footer id="uplink" class="section section-uplink" aria-label="Contact and Uplink">
+        <div class="uplink-shell reveal">
+          <div class="eyebrow">
+            <span class="mono-tag">SYS.04 // UPLINK</span>
+            <span class="eyebrow-line"></span>
+          </div>
+
+          <h2 class="uplink-title">
+            Ready to build<br />
+            <span class="accent-amber">autonomous</span> systems.
+          </h2>
+
+          <div class="uplink-actions">
+            <a href="mailto:ayusharya.25a@gmail.com" class="btn-primary">
+              <span>ayusharya.25a@gmail.com</span>
+              <span class="btn-arrow" aria-hidden="true">↗</span>
+            </a>
+            <button type="button" class="btn-ghost" id="copy-email-btn">
+              Copy Email
+            </button>
+          </div>
+
+          <div class="uplink-links">
+            <a href="https://github.com/Ayush-00-hui" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+            <a href="https://linkedin.com/in/ayush-arya-0b7b89331" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
+            <a href="https://discord.com/users/743835311792062495" target="_blank" rel="noopener noreferrer">Discord ↗</a>
+          </div>
+
+          <div class="uplink-meta">
+            <span>AYUSH ARYA · INDIA</span>
+            <span id="webgl-meta">WEBGL2 · ACES FILMIC · ZERO-ALLOCATION LOOP</span>
+          </div>
+        </div>
+      </footer>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
