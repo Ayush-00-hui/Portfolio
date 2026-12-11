@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { createProceduralEnvironment } from './env';
-import { IntelligenceCore } from './scenes/IntelligenceCore';
-import { IndraDiorama, type IndraTelemetry } from './scenes/IndraDiorama';
+import { HeroSculpture } from './scenes/HeroSculpture';
+import { TerritoryArena, type TerritoryTelemetry } from './scenes/TerritoryArena';
 import { ArchiveMorphStage, type MorphMode } from './scenes/ArchiveMorphStage';
 
 export interface PerfStats {
@@ -23,8 +23,8 @@ export class NexusEngine {
   private readonly camera: THREE.PerspectiveCamera;
   private readonly envTexture: THREE.Texture;
 
-  private readonly core: IntelligenceCore;
-  private readonly indra: IndraDiorama;
+  private readonly heroSculpture: HeroSculpture;
+  private readonly territoryArena: TerritoryArena;
   private readonly archiveStage: ArchiveMorphStage;
   private readonly dustPoints: THREE.Points;
   private readonly dustGeo: THREE.BufferGeometry;
@@ -47,12 +47,12 @@ export class NexusEngine {
   private currentFps = 60;
   private currentFrameMs = 16.6;
 
-  private onTelemetry?: (indra: IndraTelemetry, perf: PerfStats) => void;
+  private onTelemetry?: (territory: TerritoryTelemetry, perf: PerfStats) => void;
   private telemetryTimer = 0;
 
   constructor(
     canvas: HTMLCanvasElement,
-    onTelemetry?: (indra: IndraTelemetry, perf: PerfStats) => void
+    onTelemetry?: (territory: TerritoryTelemetry, perf: PerfStats) => void
   ) {
     this.onTelemetry = onTelemetry;
 
@@ -65,11 +65,11 @@ export class NexusEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.08;
+    this.renderer.toneMappingExposure = 1.1;
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x07080b);
-    this.scene.fog = new THREE.FogExp2(0x07080b, 0.032);
+    this.scene.fog = new THREE.FogExp2(0x07080b, 0.03);
 
     this.envTexture = createProceduralEnvironment(this.renderer);
     this.scene.environment = this.envTexture;
@@ -80,33 +80,32 @@ export class NexusEngine {
       0.1,
       140
     );
-    this.camera.position.set(this.isMobile ? 0 : 1.6, 0.4, this.isMobile ? 8.8 : 7.2);
+    this.camera.position.set(this.isMobile ? 0 : 0.2, 0.25, this.isMobile ? 8.8 : 7.2);
 
-    // Lighting rig: warm key, cool LiDAR fill, subtle hemisphere
-    const hemi = new THREE.HemisphereLight(0xdce6f7, 0x161210, 0.65);
-    const keyLight = new THREE.DirectionalLight(0xffcf87, 1.85);
+    const hemi = new THREE.HemisphereLight(0xdce6f7, 0x161210, 0.7);
+    const keyLight = new THREE.DirectionalLight(0xffcf87, 1.9);
     keyLight.position.set(6, 9, 5);
-    const rimLight = new THREE.DirectionalLight(0x38d9c0, 1.15);
+    const rimLight = new THREE.DirectionalLight(0x38d9c0, 1.25);
     rimLight.position.set(-7, 4, -8);
     this.scene.add(hemi, keyLight, rimLight);
 
-    // 1. Central Intelligence Core (Hero)
-    this.core = new IntelligenceCore(this.isMobile);
-    this.core.group.position.set(this.isMobile ? 0 : 2.1, this.isMobile ? 1.1 : 0.1, 0);
-    this.scene.add(this.core.group);
+    // 1. Hero Kinetic Sculpture
+    this.heroSculpture = new HeroSculpture(this.isMobile);
+    this.heroSculpture.group.position.set(this.isMobile ? 0 : 2.1, this.isMobile ? 1.1 : 0.1, 0);
+    this.scene.add(this.heroSculpture.group);
 
-    // 2. Project INDRA 3D Corridor Diorama
-    this.indra = new IndraDiorama(this.isMobile);
-    this.indra.group.position.set(0, -1.6, -22);
-    this.scene.add(this.indra.group);
+    // 2. Territory Runner 3D Arena
+    this.territoryArena = new TerritoryArena();
+    this.territoryArena.group.position.set(0, -1.2, -22);
+    this.scene.add(this.territoryArena.group);
 
     // 3. Archive Morph Stage
     this.archiveStage = new ArchiveMorphStage();
     this.archiveStage.group.position.set(this.isMobile ? 0 : 2.35, this.isMobile ? 2.1 : 2.35, -44);
     this.scene.add(this.archiveStage.group);
 
-    // 4. Spatial Depth Dust Corridor
-    const dustCount = this.isMobile ? 160 : 340;
+    // 4. Spatial Depth Dust
+    const dustCount = this.isMobile ? 140 : 280;
     const dustPos = new Float32Array(dustCount * 3);
     for (let i = 0; i < dustCount; i++) {
       dustPos[i * 3] = (Math.random() - 0.5) * 26;
@@ -117,9 +116,9 @@ export class NexusEngine {
     this.dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
     this.dustMat = new THREE.PointsMaterial({
       color: 0xe8b86d,
-      size: 0.055,
+      size: 0.05,
       transparent: true,
-      opacity: 0.32,
+      opacity: 0.3,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
@@ -144,14 +143,14 @@ export class NexusEngine {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.isMobile ? 1.5 : 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
 
-    this.core.group.position.set(this.isMobile ? 0 : 2.1, this.isMobile ? 1.1 : 0.1, 0);
+    this.heroSculpture.group.position.set(this.isMobile ? 0 : 2.1, this.isMobile ? 1.1 : 0.1, 0);
     this.archiveStage.group.position.set(this.isMobile ? 0 : 2.35, this.isMobile ? 2.1 : 2.35, -44);
   };
 
   private handlePointerMove = (e: PointerEvent): void => {
     const nx = (e.clientX / window.innerWidth) * 2 - 1;
     const ny = -(e.clientY / window.innerHeight) * 2 + 1;
-    this.core.setPointer(nx, ny);
+    this.heroSculpture.setPointer(nx, ny);
   };
 
   private handleVisibility = (): void => {
@@ -165,20 +164,20 @@ export class NexusEngine {
     this.scrollProgress = Math.max(0, Math.min(1, p));
   }
 
-  public pulseCore(strength = 1.0): void {
-    this.core.triggerPulse(strength);
+  public boostHero(): void {
+    this.heroSculpture.triggerBoost();
   }
 
-  public setIndraMindView(enabled: boolean): void {
-    this.indra.setMindView(enabled);
+  public triggerSnapCapture(): void {
+    this.territoryArena.triggerSnapCapture();
   }
 
-  public setIndraMonsoon(enabled: boolean): void {
-    this.indra.setMonsoon(enabled);
+  public triggerRivalRaid(): void {
+    this.territoryArena.triggerRivalRaid();
   }
 
-  public triggerIndraRecovery(): void {
-    this.indra.triggerWatchdogRecovery();
+  public resetTerritoryArena(): void {
+    this.territoryArena.resetArena();
   }
 
   public setArchiveMode(mode: MorphMode): void {
@@ -188,31 +187,31 @@ export class NexusEngine {
   private getCameraKeyframe(p: number): CameraKeyframe {
     const m = this.isMobile;
     const keyframes: { at: number; pos: [number, number, number]; look: [number, number, number] }[] = [
-      // 01: Hero Intelligence Core
+      // 00: Hero
       {
         at: 0.0,
         pos: m ? [0, 0.5, 8.8] : [0.2, 0.25, 7.2],
         look: m ? [0, 0.2, 0] : [1.0, 0.05, 0],
       },
-      // 02: Project INDRA Corridor (Isometric-low pursuit angle)
+      // 01: Territory Runner 3D Arena
       {
         at: 0.28,
-        pos: m ? [2.6, 3.6, -13.6] : [3.8, 2.75, -14.8],
-        look: m ? [0, -1.4, -22.2] : [-1.1, -0.9, -22.2],
+        pos: m ? [3.4, 5.2, -13.2] : [4.4, 4.4, -13.8],
+        look: m ? [0, -1.2, -22] : [-1.4, -1.1, -22],
       },
-      // 03: Systems Archive Morph Stage
+      // 02: Systems Archive Morph Stage
       {
         at: 0.56,
         pos: m ? [0, 2.2, -36.5] : [0.2, 1.8, -36.5],
         look: m ? [0, 0.8, -44] : [0.6, 1.35, -44],
       },
-      // 04: Experience & Telemetry Corridor
+      // 03: Experience & Trajectory
       {
-        at: 0.80,
+        at: 0.8,
         pos: m ? [-1.5, 1.4, -55] : [-2.2, 1.1, -55],
         look: [0.4, 0.2, -65],
       },
-      // 05: Uplink Finale
+      // 04: Uplink
       {
         at: 1.0,
         pos: [0, 0.9, -62],
@@ -225,7 +224,6 @@ export class NexusEngine {
       const b = keyframes[i + 1];
       if (p >= a.at && p <= b.at) {
         const localT = (p - a.at) / Math.max(0.0001, b.at - a.at);
-        // Smoothstep easing for cinematic spatial continuity
         const s = localT * localT * (3 - 2 * localT);
         return {
           pos: new THREE.Vector3(
@@ -259,7 +257,6 @@ export class NexusEngine {
       const dt = Math.min(0.05, Math.max(0.001, rawDt));
       this.elapsed += dt;
 
-      // Telemetry FPS tracking
       this.fpsAccum += rawDt;
       this.fpsFrames++;
       this.telemetryTimer += dt;
@@ -270,7 +267,6 @@ export class NexusEngine {
         this.fpsFrames = 0;
       }
 
-      // Camera Choreography (critically-damped spring feel)
       const kf = this.getCameraKeyframe(this.scrollProgress);
       this.targetCamPos.copy(kf.pos);
       this.targetLookAt.copy(kf.look);
@@ -280,19 +276,18 @@ export class NexusEngine {
       this.currentLookAt.lerp(this.targetLookAt, camLerp);
       this.camera.lookAt(this.currentLookAt);
 
-      // Update only nearby/active 3D stages for optimal GPU efficiency
       if (this.scrollProgress < 0.38) {
-        this.core.group.visible = true;
-        this.core.update(this.elapsed, dt, this.reducedMotion);
+        this.heroSculpture.group.visible = true;
+        this.heroSculpture.update(this.elapsed, dt, this.reducedMotion);
       } else {
-        this.core.group.visible = false;
+        this.heroSculpture.group.visible = false;
       }
 
       if (this.scrollProgress > 0.08 && this.scrollProgress < 0.55) {
-        this.indra.group.visible = true;
-        this.indra.update(this.elapsed, dt, this.reducedMotion);
+        this.territoryArena.group.visible = true;
+        this.territoryArena.update(this.elapsed, dt, this.reducedMotion);
       } else {
-        this.indra.group.visible = false;
+        this.territoryArena.group.visible = false;
       }
 
       if (this.scrollProgress > 0.35 && this.scrollProgress < 0.85) {
@@ -306,7 +301,7 @@ export class NexusEngine {
 
       if (this.onTelemetry && this.telemetryTimer >= 0.25) {
         this.telemetryTimer = 0;
-        this.onTelemetry(this.indra.getTelemetry(), {
+        this.onTelemetry(this.territoryArena.getTelemetry(), {
           fps: this.currentFps,
           frameTimeMs: this.currentFrameMs,
           drawCalls: this.renderer.info.render.calls,
@@ -325,8 +320,8 @@ export class NexusEngine {
     window.removeEventListener('pointermove', this.handlePointerMove);
     document.removeEventListener('visibilitychange', this.handleVisibility);
 
-    this.core.dispose();
-    this.indra.dispose();
+    this.heroSculpture.dispose();
+    this.territoryArena.dispose();
     this.archiveStage.dispose();
     this.dustGeo.dispose();
     this.dustMat.dispose();

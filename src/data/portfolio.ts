@@ -24,10 +24,10 @@ export interface ExperienceItem {
 
 export const PROFILE = {
   name: 'Ayush Arya',
-  handle: 'AYUSH // NEXUS',
-  tagline: 'Autonomous Systems, Neural World Models & Production AI Engineering',
+  handle: 'AYUSH // STUDIO',
+  tagline: 'Software, Spatial Systems & AI Engineering',
   summary:
-    'Building physically grounded intelligence—from 4.2ms receding-horizon robotics planners in unstructured Indian corridors to production LLM automation pipelines.',
+    "I'm Ayush Arya — a software and AI engineer building real-time spatial games, full-stack ML pipelines, and production automation tools.",
   email: 'ayusharya.25a@gmail.com',
   github: 'https://github.com/Ayush-00-hui',
   linkedin: 'https://linkedin.com/in/ayush-arya-0b7b89331',
@@ -38,21 +38,21 @@ export const PROFILE = {
   ],
 };
 
-export const INDRA_DATA = {
-  id: 'indra',
+export const TERRITORY_DATA = {
+  id: 'territory-runner',
   index: '01',
-  title: 'PROJECT INDRA',
-  subtitle: 'Indian Neural Dynamics, Reasoning & Autonomy',
+  title: 'TERRITORY RUNNER',
+  subtitle: 'Real-Time GPS Territory Conquest & Athletic Platform',
   summary:
-    'Autonomous ground robotics & neural world-model MPC designed for high-entropy Indian urban corridors—navigating shared rights-of-way, auto-rickshaws, sacred cattle, monsoon waterlogging (μ ≈ 0.28), and geometric dead-ends.',
+    'Turns real-world running, walking, and cycling into continuous 2D spatial gameplay—claim closed-loop GPS polygons, defend turf from rivals with 120-minute shields, and race 14-day neighborhood seasons with ML anti-cheat.',
   metrics: [
-    { label: 'MPC Rollout Latency', value: '4.2 ms' },
-    { label: 'World Model Success', value: '94%–97%' },
-    { label: 'Lookahead Horizon', value: 'H = 14 (300+ paths)' },
-    { label: 'Test Suite', value: '84 / 84 Passed' },
+    { label: 'Flutter Tests', value: '847 Passing' },
+    { label: 'Go Backend', value: '11 Packages' },
+    { label: 'Spatial Engine', value: 'PostGIS 16 (39 Mig.)' },
+    { label: 'Anti-Cheat & AI', value: 'PyTorch + LightGBM' },
   ],
-  stack: ['PyTorch', 'Three.js', 'TypeScript', 'CUDA / Tensor MPC', '16-Beam LiDAR'],
-  repoUrl: 'https://github.com/Ayush-00-hui/INDRA',
+  stack: ['Flutter', 'Dart', 'Go', 'PostGIS 16', 'PyTorch', 'Gemini 2.5'],
+  repoUrl: 'https://github.com/Ayush-00-hui/Territory-Runner-Game',
 };
 
 export const PROJECTS: ProjectItem[] = [
@@ -95,27 +95,8 @@ export const PROJECTS: ProjectItem[] = [
     morphMode: 'traffic',
   },
   {
-    id: 'territory-runner',
-    index: '04',
-    title: 'Territory Runner',
-    subtitle: 'Real-Time Spatial Strategy Engine',
-    category: 'Game Systems / AI',
-    year: '2026',
-    summary:
-      'Real-time territory-capture strategy game where players claim dynamic grid space against adaptive ML-driven opponent agents.',
-    architecture:
-      'Cross-platform Flutter/Dart engine with deterministic grid-flood capture mechanics and adaptive opponent state policies.',
-    metrics: [
-      { label: 'Runtime', value: '60 FPS Grid Flood' },
-      { label: 'AI Layer', value: 'ML Opponent Brain' },
-    ],
-    stack: ['Dart', 'Flutter', 'AI/ML'],
-    repoUrl: 'https://github.com/Ayush-00-hui/Territory-Runner-Game',
-    morphMode: 'territory',
-  },
-  {
     id: 'k617-studio',
-    index: '05',
+    index: '04',
     title: 'K617 Studio',
     subtitle: 'WebHID Hardware & RGB Configurator',
     category: 'Systems / Hardware UI',
@@ -134,7 +115,7 @@ export const PROJECTS: ProjectItem[] = [
   },
   {
     id: 'rag-sous-chef',
-    index: '06',
+    index: '05',
     title: 'RAG-Sous-Chef',
     subtitle: 'Retrieval-Augmented Culinary Engine',
     category: 'Applied GenAI',
@@ -153,7 +134,7 @@ export const PROJECTS: ProjectItem[] = [
   },
   {
     id: 'crudeflow',
-    index: '07',
+    index: '06',
     title: 'CrudeFlow',
     subtitle: 'Modular Workflow & Pipeline Runtime',
     category: 'Developer Tooling',
@@ -169,6 +150,25 @@ export const PROJECTS: ProjectItem[] = [
     stack: ['TypeScript', 'Node.js', 'DAG'],
     repoUrl: 'https://github.com/Ayush-00-hui/crudeflow',
     morphMode: 'pipeline',
+  },
+  {
+    id: 'sentiment-pipeline',
+    index: '07',
+    title: 'Sentiment Pipeline',
+    subtitle: 'Multi-Class NLP Classification',
+    category: 'Machine Learning / NLP',
+    year: '2026',
+    summary:
+      'End-to-end NLP preprocessing (tokenization, lemmatization, TF-IDF) benchmarking Random Forest, SVM, Logistic Regression, and LSTM models with SMOTE for class imbalance.',
+    architecture:
+      'Modular scikit-learn & TensorFlow training pipeline paired with a TypeScript evaluation dashboard.',
+    metrics: [
+      { label: 'Models', value: 'RF · SVM · LR · LSTM' },
+      { label: 'Balancing', value: 'SMOTE + TF-IDF' },
+    ],
+    stack: ['scikit-learn', 'TensorFlow', 'NLTK', 'TypeScript'],
+    repoUrl: 'https://github.com/Ayush-00-hui/Social-Media-Sentiment-Analysis',
+    morphMode: 'territory',
   },
 ];
 

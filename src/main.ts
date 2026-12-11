@@ -1,21 +1,21 @@
 import './styles/main.css';
-import { EXPERIENCE, INDRA_DATA, PROFILE, PROJECTS, type ProjectItem } from './data/portfolio';
+import { EXPERIENCE, PROFILE, PROJECTS, TERRITORY_DATA, type ProjectItem } from './data/portfolio';
 import { NexusEngine } from './webgl/NexusEngine';
 
 function renderStaticContent(): void {
   const heroSummary = document.getElementById('hero-summary');
   if (heroSummary) heroSummary.textContent = PROFILE.summary;
 
-  const indraTitle = document.getElementById('indra-title');
-  const indraSub = document.getElementById('indra-subtitle');
-  const indraSum = document.getElementById('indra-summary');
-  if (indraTitle) indraTitle.textContent = INDRA_DATA.title;
-  if (indraSub) indraSub.textContent = INDRA_DATA.subtitle;
-  if (indraSum) indraSum.textContent = INDRA_DATA.summary;
+  const tTitle = document.getElementById('territory-title');
+  const tSub = document.getElementById('territory-subtitle');
+  const tSum = document.getElementById('territory-summary');
+  if (tTitle) tTitle.textContent = TERRITORY_DATA.title;
+  if (tSub) tSub.textContent = TERRITORY_DATA.subtitle;
+  if (tSum) tSum.textContent = TERRITORY_DATA.summary;
 
-  const indraMetrics = document.getElementById('indra-metrics');
-  if (indraMetrics) {
-    indraMetrics.innerHTML = INDRA_DATA.metrics
+  const tMetrics = document.getElementById('territory-metrics');
+  if (tMetrics) {
+    tMetrics.innerHTML = TERRITORY_DATA.metrics
       .map(
         (m) => `
       <div class="metric-box">
@@ -26,14 +26,13 @@ function renderStaticContent(): void {
       .join('');
   }
 
-  const indraStack = document.getElementById('indra-stack');
-  if (indraStack) {
-    indraStack.innerHTML = INDRA_DATA.stack
+  const tStack = document.getElementById('territory-stack');
+  if (tStack) {
+    tStack.innerHTML = TERRITORY_DATA.stack
       .map((s) => `<span class="stack-chip">${s}</span>`)
       .join('');
   }
 
-  // Experience timeline
   const timeline = document.getElementById('experience-timeline');
   if (timeline) {
     timeline.innerHTML = EXPERIENCE.map(
@@ -105,25 +104,25 @@ function init(): void {
   if (!canvas) return;
 
   const perfReadout = document.getElementById('perf-readout');
-  const stateLabel = document.getElementById('indra-state-label');
-  const latencyEl = document.getElementById('indra-latency');
-  const clearanceEl = document.getElementById('indra-clearance');
-  const muEl = document.getElementById('indra-mu');
+  const stateLabel = document.getElementById('territory-state-label');
+  const playerPctEl = document.getElementById('territory-player-pct');
+  const rivalPctEl = document.getElementById('territory-rival-pct');
+  const loopsEl = document.getElementById('territory-loops');
 
-  const engine = new NexusEngine(canvas, (indra, perf) => {
+  const engine = new NexusEngine(canvas, (territory, perf) => {
     if (perfReadout) {
       perfReadout.textContent = `${perf.fps} FPS · ${perf.frameTimeMs} ms · ${perf.drawCalls} DC`;
     }
     if (stateLabel) {
-      stateLabel.textContent = indra.modeLabel;
-      stateLabel.className = `tel-val ${indra.watchdogActive ? 'warn' : 'cyan'}`;
+      stateLabel.textContent = territory.stateLabel;
+      const isRival = territory.stateLabel.includes('BREACH');
+      stateLabel.className = `tel-val ${isRival ? 'warn' : 'cyan'}`;
     }
-    if (latencyEl) latencyEl.textContent = `${indra.planningMs.toFixed(1)} ms`;
-    if (clearanceEl) clearanceEl.textContent = `${indra.clearanceMin.toFixed(2)} m`;
-    if (muEl) muEl.textContent = indra.frictionMu.toFixed(2);
+    if (playerPctEl) playerPctEl.textContent = `${territory.playerPct}%`;
+    if (rivalPctEl) rivalPctEl.textContent = `${territory.rivalPct}%`;
+    if (loopsEl) loopsEl.textContent = String(territory.loopsClosed);
   });
 
-  // Scroll progress tracking
   const syncScroll = () => {
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
     engine.setScrollProgress(window.scrollY / maxScroll);
@@ -131,39 +130,22 @@ function init(): void {
   window.addEventListener('scroll', syncScroll, { passive: true });
   syncScroll();
 
-  // Hero Core pulse
-  const pulseBtn = document.getElementById('pulse-core-btn');
-  pulseBtn?.addEventListener('click', () => {
-    engine.pulseCore(1.25);
+  document.getElementById('pulse-core-btn')?.addEventListener('click', () => {
+    engine.boostHero();
   });
 
-  // INDRA interactive controls
-  let mindViewOn = true;
-  let monsoonOn = false;
-
-  const btnMind = document.getElementById('btn-mind-view');
-  const btnMonsoon = document.getElementById('btn-monsoon');
-  const btnWatchdog = document.getElementById('btn-watchdog');
-
-  btnMind?.addEventListener('click', () => {
-    mindViewOn = !mindViewOn;
-    engine.setIndraMindView(mindViewOn);
-    btnMind.classList.toggle('active', mindViewOn);
-    btnMind.setAttribute('aria-pressed', String(mindViewOn));
+  document.getElementById('btn-snap-capture')?.addEventListener('click', () => {
+    engine.triggerSnapCapture();
   });
 
-  btnMonsoon?.addEventListener('click', () => {
-    monsoonOn = !monsoonOn;
-    engine.setIndraMonsoon(monsoonOn);
-    btnMonsoon.classList.toggle('active', monsoonOn);
-    btnMonsoon.setAttribute('aria-pressed', String(monsoonOn));
+  document.getElementById('btn-rival-raid')?.addEventListener('click', () => {
+    engine.triggerRivalRaid();
   });
 
-  btnWatchdog?.addEventListener('click', () => {
-    engine.triggerIndraRecovery();
+  document.getElementById('btn-reset-arena')?.addEventListener('click', () => {
+    engine.resetTerritoryArena();
   });
 
-  // Systems Archive list + 3D morph stage
   const archiveList = document.getElementById('archive-list');
   if (archiveList) {
     archiveList.innerHTML = PROJECTS.map(
@@ -211,7 +193,6 @@ function init(): void {
     });
   }
 
-  // Copy email feedback
   const copyBtn = document.getElementById('copy-email-btn');
   copyBtn?.addEventListener('click', async () => {
     try {
@@ -225,7 +206,6 @@ function init(): void {
     }
   });
 
-  // Reveal observer & active nav highlight
   const sections = document.querySelectorAll<HTMLElement>('section, footer');
   const navLinks = document.querySelectorAll<HTMLAnchorElement>('.nav-link');
 
@@ -247,8 +227,6 @@ function init(): void {
   );
 
   sections.forEach((sec) => observer.observe(sec));
-  // Ensure hero is immediately visible
-  document.querySelector('#hero .reveal')?.classList.add('visible');
 
   window.addEventListener('beforeunload', () => engine.dispose());
 }
