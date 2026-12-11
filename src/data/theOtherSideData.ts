@@ -22,22 +22,23 @@ export interface ExperienceItem {
   highlight?: string;
 }
 
-export interface MusicArtistEntry {
-  artist: string;
-  vibe: string;
-  note: string;
-  spotifyUrl: string; // Configure your Spotify artist/track URL here
+export interface HipHopTrack {
+  id: string;
+  title: string;
+  artists: string;
+  accentHex: string;
+  spotifySearchUrl: string;
+  youtubeSearchUrl: string;
 }
 
 export const IDENTITY = {
   brand: 'AYUSH ARYA / THE OTHER SIDE',
-  tagline: "An engineer's world, beyond the screen.",
   name: 'AYUSH ARYA',
-  heroHeadline: "I build things that don't exist yet.",
-  heroSubheading: 'AI/ML Engineering · Software Development · Automation',
-  heroInvite: "There's more on the other side.",
-  aboutBio:
-    'I am a B.Tech Computer Science (AI & ML) student at Panipat Institute of Engineering and Technology (expected 2028), based in Delhi, India. My focus sits at the intersection of intelligent systems, automation infrastructure, and applied software—building things that hold up in production as well as they look on screen.',
+  heroRole: 'AI/ML Engineering · Software Development · Automation',
+  heroLead: "I build things that don't exist yet.",
+  whoAmI:
+    "I'm Ayush, an AI/ML engineering student who enjoys building intelligent systems and turning ideas into working software. Currently pursuing B.Tech in Computer Science (AI & ML) at PIET, graduating in 2028.",
+  whoMeta: 'Delhi, India / AI & ML / Class of 2028',
   email: 'ayusharya.25a@gmail.com',
   github: 'https://github.com/Ayush-00-hui',
   linkedin: 'https://linkedin.com/in/ayush-arya-0b7b89331',
@@ -98,11 +99,11 @@ export const CASE_STUDIES: Record<'territory-runner' | '3d-ulpin', CaseStudyData
     index: '01',
     title: 'TERRITORY RUNNER',
     oneLiner:
-      'A real-world running game where closing a GPS loop on foot captures that city block as your territory.',
+      'Turn real-world runs into territory. Complete a GPS loop, claim an area and compete with other players.',
     problem:
-      'Standard fitness trackers only record passive 1D lines on a map. Territory Runner turns everyday outdoor runs into live spatial strategy—where routes become defensible turf.',
+      'Standard fitness trackers only record passive 1D lines on a map. Territory Runner turns outdoor runs into spatial gameplay—where closed loops become defensible turf.',
     workflow:
-      'Start a run on the Flutter mobile app → stream GPS coordinates → close a loop back near your path (Snap-to-Close) → Go backend & PostGIS compute polygon union/difference and award shielded territory.',
+      'Start a run on the Flutter app → stream GPS coordinates → close a loop back near your path (Snap-to-Close) → Go backend & PostGIS compute polygon union/difference and award shielded territory.',
     architecture: [
       'Flutter App (Offline-first GPS + Clipper2 optimistic preview)',
       'Go Backend (Concurrent API + WebSocket intrusion alerts)',
@@ -126,9 +127,9 @@ export const CASE_STUDIES: Record<'territory-runner' | '3d-ulpin', CaseStudyData
     index: '02',
     title: '3D ULPIN',
     oneLiner:
-      'Turns flat 2D land parcel records into layered 3D building twins that distinguish individual floors and underground space.',
+      'Turns flat 2D land records into layered 3D building twins that distinguish individual floors and underground space.',
     problem:
-      'Traditional land records describe property boundaries in two dimensions. In dense urban buildings, multiple owners, separate floors, and underground utilities all share the exact same 2D footprint.',
+      'Traditional land records describe property boundaries in two dimensions. In dense urban buildings, multiple owners, separate floors, and underground utilities all share the same 2D footprint.',
     workflow:
       'Select a 2D parcel boundary → estimate storey structure & strata layout (assisted by Gemini Vision & OSM footprints) → validate 3D volumetric envelopes in PostGIS → inspect floors and subsurface layers in Three.js.',
     architecture: [
@@ -149,36 +150,101 @@ export const CASE_STUDIES: Record<'territory-runner' | '3d-ulpin', CaseStudyData
   },
 };
 
-export const ROBOTICS_WORKSHOP = {
-  status: 'IN PROGRESS',
-  headline: 'Something new is taking shape.',
-  summary:
-    'An early-stage robotics project currently on the workbench. Hardware layout, perception stack, and mechanical architecture are actively being prototyped.',
-  devLog: [
-    { date: 'Phase 01', note: 'Compact differential-drive chassis & wheel geometry layout.' },
-    { date: 'Phase 02', note: 'Modular top compute deck & sensor mast mounting.' },
-    { date: 'Phase 03', note: 'Upcoming: low-level motor control & simulation bridge.' },
-  ],
-};
-
-// Editable music collection — configure Spotify track/artist/playlist URLs directly here
-export const AFTER_HOURS_COLLECTION: MusicArtistEntry[] = [
+export const DESI_HIPHOP_TRACKS: HipHopTrack[] = [
   {
-    artist: 'Parmish Verma',
-    vibe: 'Heavy Bass · Energetic',
-    note: 'Late-night drive & high-energy coding rotation.',
-    spotifyUrl: 'https://open.spotify.com/search/Parmish%20Verma',
+    id: 'gumaan',
+    title: 'Gumaan',
+    artists: 'Young Stunners',
+    accentHex: '#be123c',
+    spotifySearchUrl: 'https://open.spotify.com/search/Gumaan%20Young%20Stunners',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=Gumaan+Young+Stunners',
   },
   {
-    artist: 'Diljit Dosanjh',
-    vibe: 'Anthemic · Rhythm',
-    note: 'Studio momentum & weekend energy.',
-    spotifyUrl: 'https://open.spotify.com/search/Diljit%20Dosanjh',
+    id: 'afsanay',
+    title: 'Afsanay',
+    artists: 'Young Stunners',
+    accentHex: '#9f1239',
+    spotifySearchUrl: 'https://open.spotify.com/search/Afsanay%20Young%20Stunners',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=Afsanay+Young+Stunners',
   },
   {
-    artist: 'Aditya Rikhari',
-    vibe: 'Warm Acoustic · Late Night',
-    note: 'After-hours wind-down when the lights drop.',
-    spotifyUrl: 'https://open.spotify.com/search/Aditya%20Rikhari',
+    id: 'quarantine',
+    title: 'Quarantine',
+    artists: 'Young Stunners & KR$NA',
+    accentHex: '#e11d48',
+    spotifySearchUrl: 'https://open.spotify.com/search/Quarantine%20Young%20Stunners%20KRSNA',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=Quarantine+Young+Stunners+KRSNA',
+  },
+  {
+    id: 'dont-mind',
+    title: "Don't Mind",
+    artists: 'Young Stunners & Rap Demon',
+    accentHex: '#be123c',
+    spotifySearchUrl: 'https://open.spotify.com/search/Dont%20Mind%20Young%20Stunners%20Rap%20Demon',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=Dont+Mind+Young+Stunners+Rap+Demon',
+  },
+  {
+    id: 'downers-at-dusk',
+    title: 'Downers At Dusk',
+    artists: 'Talha Anjum',
+    accentHex: '#881337',
+    spotifySearchUrl: 'https://open.spotify.com/search/Downers%20At%20Dusk%20Talha%20Anjum',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=Downers+At+Dusk+Talha+Anjum',
+  },
+  {
+    id: '4am-in-karachi',
+    title: '4AM in Karachi',
+    artists: 'Talha Anjum',
+    accentHex: '#9f1239',
+    spotifySearchUrl: 'https://open.spotify.com/search/4AM%20in%20Karachi%20Talha%20Anjum',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=4AM+in+Karachi+Talha+Anjum',
+  },
+  {
+    id: 'baaz',
+    title: 'BAAZ',
+    artists: 'JJ47, Talha Anjum & Talhah Yunus',
+    accentHex: '#be123c',
+    spotifySearchUrl: 'https://open.spotify.com/search/BAAZ%20JJ47%20Talha%20Anjum%20Talhah%20Yunus',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=BAAZ+JJ47+Talha+Anjum+Talhah+Yunus',
+  },
+  {
+    id: 'backseat',
+    title: 'BACKSEAT',
+    artists: 'Jokhay, Umair, JANI, Jevin Gill & Talhah Yunus',
+    accentHex: '#881337',
+    spotifySearchUrl: 'https://open.spotify.com/search/BACKSEAT%20Jokhay%20Umair%20JANI%20Talhah%20Yunus',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=BACKSEAT+Jokhay+Umair+JANI+Talhah+Yunus',
+  },
+  {
+    id: 'god-knows',
+    title: 'GOD KNOWS',
+    artists: 'Jokhay, Umair, Talha Anjum, Talhah Yunus & JJ47',
+    accentHex: '#be123c',
+    spotifySearchUrl: 'https://open.spotify.com/search/GOD%20KNOWS%20Jokhay%20Umair%20Talha%20Anjum',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=GOD+KNOWS+Jokhay+Umair+Talha+Anjum',
+  },
+  {
+    id: 'mafia',
+    title: 'MAFIA',
+    artists: 'Jokhay, Umair, Rap Demon, Talha Anjum & Talhah Yunus',
+    accentHex: '#e11d48',
+    spotifySearchUrl: 'https://open.spotify.com/search/MAFIA%20Jokhay%20Umair%20Rap%20Demon%20Talha%20Anjum',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=MAFIA+Jokhay+Umair+Rap+Demon+Talha+Anjum',
+  },
+  {
+    id: 'been-a-while',
+    title: 'Been a While',
+    artists: 'KR$NA, Talha Anjum & Umair',
+    accentHex: '#9f1239',
+    spotifySearchUrl: 'https://open.spotify.com/search/Been%20a%20While%20KRSNA%20Talha%20Anjum%20Umair',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=Been+a+While+KRSNA+Talha+Anjum+Umair',
+  },
+  {
+    id: 'moonlight',
+    title: 'Moonlight',
+    artists: 'Talha Anjum, JJ47 & Jokhay',
+    accentHex: '#881337',
+    spotifySearchUrl: 'https://open.spotify.com/search/Moonlight%20Talha%20Anjum%20JJ47%20Jokhay',
+    youtubeSearchUrl: 'https://www.youtube.com/results?search_query=Moonlight+Talha+Anjum+JJ47+Jokhay',
   },
 ];

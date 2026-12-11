@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="AYUSH ARYA / THE OTHER SIDE — An engineer's world, beyond the screen. Featuring Territory Runner, 3D ULPIN, and an upcoming robotics project."
+      content="AYUSH ARYA — AI/ML Engineering, Software Development, Automation. Featuring Territory Runner, 3D ULPIN, and an upcoming companion robotics concept."
     />
     <title>AYUSH ARYA / THE OTHER SIDE</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -19,13 +19,11 @@
     <a class="skip-link" href="#arrival">Skip to content</a>
 
     <canvas id="nexus-canvas" aria-hidden="true"></canvas>
-    <div class="vignette-overlay" aria-hidden="true"></div>
 
-    <!-- Header -->
     <header class="top-bar" role="banner">
       <a href="#arrival" class="brand" aria-label="Ayush Arya Home">
         <span class="brand-aa" aria-hidden="true">AA</span>
-        <span class="brand-text">AYUSH ARYA <span class="brand-muted">/ THE OTHER SIDE</span></span>
+        <span class="brand-text">AYUSH ARYA</span>
       </a>
 
       <nav class="main-nav" aria-label="Primary navigation">
@@ -36,250 +34,229 @@
       </nav>
 
       <div class="header-actions">
-        <button type="button" class="pill-btn" id="skip-intro-btn">Skip Intro</button>
-        <button type="button" class="pill-btn" id="plain-view-btn" aria-pressed="false" title="Clean readable view with reduced animation">
-          Recruiter View
-        </button>
+        <button type="button" class="pill-btn" id="skip-intro-btn">Skip</button>
+        <button type="button" class="pill-btn" id="plain-view-btn" aria-pressed="false">Plain View</button>
         <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
       </div>
     </header>
 
     <nav class="mobile-drawer" id="mobile-drawer" aria-label="Mobile navigation" hidden>
-      <a href="#arrival">01. Arrival</a>
-      <a href="#who-i-am">02. Who I Am</a>
-      <a href="#territory">03. Territory Runner</a>
-      <a href="#ulpin">04. 3D ULPIN</a>
-      <a href="#workshop">05. Robotics Workshop</a>
-      <a href="#after-hours">06. After Hours</a>
-      <a href="#experience">07. Experience</a>
-      <a href="#contact">08. Contact</a>
+      <a href="#arrival">Home</a>
+      <a href="#who-i-am">Who I Am</a>
+      <a href="#territory">Territory Runner</a>
+      <a href="#ulpin">3D ULPIN</a>
+      <a href="#robot">Robotics Concept</a>
+      <a href="#after-hours">After Hours</a>
+      <a href="#experience">Experience</a>
+      <a href="#contact">Contact</a>
     </nav>
 
     <main id="main-content">
-      <!-- 01: ARRIVAL -->
-      <section id="arrival" class="section section-arrival" aria-label="Arrival">
-        <div class="arrival-content">
-          <p class="eyebrow anim-in" style="--d: 0.25s">AI/ML Engineering · Software Development · Automation</p>
-          <h1 class="hero-name anim-in" style="--d: 0.45s">AYUSH ARYA.</h1>
-          <p class="hero-lead anim-in" style="--d: 0.65s">I build things that don't exist yet.</p>
+      <!-- 01: FULLSCREEN CINEMATIC HERO -->
+      <section id="arrival" class="section section-hero" aria-label="Introduction">
+        <div class="hero-content">
+          <p class="hero-role" id="hero-role">AI/ML Engineering · Software Development · Automation</p>
+          <h1 class="hero-name" id="hero-name">AYUSH ARYA</h1>
+          <p class="hero-lead" id="hero-lead">I build things that don't exist yet.</p>
 
-          <div class="hero-cta anim-in" style="--d: 0.85s">
-            <a href="#territory" class="btn-solid">Explore Work →</a>
-            <a href="#who-i-am" class="btn-outline">About</a>
-            <a href="#contact" class="btn-outline">Contact</a>
+          <div class="hero-cta">
+            <a href="#territory" class="btn-solid">Explore my work</a>
+            <button type="button" class="btn-outline" id="open-resume-btn">View résumé</button>
           </div>
 
-          <a href="#who-i-am" class="scroll-invite anim-in" style="--d: 1.05s">
-            <span class="invite-bar" aria-hidden="true"></span>
-            <span>There's more on the other side.</span>
+          <a href="#who-i-am" class="scroll-invite">
+            <span class="invite-line" aria-hidden="true"></span>
+            <span>Scroll to enter</span>
           </a>
         </div>
       </section>
 
-      <!-- 02: WHO I AM -->
-      <section id="who-i-am" class="section section-about" aria-label="Who I Am">
-        <div class="editorial-wrap reveal">
-          <span class="sec-idx">02 // WHO I AM</span>
-          <h2 class="sec-title">An engineer's world, beyond the screen.</h2>
-          <p class="sec-body" id="about-bio"></p>
-
-          <div class="about-grid">
-            <div class="about-block">
-              <span class="meta-label">Education</span>
-              <strong>B.Tech CSE (AI &amp; ML)</strong>
-              <p>Panipat Institute of Engineering &amp; Technology · Expected 2028</p>
-            </div>
-            <div class="about-block">
-              <span class="meta-label">Production Automation</span>
-              <strong>300+ Requests / Day</strong>
-              <p>Freelance automation agent for Max Power Nutrition, owned end-to-end.</p>
-            </div>
-            <div class="about-block">
-              <span class="meta-label">Focus Areas</span>
-              <strong>Systems &amp; Intelligence</strong>
-              <p>Spatial computing, ML pipelines, automation infrastructure, and robotics.</p>
-            </div>
-          </div>
-
-          <div class="about-actions">
-            <button type="button" class="btn-outline" id="open-resume-btn">View Verified Résumé</button>
+      <!-- 02: COMPACT WHO I AM -->
+      <section id="who-i-am" class="section-compact" aria-label="Who I Am">
+        <div class="compact-wrap">
+          <span class="sec-kicker">WHO I AM</span>
+          <p class="compact-body" id="who-body"></p>
+          <div class="compact-meta">
+            <span id="who-meta"></span>
+            <button type="button" class="text-btn" id="who-resume-btn">Read résumé →</button>
           </div>
         </div>
       </section>
 
-      <!-- 03: TERRITORY RUNNER -->
-      <section id="territory" class="section section-showcase" aria-label="Territory Runner">
-        <div class="showcase-panel reveal">
-          <div class="panel-head">
-            <span class="sec-idx">03 // FEATURED PROJECT 01</span>
-            <span class="demo-tag">Interactive Demo</span>
-          </div>
-          <h2 class="panel-title">TERRITORY RUNNER</h2>
-          <p class="panel-sub">Server-Authoritative GPS Territory Conquest</p>
-          <p class="panel-desc">
-            Standard fitness apps record passive lines. Territory Runner turns real-world runs into spatial territory—close a GPS loop on foot to claim city blocks, defend turf with 120-minute shields, and compete in 14-day neighborhood seasons.
-          </p>
-
-          <div class="arch-strip" aria-label="System Architecture">
-            <span>Flutter App</span> → <span>Go Backend</span> → <span>PostGIS</span> → <span>ML Anti-Cheat</span>
-          </div>
-
-          <div class="ctrl-group" role="group" aria-label="Territory Runner City Controls">
-            <button type="button" class="ctrl-btn active" id="terr-capture-btn">Trigger Loop Capture</button>
-            <button type="button" class="ctrl-btn" id="terr-topdown-btn">Top-Down Map</button>
-            <button type="button" class="ctrl-btn" id="terr-draw-btn">Draw Route</button>
-            <button type="button" class="ctrl-btn" id="terr-reset-btn">Reset</button>
+      <!-- 03: TERRITORY RUNNER — PRODUCT LAUNCH SHOWCASE -->
+      <section id="territory" class="section section-product" aria-label="Territory Runner">
+        <div class="product-hud">
+          <div class="product-head">
+            <div>
+              <span class="sec-kicker emerald">01 · TERRITORY RUNNER</span>
+              <h2 class="product-title">Turn real-world runs into territory.</h2>
+              <p class="product-sub">
+                Complete a GPS loop on foot, claim that area, and defend it from rivals. (Interactive portfolio demonstration)
+              </p>
+            </div>
+            <div class="capture-pill" id="terr-pill" aria-live="polite">
+              <strong id="terr-stage-label">TERRITORY CAPTURED</strong>
+              <span id="terr-area">18,400 m² demo polygon</span>
+            </div>
           </div>
 
-          <!-- Optional Draw Custom Route Canvas -->
-          <div class="draw-box" id="terr-draw-box" hidden>
-            <div class="draw-head">
-              <span>Click 3+ points on the block map to close a polygon</span>
+          <div class="product-bar">
+            <div class="btn-row">
+              <button type="button" class="ctrl-btn active" id="terr-run-btn">Start Simulated Run</button>
+              <button type="button" class="ctrl-btn" id="terr-topdown-btn">Top-Down Map</button>
+              <button type="button" class="ctrl-btn" id="terr-draw-btn">Draw Route</button>
+              <button type="button" class="ctrl-btn" data-phone-scr="map">Map UI</button>
+              <button type="button" class="ctrl-btn" data-phone-scr="live">Live Run UI</button>
+              <button type="button" class="ctrl-btn" data-phone-scr="home">Home UI</button>
+              <button type="button" class="ctrl-btn" id="terr-reset-btn">Reset</button>
+            </div>
+            <div class="btn-row">
+              <button type="button" class="btn-solid sm" data-open-study="territory-runner">Case Study</button>
+              <a href="https://github.com/Ayush-00-hui/Territory-Runner-Game" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
+            </div>
+          </div>
+
+          <div class="draw-drawer" id="terr-draw-box" hidden>
+            <div class="draw-top">
+              <span>Click 3+ points on the map to extrude a custom closed territory polygon</span>
               <button type="button" class="pill-btn" id="terr-draw-clear">Clear</button>
             </div>
-            <canvas id="terr-draw-canvas" width="340" height="170"></canvas>
-          </div>
-
-          <div class="panel-footer">
-            <button type="button" class="btn-solid sm" data-open-study="territory-runner">Read Case Study</button>
-            <a href="https://github.com/Ayush-00-hui/Territory-Runner-Game" target="_blank" rel="noopener noreferrer" class="text-link">GitHub ↗</a>
+            <canvas id="terr-draw-canvas" width="380" height="170"></canvas>
           </div>
         </div>
       </section>
 
-      <!-- 04: 3D ULPIN -->
-      <section id="ulpin" class="section section-showcase align-left-clear" aria-label="3D ULPIN">
-        <div class="showcase-panel reveal">
-          <div class="panel-head">
-            <span class="sec-idx">04 // FEATURED PROJECT 02</span>
-            <span class="demo-tag">Architectural Twin</span>
+      <!-- 04: 3D ULPIN — ARCHITECTURAL GALLERY STAGE -->
+      <section id="ulpin" class="section section-arch" aria-label="3D ULPIN">
+        <div class="arch-topbar">
+          <div>
+            <span class="sec-kicker amber">02 · 3D ULPIN</span>
+            <h2 class="product-title">Volumetric Architectural Land Twin</h2>
+            <p class="product-sub">
+              Traditional land records describe parcels in 2D. A 3D representation distinguishes separate floors, volumetric units, and underground utilities.
+            </p>
           </div>
-          <h2 class="panel-title">3D ULPIN</h2>
-          <p class="panel-sub">Volumetric Cadastral &amp; Subsurface Land Twin</p>
-          <p class="panel-desc">
-            Traditional land records describe property boundaries in two dimensions. A 3D volumetric representation helps distinguish separate floors, individual property units, and underground utility corridors within the same parcel.
-          </p>
-
-          <div class="slider-field">
-            <label for="ulpin-explode">Explode Floors &amp; Subsurface</label>
-            <input id="ulpin-explode" type="range" min="0" max="1" step="0.05" value="0.25" />
+          <div class="btn-row">
+            <button type="button" class="btn-solid sm" data-open-study="3d-ulpin">Case Study</button>
+            <a href="https://github.com/Ayush-00-hui/3D-ULPIN" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
           </div>
+        </div>
 
-          <div class="ctrl-group" role="group" aria-label="3D ULPIN Floor and View Controls">
-            <button type="button" class="ctrl-btn active" data-ulpin-floor="all">All Layers</button>
+        <div class="arch-dock">
+          <div class="slider-inline">
+            <label for="ulpin-explode">Explode Floors</label>
+            <input id="ulpin-explode" type="range" min="0" max="1" step="0.05" value="0.2" />
+          </div>
+          <div class="btn-row">
+            <button type="button" class="ctrl-btn active" data-ulpin-floor="all">All</button>
             <button type="button" class="ctrl-btn" data-ulpin-floor="0">Ground</button>
             <button type="button" class="ctrl-btn" data-ulpin-floor="1">Floor 1</button>
             <button type="button" class="ctrl-btn" data-ulpin-floor="2">Floor 2</button>
             <button type="button" class="ctrl-btn" data-ulpin-floor="3">Penthouse</button>
             <button type="button" class="ctrl-btn" id="ulpin-2d-btn">2D Parcel</button>
-            <button type="button" class="ctrl-btn" id="ulpin-ug-btn" aria-pressed="true">Subsurface</button>
-            <button type="button" class="ctrl-btn" id="ulpin-rot-btn">Rotate 45°</button>
+            <button type="button" class="ctrl-btn active" id="ulpin-ug-btn">Underground</button>
+            <button type="button" class="ctrl-btn" id="ulpin-rot-btn">Rotate</button>
             <button type="button" class="ctrl-btn" id="ulpin-reset-btn">Reset</button>
           </div>
+        </div>
+      </section>
 
-          <div class="panel-footer">
-            <button type="button" class="btn-solid sm" data-open-study="3d-ulpin">Read Case Study</button>
-            <a href="https://github.com/Ayush-00-hui/3D-ULPIN" target="_blank" rel="noopener noreferrer" class="text-link">GitHub ↗</a>
+      <!-- 05: UPCOMING ROBOTICS PROJECT — COMPANION CONCEPT -->
+      <section id="robot" class="section section-character" aria-label="Upcoming Robotics Project">
+        <div class="char-hud">
+          <span class="status-pill">IN PROGRESS — Concept visualization</span>
+          <h2 class="product-title">Companion Robotics Concept</h2>
+          <p class="product-sub">
+            Click the robot or choose an expression below. Eyes follow your pointer; inactivity makes it sleepy.
+          </p>
+
+          <div class="speech-bubble" id="robot-bubble" hidden></div>
+
+          <div class="btn-row" role="group" aria-label="Robot Expressions">
+            <button type="button" class="ctrl-btn active" id="robot-poke-btn">Poke Robot</button>
+            <button type="button" class="ctrl-btn" data-exp="neutral">Neutral</button>
+            <button type="button" class="ctrl-btn" data-exp="happy">Happy</button>
+            <button type="button" class="ctrl-btn" data-exp="excited">Excited</button>
+            <button type="button" class="ctrl-btn" data-exp="curious">Curious</button>
+            <button type="button" class="ctrl-btn" data-exp="surprised">Surprised</button>
+            <button type="button" class="ctrl-btn" data-exp="confused">Confused</button>
+            <button type="button" class="ctrl-btn" data-exp="angry">Angry</button>
+            <button type="button" class="ctrl-btn" data-exp="sad">Sad</button>
+            <button type="button" class="ctrl-btn" data-exp="sleepy">Sleepy</button>
+            <button type="button" class="ctrl-btn" data-exp="love">Love</button>
           </div>
         </div>
       </section>
 
-      <!-- 05: THE ROBOTICS WORKSHOP (IN PROGRESS) -->
-      <section id="workshop" class="section section-showcase" aria-label="The Robotics Workshop">
-        <div class="showcase-panel reveal">
-          <div class="panel-head">
-            <span class="sec-idx">05 // THE ROBOTICS WORKSHOP</span>
-            <span class="status-badge">IN PROGRESS</span>
-          </div>
-          <h2 class="panel-title">UNTITLED ROBOTICS PROJECT</h2>
-          <p class="panel-sub">Something new is taking shape.</p>
-          <p class="panel-desc">
-            An early-stage robotics build currently on the workbench. Conceptual mechanical layout, compute stack, and sensor integration are actively in development.
-          </p>
+      <!-- 06: AFTER HOURS — DESI HIP-HOP STUDIO -->
+      <section id="after-hours" class="section section-hiphop" aria-label="After Hours Desi Hip-Hop">
+        <div class="hiphop-shell">
+          <div class="hiphop-header">
+            <span class="sec-kicker crimson">AFTER HOURS · DESI HIP-HOP / ON ROTATION</span>
+            <h2 class="product-title">Somewhere between writing code and listening to Urdu rap.</h2>
+            <p class="product-sub">
+              Select a track to open on Spotify/YouTube, toggle decorative vinyl spin, or load a local audio file for real Web Audio frequency analysis.
+            </p>
 
-          <div class="ctrl-group">
-            <button type="button" class="ctrl-btn" id="workshop-explode-btn" aria-pressed="false">Exploded Inspection</button>
-            <button type="button" class="ctrl-btn voxel-egg-btn" id="open-sandbox-btn" title="Discover World 01 — The Sandbox">
-              ■ World 01
-            </button>
-          </div>
-
-          <div class="dev-log" id="workshop-devlog"></div>
-        </div>
-      </section>
-
-      <!-- 06: AFTER HOURS -->
-      <section id="after-hours" class="section section-showcase" aria-label="After Hours">
-        <div class="showcase-panel warm-amber reveal">
-          <div class="panel-head">
-            <span class="sec-idx amber">06 // AFTER HOURS</span>
-            <span class="demo-tag">Web Audio API</span>
-          </div>
-          <h2 class="panel-title">AFTER HOURS</h2>
-          <p class="panel-sub amber">Not everything I do is written in code.</p>
-          <p class="panel-desc">
-            Late-night listening room built around heavy bass, warm amber light, and energetic Punjabi &amp; indie acoustic rotation.
-          </p>
-
-          <div class="audio-controls">
-            <button type="button" class="btn-solid sm amber-btn" id="audio-play-btn">Play Audio</button>
-            <button type="button" class="ctrl-btn" id="audio-mute-btn">Mute</button>
-            <input id="audio-vol" type="range" min="0" max="1" step="0.05" value="0.65" aria-label="Volume" />
+            <div class="hiphop-controls">
+              <button type="button" class="ctrl-btn" id="vinyl-spin-btn">Spin Vinyl (Decorative)</button>
+              <label class="ctrl-btn file-label">
+                Load Local Audio
+                <input type="file" id="local-audio-input" accept="audio/*" hidden />
+              </label>
+              <button type="button" class="ctrl-btn" id="stop-audio-btn" hidden>Stop Audio</button>
+              <button type="button" class="ctrl-btn" id="open-sandbox-btn" title="Glass Display Case Easter Egg">
+                Glass Case: World 01
+              </button>
+            </div>
           </div>
 
-          <div class="music-list" id="music-list"></div>
+          <div class="track-crate" id="track-crate"></div>
         </div>
       </section>
 
       <!-- 07: EXPERIENCE & SKILLS -->
-      <section id="experience" class="section section-about" aria-label="Experience and Technical Abilities">
-        <div class="editorial-wrap reveal">
-          <span class="sec-idx">07 // EXPERIENCE &amp; CRAFT</span>
-          <h2 class="sec-title">Engineering Experience</h2>
-
+      <section id="experience" class="section-clean" aria-label="Experience and Skills">
+        <div class="clean-wrap">
+          <span class="sec-kicker">EXPERIENCE &amp; CREDENTIALS</span>
+          <h2 class="clean-title">Where I've Built</h2>
           <div class="exp-list" id="exp-list"></div>
-
           <div class="skills-grid" id="skills-grid"></div>
-
           <div class="certs-stack" id="certs-stack"></div>
         </div>
       </section>
 
       <!-- 08: CONTACT -->
-      <footer id="contact" class="section section-contact" aria-label="Contact">
-        <div class="editorial-wrap reveal">
-          <span class="sec-idx">08 // CONTACT</span>
-          <h2 class="contact-title">Let's build what comes next.</h2>
-          <p class="sec-body">Delhi, India · AI/ML Engineering, Automation &amp; Applied Software.</p>
-
+      <footer id="contact" class="section-clean section-footer" aria-label="Contact">
+        <div class="clean-wrap">
+          <span class="sec-kicker">CONTACT</span>
+          <h2 class="footer-title">Let's build what comes next.</h2>
           <div class="hero-cta">
             <a href="mailto:ayusharya.25a@gmail.com" class="btn-solid">ayusharya.25a@gmail.com ↗</a>
             <button type="button" class="btn-outline" id="copy-email-btn">Copy Email</button>
-            <button type="button" class="btn-outline" id="footer-resume-btn">Résumé</button>
+            <button type="button" class="btn-outline" id="footer-resume-btn">View résumé</button>
           </div>
-
           <div class="contact-links">
             <a href="https://github.com/Ayush-00-hui" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
             <a href="https://linkedin.com/in/ayush-arya-0b7b89331" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
             <a href="https://discord.com/users/743835311792062495" target="_blank" rel="noopener noreferrer">Discord ↗</a>
-            <button type="button" class="text-link-btn" id="footer-sandbox-btn">■ World 01: The Sandbox</button>
           </div>
         </div>
       </footer>
     </main>
 
-    <!-- Hidden Voxel Sandbox Overlay HUD -->
-    <aside class="sandbox-hud" id="sandbox-hud" hidden aria-label="World 01 The Sandbox Controls">
-      <div class="panel-head">
-        <span class="sec-idx">WORLD 01 // THE SANDBOX</span>
-        <button type="button" class="pill-btn" id="exit-sandbox-btn">Exit World</button>
+    <!-- Hidden Glass-Case Voxel Display HUD -->
+    <aside class="sandbox-hud" id="sandbox-hud" hidden aria-label="Miniature Voxel Display Case">
+      <div class="product-head" style="margin-bottom:10px;">
+        <span class="sec-kicker">GLASS DISPLAY CASE · WORLD 01</span>
+        <button type="button" class="pill-btn" id="exit-sandbox-btn">Exit</button>
       </div>
-      <p class="panel-desc" style="margin-bottom:12px;">An original instanced voxel island hidden behind the workbench.</p>
-      <div class="ctrl-group">
-        <button type="button" class="ctrl-btn active" id="sb-add-btn">+ Place Block</button>
-        <button type="button" class="ctrl-btn" id="sb-rem-btn">- Remove Block</button>
-        <button type="button" class="ctrl-btn" id="sb-light-btn">Sunset / Day</button>
-        <button type="button" class="ctrl-btn" id="sb-reset-btn">Reset Island</button>
+      <div class="btn-row">
+        <button type="button" class="ctrl-btn active" id="sb-add-btn">+ Block</button>
+        <button type="button" class="ctrl-btn" id="sb-rem-btn">- Block</button>
+        <button type="button" class="ctrl-btn" id="sb-light-btn">Day / Night</button>
+        <button type="button" class="ctrl-btn" id="sb-rot-btn">Rotate</button>
+        <button type="button" class="ctrl-btn" id="sb-reset-btn">Reset</button>
       </div>
     </aside>
 

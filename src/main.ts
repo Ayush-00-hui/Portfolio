@@ -1,40 +1,21 @@
 import './styles/main.css';
+import gsap from 'gsap';
 import {
-  AFTER_HOURS_COLLECTION,
   CASE_STUDIES,
   CERTIFICATIONS,
+  DESI_HIPHOP_TRACKS,
   EXPERIENCE,
   IDENTITY,
-  ROBOTICS_WORKSHOP,
   TECHNICAL_SKILLS,
 } from './data/theOtherSideData';
-import { AfterHoursAudio } from './audio/AfterHoursAudio';
 import { NexusEngine } from './webgl/NexusEngine';
+import type { RobotExpression } from './webgl/scenes/CompanionRobot';
 
-function renderVerifiedContent(): void {
-  const bio = document.getElementById('about-bio');
-  if (bio) bio.textContent = IDENTITY.aboutBio;
-
-  const devlog = document.getElementById('workshop-devlog');
-  if (devlog) {
-    devlog.innerHTML = ROBOTICS_WORKSHOP.devLog
-      .map((d) => `<div><strong>${d.date}:</strong> ${d.note}</div>`)
-      .join('');
-  }
-
-  const musicList = document.getElementById('music-list');
-  if (musicList) {
-    musicList.innerHTML = AFTER_HOURS_COLLECTION.map(
-      (m) => `
-      <div class="music-row">
-        <div>
-          <strong>${m.artist}</strong>
-          <span>${m.vibe} — ${m.note}</span>
-        </div>
-        <a href="${m.spotifyUrl}" target="_blank" rel="noopener noreferrer" class="text-link">Spotify ↗</a>
-      </div>`
-    ).join('');
-  }
+function renderStaticContent(): void {
+  const whoBody = document.getElementById('who-body');
+  const whoMeta = document.getElementById('who-meta');
+  if (whoBody) whoBody.textContent = IDENTITY.whoAmI;
+  if (whoMeta) whoMeta.textContent = IDENTITY.whoMeta;
 
   const expList = document.getElementById('exp-list');
   if (expList) {
@@ -69,7 +50,7 @@ function renderVerifiedContent(): void {
   }
 }
 
-function setupDrawCanvas(): void {
+function setupTerritoryDraw(engine: NexusEngine | null, updateArea: (a: number) => void): void {
   const canvas = document.getElementById('terr-draw-canvas') as HTMLCanvasElement | null;
   const clearBtn = document.getElementById('terr-draw-clear');
   if (!canvas) return;
@@ -80,14 +61,9 @@ function setupDrawCanvas(): void {
 
   const redraw = () => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    // Subtle city grid
-    ctx.strokeStyle = 'rgba(243,239,230,0.08)';
-    for (let x = 0; x < canvas.width; x += 34) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke();
-    }
-    for (let y = 0; y < canvas.height; y += 34) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke();
-    }
+    ctx.strokeStyle = 'rgba(244,241,234,0.08)';
+    for (let x = 0; x < canvas.width; x += 38) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+    for (let y = 0; y < canvas.height; y += 34) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
 
     if (pts.length > 0) {
       ctx.beginPath();
@@ -101,12 +77,9 @@ function setupDrawCanvas(): void {
       ctx.strokeStyle = '#10b981';
       ctx.lineWidth = 2;
       ctx.stroke();
-
       for (const p of pts) {
-        ctx.fillStyle = '#f3efe6';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillStyle = '#f4f1ea';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill();
       }
     }
   };
@@ -117,13 +90,21 @@ function setupDrawCanvas(): void {
     const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
     pts.push({ x, y });
     redraw();
+
+    if (pts.length >= 3 && engine) {
+      const worldCoords: [number, number][] = pts.map((p) => [
+        ((p.x / canvas.width) - 0.5) * 7.5,
+        ((p.y / canvas.height) - 0.5) * 7.5,
+      ]);
+      const area = engine.extrudeCustomPolygon(worldCoords);
+      updateArea(area);
+    }
   });
 
   clearBtn?.addEventListener('click', () => {
     pts.length = 0;
     redraw();
   });
-
   redraw();
 }
 
@@ -140,16 +121,14 @@ function setupModals(): void {
   };
   const closeModal = () => {
     if (backdrop) backdrop.hidden = true;
-    if (window.location.hash.startsWith('#case-study=')) {
-      history.replaceState(null, '', '#territory');
-    }
+    if (window.location.hash.startsWith('#case-study=')) history.replaceState(null, '', '#territory');
   };
 
   document.getElementById('modal-close-btn')?.addEventListener('click', closeModal);
   backdrop?.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(); });
   window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
-  const openCaseStudy = (id: 'territory-runner' | '3d-ulpin') => {
+  const openStudy = (id: 'territory-runner' | '3d-ulpin') => {
     const s = CASE_STUDIES[id];
     history.replaceState(null, '', `#case-study=${id}`);
     openModal(
@@ -157,26 +136,13 @@ function setupModals(): void {
       `
       <p style="color:var(--ink);font-size:15.5px;"><strong>${s.oneLiner}</strong></p>
       <div class="study-shots">
-        ${s.screenshots
-          .map(
-            (sc) => `
-          <figure>
-            <img src="${sc.src}" alt="${sc.caption}" loading="lazy" />
-            <figcaption>${sc.caption}</figcaption>
-          </figure>`
-          )
-          .join('')}
+        ${s.screenshots.map((sc) => `<figure><img src="${sc.src}" alt="${sc.caption}" loading="lazy" /><figcaption>${sc.caption}</figcaption></figure>`).join('')}
       </div>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">Problem &amp; Objective</h4>
-      <p>${s.problem}</p>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">User Workflow</h4>
-      <p>${s.workflow}</p>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">Architecture</h4>
-      <ul>${s.architecture.map((a) => `<li>${a}</li>`).join('')}</ul>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">Technical Challenges</h4>
-      <p>${s.challenges}</p>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">Verified Contribution</h4>
-      <p>${s.contribution}</p>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">Problem &amp; Objective</h4><p>${s.problem}</p>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">User Workflow</h4><p>${s.workflow}</p>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">Architecture</h4><ul>${s.architecture.map((a) => `<li>${a}</li>`).join('')}</ul>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">Technical Challenges</h4><p>${s.challenges}</p>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">Verified Contribution</h4><p>${s.contribution}</p>
       <p style="font-family:var(--font-mono);font-size:12px;">Technologies: ${s.technologies.join(' · ')}</p>
       <a href="${s.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-solid sm" style="margin-top:10px;">Open Repository ↗</a>
     `
@@ -186,17 +152,17 @@ function setupModals(): void {
   document.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-open-study]');
     const id = btn?.getAttribute('data-open-study') as 'territory-runner' | '3d-ulpin' | null;
-    if (id && CASE_STUDIES[id]) openCaseStudy(id);
+    if (id && CASE_STUDIES[id]) openStudy(id);
   });
 
-  if (window.location.hash === '#case-study=territory-runner') openCaseStudy('territory-runner');
-  if (window.location.hash === '#case-study=3d-ulpin') openCaseStudy('3d-ulpin');
+  if (window.location.hash === '#case-study=territory-runner') openStudy('territory-runner');
+  if (window.location.hash === '#case-study=3d-ulpin') openStudy('3d-ulpin');
 
   const openResume = () => {
     openModal(
       'AYUSH ARYA — VERIFIED RÉSUMÉ',
       `
-      <p><strong>${IDENTITY.heroSubheading}</strong><br/>Delhi, India · B.Tech CSE (AI &amp; ML), PIET (Expected 2028)</p>
+      <p><strong>${IDENTITY.heroRole}</strong><br/>Delhi, India · B.Tech CSE (AI &amp; ML), PIET (Expected 2028)</p>
       <h4 style="color:var(--amber);margin:14px 0 6px;">Experience</h4>
       ${EXPERIENCE.map((e) => `<p><strong>${e.role}</strong> — ${e.organization} (${e.period})<br/>${e.summary}</p>`).join('')}
       <h4 style="color:var(--amber);margin:14px 0 6px;">Certifications</h4>
@@ -210,32 +176,55 @@ function setupModals(): void {
   };
 
   document.getElementById('open-resume-btn')?.addEventListener('click', openResume);
+  document.getElementById('who-resume-btn')?.addEventListener('click', openResume);
   document.getElementById('footer-resume-btn')?.addEventListener('click', openResume);
 }
 
 function init(): void {
-  renderVerifiedContent();
-  setupDrawCanvas();
+  renderStaticContent();
   setupModals();
 
-  const audio = new AfterHoursAudio();
+  // Synchronized Hero GSAP Entry Reveal
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reducedMotion) {
+    gsap.from(['#hero-role', '#hero-name', '#hero-lead', '.hero-cta', '.scroll-invite'], {
+      y: 24,
+      opacity: 0,
+      duration: 0.9,
+      stagger: 0.14,
+      delay: 1.0,
+      ease: 'power3.out',
+    });
+  }
+
   const canvas = document.getElementById('nexus-canvas') as HTMLCanvasElement | null;
   const skipBtn = document.getElementById('skip-intro-btn');
+  const bubbleEl = document.getElementById('robot-bubble');
 
   let engine: NexusEngine | null = null;
   if (canvas) {
     try {
-      engine = new NexusEngine(canvas, audio, (introDone) => {
-        if (introDone && skipBtn) skipBtn.classList.add('hidden');
-      });
+      engine = new NexusEngine(
+        canvas,
+        () => skipBtn?.classList.add('hidden'),
+        (msg) => {
+          if (!bubbleEl) return;
+          if (msg) {
+            bubbleEl.textContent = msg;
+            bubbleEl.hidden = false;
+          } else {
+            bubbleEl.hidden = true;
+          }
+        }
+      );
     } catch {
       document.body.classList.add('plain-view');
       skipBtn?.classList.add('hidden');
     }
   }
 
-  // Exact DOM section anchor sync
-  const anchorIds = ['arrival', 'who-i-am', 'territory', 'ulpin', 'workshop', 'after-hours', 'experience'];
+  // Exact DOM Section Anchor Sync
+  const anchorIds = ['arrival', 'who-i-am', 'territory', 'ulpin', 'robot', 'after-hours', 'experience'];
   const anchorEls = anchorIds.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => el !== null);
 
   const syncScroll = () => {
@@ -260,16 +249,22 @@ function init(): void {
     skipBtn.classList.add('hidden');
   });
 
-  // Recruiter / Plain View toggle
   const plainBtn = document.getElementById('plain-view-btn');
   plainBtn?.addEventListener('click', () => {
-    const isPlain = document.body.classList.toggle('plain-view');
-    plainBtn.setAttribute('aria-pressed', String(isPlain));
+    const on = document.body.classList.toggle('plain-view');
+    plainBtn.setAttribute('aria-pressed', String(on));
   });
 
-  // Territory Runner controls
-  document.getElementById('terr-capture-btn')?.addEventListener('click', () => {
-    engine?.triggerTerritoryCapture();
+  // Territory Runner Controls
+  const areaEl = document.getElementById('terr-area');
+  const updateArea = (a: number) => {
+    if (areaEl) areaEl.textContent = `${a.toLocaleString()} m² demo polygon`;
+  };
+  setupTerritoryDraw(engine, updateArea);
+
+  document.getElementById('terr-run-btn')?.addEventListener('click', () => {
+    engine?.startTerritoryRun();
+    if (engine) updateArea(engine.getTerritoryState().areaSqM);
   });
   document.getElementById('terr-topdown-btn')?.addEventListener('click', (e) => {
     const on = engine?.toggleTerritoryTopDown() ?? false;
@@ -282,17 +277,24 @@ function init(): void {
       (e.currentTarget as HTMLElement).classList.toggle('active', !box.hidden);
     }
   });
-  document.getElementById('terr-reset-btn')?.addEventListener('click', () => engine?.resetTerritory());
-
-  // 3D ULPIN controls
-  const explodeInput = document.getElementById('ulpin-explode') as HTMLInputElement | null;
-  explodeInput?.addEventListener('input', () => {
-    engine?.setUlpinExplode(parseFloat(explodeInput.value));
+  document.querySelectorAll<HTMLElement>('[data-phone-scr]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const m = btn.getAttribute('data-phone-scr') as 'map' | 'live' | 'home';
+      engine?.setPhoneScreen(m);
+    });
   });
+  document.getElementById('terr-reset-btn')?.addEventListener('click', () => {
+    engine?.resetTerritory();
+    if (engine) updateArea(engine.getTerritoryState().areaSqM);
+  });
+
+  // 3D ULPIN Controls
+  const explodeInput = document.getElementById('ulpin-explode') as HTMLInputElement | null;
+  explodeInput?.addEventListener('input', () => engine?.setUlpinExplode(parseFloat(explodeInput.value)));
   document.querySelectorAll<HTMLElement>('[data-ulpin-floor]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const val = btn.getAttribute('data-ulpin-floor');
-      engine?.selectUlpinFloor(val === 'all' ? null : Number(val));
+      const v = btn.getAttribute('data-ulpin-floor');
+      engine?.selectUlpinFloor(v === 'all' ? null : Number(v));
       document.querySelectorAll('[data-ulpin-floor]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
     });
@@ -308,63 +310,91 @@ function init(): void {
     showUg = !showUg;
     engine?.setUlpinUnderground(showUg);
     (e.currentTarget as HTMLElement).classList.toggle('active', showUg);
-    (e.currentTarget as HTMLElement).setAttribute('aria-pressed', String(showUg));
   });
   document.getElementById('ulpin-rot-btn')?.addEventListener('click', () => engine?.rotateUlpin(Math.PI / 4));
   document.getElementById('ulpin-reset-btn')?.addEventListener('click', () => {
     engine?.resetUlpin();
-    if (explodeInput) explodeInput.value = '0.25';
+    if (explodeInput) explodeInput.value = '0.2';
   });
 
-  // Robotics Workshop
-  let wsExploded = false;
-  document.getElementById('workshop-explode-btn')?.addEventListener('click', (e) => {
-    wsExploded = !wsExploded;
-    engine?.setWorkshopExploded(wsExploded);
-    const btn = e.currentTarget as HTMLElement;
-    btn.classList.toggle('active', wsExploded);
-    btn.setAttribute('aria-pressed', String(wsExploded));
+  // Companion Robot Expressions
+  document.getElementById('robot-poke-btn')?.addEventListener('click', () => engine?.pokeRobot());
+  document.querySelectorAll<HTMLElement>('[data-exp]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const exp = btn.getAttribute('data-exp') as RobotExpression;
+      engine?.setRobotExpression(exp);
+      document.querySelectorAll('[data-exp]').forEach((b) => b.classList.remove('active'));
+      btn.classList.add('active');
+    });
   });
 
-  // AFTER HOURS Web Audio
-  const playBtn = document.getElementById('audio-play-btn');
-  const muteBtn = document.getElementById('audio-mute-btn');
-  const volInput = document.getElementById('audio-vol') as HTMLInputElement | null;
+  // AFTER HOURS — Desi Hip-Hop Crate
+  const crate = document.getElementById('track-crate');
+  if (crate) {
+    crate.innerHTML = DESI_HIPHOP_TRACKS.map(
+      (t, i) => `
+      <div class="track-row ${i === 0 ? 'active' : ''}" data-track-id="${t.id}">
+        <div>
+          <strong>${t.title}</strong>
+          <span>${t.artists}</span>
+        </div>
+        <div class="track-links">
+          <a href="${t.spotifySearchUrl}" target="_blank" rel="noopener noreferrer">Spotify ↗</a>
+          <a href="${t.youtubeSearchUrl}" target="_blank" rel="noopener noreferrer">YouTube ↗</a>
+        </div>
+      </div>`
+    ).join('');
 
-  playBtn?.addEventListener('click', () => {
-    if (audio.isPlaying()) {
-      audio.stop();
-      playBtn.textContent = 'Play Audio';
-    } else {
-      audio.start();
-      playBtn.textContent = 'Stop Audio';
+    crate.addEventListener('click', (e) => {
+      const row = (e.target as HTMLElement).closest<HTMLElement>('.track-row');
+      const id = row?.getAttribute('data-track-id');
+      if (!id) return;
+      const track = DESI_HIPHOP_TRACKS.find((t) => t.id === id);
+      if (track) {
+        engine?.setStudioAccent(track.accentHex);
+        engine?.setDecorativeSpin(true);
+        crate.querySelectorAll('.track-row').forEach((r) => r.classList.toggle('active', r.getAttribute('data-track-id') === id));
+      }
+    });
+  }
+
+  let decSpin = false;
+  document.getElementById('vinyl-spin-btn')?.addEventListener('click', (e) => {
+    decSpin = !decSpin;
+    engine?.setDecorativeSpin(decSpin);
+    (e.currentTarget as HTMLElement).classList.toggle('active', decSpin);
+  });
+
+  const audioInput = document.getElementById('local-audio-input') as HTMLInputElement | null;
+  const stopAudioBtn = document.getElementById('stop-audio-btn');
+  audioInput?.addEventListener('change', () => {
+    const file = audioInput.files?.[0];
+    if (file && engine) {
+      engine.loadLocalAudio(file);
+      if (stopAudioBtn) stopAudioBtn.hidden = false;
     }
   });
-  muteBtn?.addEventListener('click', () => {
-    const muted = audio.toggleMute();
-    muteBtn.textContent = muted ? 'Unmute' : 'Mute';
-    muteBtn.classList.toggle('active', muted);
+  stopAudioBtn?.addEventListener('click', () => {
+    engine?.stopLocalAudio();
+    stopAudioBtn.hidden = true;
   });
-  volInput?.addEventListener('input', () => audio.setVolume(parseFloat(volInput.value)));
 
-  // WORLD 01 — The Sandbox Easter Egg
-  const sandboxHud = document.getElementById('sandbox-hud');
-  const openSandbox = () => {
+  // Glass Display Case (Voxel Easter Egg)
+  const sbHud = document.getElementById('sandbox-hud');
+  document.getElementById('open-sandbox-btn')?.addEventListener('click', () => {
     engine?.setSandboxActive(true);
     document.body.classList.add('sandbox-mode');
-    if (sandboxHud) sandboxHud.hidden = false;
-  };
-  const closeSandbox = () => {
+    if (sbHud) sbHud.hidden = false;
+  });
+  document.getElementById('exit-sandbox-btn')?.addEventListener('click', () => {
     engine?.setSandboxActive(false);
     document.body.classList.remove('sandbox-mode');
-    if (sandboxHud) sandboxHud.hidden = true;
-  };
-  document.getElementById('open-sandbox-btn')?.addEventListener('click', openSandbox);
-  document.getElementById('footer-sandbox-btn')?.addEventListener('click', openSandbox);
-  document.getElementById('exit-sandbox-btn')?.addEventListener('click', closeSandbox);
-  document.getElementById('sb-add-btn')?.addEventListener('click', () => engine?.sandboxAddBlock());
-  document.getElementById('sb-rem-btn')?.addEventListener('click', () => engine?.sandboxRemoveBlock());
-  document.getElementById('sb-light-btn')?.addEventListener('click', () => engine?.sandboxToggleLighting());
+    if (sbHud) sbHud.hidden = true;
+  });
+  document.getElementById('sb-add-btn')?.addEventListener('click', () => engine?.sandboxAdd());
+  document.getElementById('sb-rem-btn')?.addEventListener('click', () => engine?.sandboxRemove());
+  document.getElementById('sb-light-btn')?.addEventListener('click', () => engine?.sandboxDayNight());
+  document.getElementById('sb-rot-btn')?.addEventListener('click', () => engine?.sandboxRotate());
   document.getElementById('sb-reset-btn')?.addEventListener('click', () => engine?.sandboxReset());
 
   // Mobile Menu & Copy Email
@@ -376,12 +406,7 @@ function init(): void {
     drawer.hidden = !h;
     menuBtn.setAttribute('aria-expanded', String(h));
   });
-  drawer?.querySelectorAll('a').forEach((a) => {
-    a.addEventListener('click', () => {
-      drawer.hidden = true;
-      menuBtn?.setAttribute('aria-expanded', 'false');
-    });
-  });
+  drawer?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { drawer.hidden = true; }));
 
   const copyBtn = document.getElementById('copy-email-btn');
   copyBtn?.addEventListener('click', async () => {
@@ -394,27 +419,7 @@ function init(): void {
     }
   });
 
-  // Reveal & Nav highlight
-  const sections = document.querySelectorAll<HTMLElement>('section, footer');
-  const navLinks = document.querySelectorAll<HTMLAnchorElement>('.nav-link');
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.querySelector('.reveal')?.classList.add('visible');
-          const id = entry.target.id;
-          navLinks.forEach((l) => l.classList.toggle('active', l.getAttribute('data-sec') === id));
-        }
-      }
-    },
-    { threshold: 0.2 }
-  );
-  sections.forEach((s) => observer.observe(s));
-
-  window.addEventListener('beforeunload', () => {
-    audio.dispose();
-    engine?.dispose();
-  });
+  window.addEventListener('beforeunload', () => engine?.dispose());
 }
 
 init();
