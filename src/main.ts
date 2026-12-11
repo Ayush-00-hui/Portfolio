@@ -6,9 +6,17 @@ import {
   IDENTITY,
   TECHNICAL_SKILLS,
 } from './data/theOtherSideData';
-import { MUSIC_CONFIG } from './data/musicConfig';
+import { SectionLifecycle } from './core/SectionLifecycle';
+import {
+  NavigationController,
+  type CaseStudyId,
+} from './core/NavigationController';
+import { ProjectTransitions } from './core/ProjectTransitions';
+import { PlaylistPlayer } from './services/PlaylistPlayer';
 import { CatVibeCanvas } from './ui/CatVibeCanvas';
-import { NexusEngine, type ActiveStageId } from './webgl/NexusEngine';
+import { EmotionKnob } from './ui/EmotionKnob';
+import { RobotWarningOverlay } from './ui/RobotWarningOverlay';
+import { NexusEngine } from './webgl/NexusEngine';
 import type { TerritoryViewMode } from './webgl/scenes/TerritoryRunnerScene';
 import type { RobotExpression } from './webgl/scenes/CompanionRobot';
 
@@ -42,11 +50,13 @@ function renderStaticContent(): void {
 
   const certsStack = document.getElementById('certs-stack');
   if (certsStack) {
-    certsStack.innerHTML = CERTIFICATIONS.map((c) => `<div class="cert-row">◆ ${c}</div>`).join('');
+    certsStack.innerHTML = CERTIFICATIONS.map(
+      (c) => `<div class="cert-row">◆ ${c}</div>`
+    ).join('');
   }
 }
 
-function setupTerritoryDraw(engine: NexusEngine | null, updateArea: (a: number) => void): void {
+function setupTerritoryDraw(engine: NexusEngine | null): void {
   const canvas = document.getElementById('terr-draw-canvas') as HTMLCanvasElement | null;
   const clearBtn = document.getElementById('terr-draw-clear');
   if (!canvas) return;
@@ -57,8 +67,18 @@ function setupTerritoryDraw(engine: NexusEngine | null, updateArea: (a: number) 
   const redraw = () => {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.strokeStyle = 'rgba(244,241,234,0.08)';
-    for (let x = 0; x < canvas.width; x += 36) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
-    for (let y = 0; y < canvas.height; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
+    for (let x = 0; x < canvas.width; x += 36) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, canvas.height);
+      ctx.stroke();
+    }
+    for (let y = 0; y < canvas.height; y += 32) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(canvas.width, y);
+      ctx.stroke();
+    }
 
     if (pts.length > 0) {
       ctx.beginPath();
@@ -74,7 +94,9 @@ function setupTerritoryDraw(engine: NexusEngine | null, updateArea: (a: number) 
       ctx.stroke();
       for (const p of pts) {
         ctx.fillStyle = '#f4f1ea';
-        ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
   };
@@ -88,18 +110,118 @@ function setupTerritoryDraw(engine: NexusEngine | null, updateArea: (a: number) 
 
     if (pts.length >= 3 && engine) {
       const worldCoords: [number, number][] = pts.map((p) => [
-        ((p.x / canvas.width) - 0.5) * 7.5,
-        ((p.y / canvas.height) - 0.5) * 7.5,
+        (p.x / canvas.width - 0.5) * 7.5,
+        (p.y / canvas.height - 0.5) * 7.5,
       ]);
-      updateArea(engine.extrudeCustomPolygon(worldCoords));
+      engine.extrudeCustomPolygon(worldCoords);
     }
   });
 
-  clearBtn?.addEventListener('click', () => { pts.length = 0; redraw(); });
+  clearBtn?.addEventListener('click', () => {
+    pts.length = 0;
+    redraw();
+  });
   redraw();
 }
 
-function setupModals(): void {
+function buildCaseStudyHtml(id: CaseStudyId): { title: string; html: string } {
+  const s = CASE_STUDIES[id];
+  return {
+    title: `${s.index} // ${s.title}`,
+    html: `
+      <p style="color:var(--ink);font-size:15.5px;"><strong>${s.oneLiner}</strong></p>
+      <div class="study-shots">
+        ${s.screenshots
+          .map(
+            (sc) =>
+              `<figure><img src="${sc.src}" alt="${sc.caption}" loading="lazy" /><figcaption>${sc.caption}</figcaption></figure>`
+          )
+          .join('')}
+      </div>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">Problem &amp; Objective</h4><p>${s.problem}</p>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">User Workflow</h4><p>${s.workflow}</p>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">Architecture</h4><ul>${s.architecture
+        .map((a) => `<li>${a}</li>`)
+        .join('')}</ul>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">Technical Challenges</h4><p>${s.challenges}</p>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">Verified Contribution</h4><p>${s.contribution}</p>
+      <p style="font-family:var(--font-mono);font-size:12px;">Technologies: ${s.technologies.join(' · ')}</p>
+      <a href="${s.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-solid sm" style="margin-top:10px;">Open Repository ↗</a>
+    `,
+  };
+}
+
+function init(): void {
+  renderStaticContent();
+
+  const canvas = document.getElementById('nexus-canvas') as HTMLCanvasElement | null;
+  const skipBtn = document.getElementById('skip-intro-btn');
+  const robotBubble = document.getElementById('robot-bubble');
+  const plainBtn = document.getElementById('plain-view-btn');
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const robotWarning = new RobotWarningOverlay(reducedMotion);
+
+  const projectTransitions = new ProjectTransitions({
+    onSectionActivityChange: (stage, active) => {
+      const vpId =
+        stage === 'territory'
+          ? 'territory-viewport'
+          : stage === 'ulpin'
+            ? 'ulpin-viewport'
+            : stage === 'robot'
+              ? 'robot-viewport'
+              : null;
+      const vp = vpId ? document.getElementById(vpId) : null;
+      if (vp) vp.style.pointerEvents = active ? 'auto' : 'none';
+    },
+  });
+
+  let emotionKnob: EmotionKnob | null = null;
+  let engine: NexusEngine | null = null;
+
+  if (canvas) {
+    try {
+      engine = new NexusEngine(canvas, {
+        onIntroComplete: () => {
+          skipBtn?.classList.add('hidden');
+        },
+        onRobotBubble: (msg) => {
+          if (!robotBubble) return;
+          if (msg) {
+            robotBubble.textContent = msg;
+            robotBubble.hidden = false;
+          } else {
+            robotBubble.hidden = true;
+          }
+        },
+        onRobotExpressionChange: (exp) => {
+          emotionKnob?.setValue(exp, false);
+        },
+        onRobotWarning: () => {
+          robotWarning.trigger();
+        },
+      });
+    } catch {
+      document.body.classList.add('plain-view');
+      skipBtn?.classList.add('hidden');
+    }
+  }
+
+  // Mount Intro Overlay & subscribe to state for Skip button / hero reveal
+  if (engine) {
+    const intro = engine.getIntroController();
+    intro.mountOverlay(document.body);
+    intro.subscribe((snap) => {
+      if (snap.state === 'COMPLETE' || snap.state === 'REVEAL') {
+        document.body.classList.add('intro-revealed');
+      }
+      if (snap.state === 'COMPLETE') {
+        skipBtn?.classList.add('hidden');
+      }
+    });
+  }
+
+  // Modal helpers + Deterministic Navigation & Section Lifecycle
   const backdrop = document.getElementById('modal-backdrop');
   const titleEl = document.getElementById('modal-title');
   const bodyEl = document.getElementById('modal-body');
@@ -110,44 +232,57 @@ function setupModals(): void {
     bodyEl.innerHTML = html;
     backdrop.hidden = false;
   };
-  const closeModal = () => {
+  const hideModal = () => {
     if (backdrop) backdrop.hidden = true;
-    if (window.location.hash.startsWith('#case-study=')) history.replaceState(null, '', '#territory');
   };
 
-  document.getElementById('modal-close-btn')?.addEventListener('click', closeModal);
-  backdrop?.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(); });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+  const lifecycle = new SectionLifecycle('[data-stage]');
+  const nav = new NavigationController(lifecycle, {
+    onStageSync: (stage) => {
+      engine?.setActiveStage(stage);
+      projectTransitions.setActiveStage(stage);
+    },
+    onOpenCaseStudy: (id) => {
+      projectTransitions.notifyDirectNavigation();
+      const { title, html } = buildCaseStudyHtml(id);
+      openModal(title, html);
+    },
+    onCloseCaseStudy: hideModal,
+    onPlainViewChange: (enabled) => {
+      engine?.setPlainView(enabled);
+      projectTransitions.setPlainView(enabled);
+      plainBtn?.setAttribute('aria-pressed', String(enabled));
+    },
+    onDirectHashLoad: (hash) => {
+      projectTransitions.notifyDirectNavigation();
+      if (hash && hash !== '#hero') {
+        engine?.skipIntro();
+        skipBtn?.classList.add('hidden');
+      }
+    },
+  });
 
-  const openStudy = (id: 'territory-runner' | '3d-ulpin') => {
-    const s = CASE_STUDIES[id];
-    history.replaceState(null, '', `#case-study=${id}`);
-    openModal(
-      `${s.index} // ${s.title}`,
-      `
-      <p style="color:var(--ink);font-size:15.5px;"><strong>${s.oneLiner}</strong></p>
-      <div class="study-shots">
-        ${s.screenshots.map((sc) => `<figure><img src="${sc.src}" alt="${sc.caption}" loading="lazy" /><figcaption>${sc.caption}</figcaption></figure>`).join('')}
-      </div>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">Problem &amp; Objective</h4><p>${s.problem}</p>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">User Workflow</h4><p>${s.workflow}</p>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">Architecture</h4><ul>${s.architecture.map((a) => `<li>${a}</li>`).join('')}</ul>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">Technical Challenges</h4><p>${s.challenges}</p>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">Verified Contribution</h4><p>${s.contribution}</p>
-      <p style="font-family:var(--font-mono);font-size:12px;">Technologies: ${s.technologies.join(' · ')}</p>
-      <a href="${s.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-solid sm" style="margin-top:10px;">Open Repository ↗</a>
-    `
-    );
-  };
+  document.querySelectorAll<HTMLAnchorElement>('.nav-link, .mobile-drawer a, .hero-cta a[href^="#"], .scroll-invite').forEach((link) => {
+    link.addEventListener('click', () => projectTransitions.notifyDirectNavigation());
+  });
+
+  document.getElementById('modal-close-btn')?.addEventListener('click', () => nav.closeCaseStudy());
+  backdrop?.addEventListener('click', (e) => {
+    if (e.target === backdrop) nav.closeCaseStudy();
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && backdrop && !backdrop.hidden) {
+      nav.closeCaseStudy();
+    }
+  });
 
   document.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-open-study]');
-    const id = btn?.getAttribute('data-open-study') as 'territory-runner' | '3d-ulpin' | null;
-    if (id && CASE_STUDIES[id]) openStudy(id);
+    const id = btn?.getAttribute('data-open-study') as CaseStudyId | null;
+    if (id && CASE_STUDIES[id]) {
+      nav.openCaseStudy(id);
+    }
   });
-
-  if (window.location.hash === '#case-study=territory-runner') openStudy('territory-runner');
-  if (window.location.hash === '#case-study=3d-ulpin') openStudy('3d-ulpin');
 
   const openResume = () => {
     openModal(
@@ -165,94 +300,56 @@ function setupModals(): void {
     `
     );
   };
-
   document.getElementById('open-resume-btn')?.addEventListener('click', openResume);
   document.getElementById('who-resume-btn')?.addEventListener('click', openResume);
   document.getElementById('footer-resume-btn')?.addEventListener('click', openResume);
-}
 
-function init(): void {
-  renderStaticContent();
-  setupModals();
-
-  const canvas = document.getElementById('nexus-canvas') as HTMLCanvasElement | null;
-  const skipBtn = document.getElementById('skip-intro-btn');
-  const steveBubble = document.getElementById('steve-bubble');
-  const robotBubble = document.getElementById('robot-bubble');
-
-  let engine: NexusEngine | null = null;
-  if (canvas) {
-    try {
-      engine = new NexusEngine(
-        canvas,
-        () => skipBtn?.classList.add('hidden'),
-        (msg) => {
-          if (!steveBubble) return;
-          if (msg) { steveBubble.textContent = msg; steveBubble.hidden = false; }
-          else { steveBubble.hidden = true; }
-        },
-        (msg) => {
-          if (!robotBubble) return;
-          if (msg) { robotBubble.textContent = msg; robotBubble.hidden = false; }
-          else { robotBubble.hidden = true; }
-        }
-      );
-    } catch {
-      document.body.classList.add('plain-view');
-      skipBtn?.classList.add('hidden');
-    }
-  }
-
-  // Centralized Single-Section Lifecycle Manager (Zero cross-section bleed!)
-  const stages = document.querySelectorAll<HTMLElement>('[data-stage]');
-  const navLinks = document.querySelectorAll<HTMLAnchorElement>('.nav-link');
-  let sandboxOpen = false;
-
-  const observer = new IntersectionObserver(
-    (entries) => {
-      if (sandboxOpen) return;
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          const id = entry.target.getAttribute('data-stage') as ActiveStageId;
-          engine?.setActiveStage(id);
-          navLinks.forEach((l) => l.classList.toggle('active', l.getAttribute('data-sec') === id));
-        }
-      }
-    },
-    { threshold: 0.45 }
-  );
-  stages.forEach((s) => observer.observe(s));
-
+  // Header & Hero actions
   skipBtn?.addEventListener('click', () => {
     engine?.skipIntro();
     skipBtn.classList.add('hidden');
   });
-
-  document.getElementById('poke-steve-btn')?.addEventListener('click', () => engine?.pokeSteve());
-
-  const plainBtn = document.getElementById('plain-view-btn');
   plainBtn?.addEventListener('click', () => {
-    const on = document.body.classList.toggle('plain-view');
-    plainBtn.setAttribute('aria-pressed', String(on));
+    const next = !document.body.classList.contains('plain-view');
+    nav.setPlainView(next);
   });
 
-  // Territory Runner Controls
-  const areaEl = document.getElementById('terr-area');
-  const updateArea = (a: number) => {
-    if (areaEl) areaEl.textContent = `${a.toLocaleString()} m² demo route`;
-  };
-  setupTerritoryDraw(engine, updateArea);
+  // Territory Runner Controls (driven by TerritorySimulation state)
+  const terrLabelEl = document.getElementById('terr-stage-label');
+  const terrAreaEl = document.getElementById('terr-area');
+  const terrStartBtn = document.getElementById('terr-start-btn');
+  setupTerritoryDraw(engine);
 
-  document.getElementById('terr-start-btn')?.addEventListener('click', () => {
-    engine?.startTerritoryDemo();
-    if (engine) updateArea(engine.getTerritoryInfo().areaSqM);
+  engine?.subscribeTerritory((state) => {
+    if (terrLabelEl) terrLabelEl.textContent = state.stageLabel;
+    if (terrAreaEl) {
+      if (state.errorMessage) {
+        terrAreaEl.textContent = state.errorMessage;
+      } else if (state.areaSqM > 0) {
+        terrAreaEl.textContent = `${state.areaSqM.toLocaleString()} m² · ${state.distanceMeters.toFixed(0)} m`;
+      } else if (state.phase === 'RUNNING' || state.phase === 'APPROACHING_START') {
+        terrAreaEl.textContent = `${state.distanceMeters.toFixed(0)} m run · ${state.distanceToStartMeters.toFixed(0)} m to start`;
+      } else {
+        terrAreaEl.textContent = '0 m² · Ready';
+      }
+    }
+    if (terrStartBtn) {
+      terrStartBtn.textContent =
+        state.phase === 'COMPLETE'
+          ? 'Run Again'
+          : state.phase === 'READY'
+            ? 'Start Run'
+            : 'Running...';
+    }
   });
 
-  const viewModes: TerritoryViewMode[] = ['overview', 'runner', 'topdown', 'phone'];
+  terrStartBtn?.addEventListener('click', () => engine?.startTerritoryDemo());
+
+  const viewModes: TerritoryViewMode[] = ['runner', 'overview', 'topdown', 'phone'];
   const viewLabels: Record<TerritoryViewMode, string> = {
+    runner: 'View: Follow Runner',
     overview: 'View: Overview',
-    runner: 'View: Runner',
-    topdown: 'View: Top-Down Map',
+    topdown: 'View: GPS Map',
     phone: 'View: Mobile App',
   };
   let viewIdx = 0;
@@ -270,88 +367,110 @@ function init(): void {
       (e.currentTarget as HTMLElement).classList.toggle('active', !box.hidden);
     }
   });
-  document.getElementById('terr-reset-btn')?.addEventListener('click', () => {
-    engine?.resetTerritory();
-    if (engine) updateArea(engine.getTerritoryInfo().areaSqM);
+  document.getElementById('terr-reset-btn')?.addEventListener('click', () => engine?.resetTerritory());
+
+  // 3D ULPIN Controls (synchronized via single UlpinState emitter)
+  const explodeInput = document.getElementById('ulpin-explode') as HTMLInputElement | null;
+  const ulpin2dBtn = document.getElementById('ulpin-2d-btn');
+  const ulpinUgBtn = document.getElementById('ulpin-ug-btn');
+  const ulpinFloorBtns = document.querySelectorAll<HTMLElement>('[data-ulpin-floor]');
+
+  engine?.subscribeUlpin((st) => {
+    if (explodeInput) explodeInput.value = String(st.explode);
+    ulpin2dBtn?.classList.toggle('active', st.is2D);
+    ulpinUgBtn?.classList.toggle('active', st.showUnderground);
+    ulpinFloorBtns.forEach((btn) => {
+      const v = btn.getAttribute('data-ulpin-floor');
+      const active =
+        (v === 'all' && st.selectedFloor === null) ||
+        (v !== 'all' && Number(v) === st.selectedFloor);
+      btn.classList.toggle('active', active);
+    });
   });
 
-  // 3D ULPIN Controls
-  const explodeInput = document.getElementById('ulpin-explode') as HTMLInputElement | null;
-  explodeInput?.addEventListener('input', () => engine?.setUlpinExplode(parseFloat(explodeInput.value)));
-  document.querySelectorAll<HTMLElement>('[data-ulpin-floor]').forEach((btn) => {
+  explodeInput?.addEventListener('input', () => {
+    engine?.setUlpinExplode(parseFloat(explodeInput.value));
+  });
+  ulpinFloorBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const v = btn.getAttribute('data-ulpin-floor');
       engine?.selectUlpinFloor(v === 'all' ? null : Number(v));
-      document.querySelectorAll('[data-ulpin-floor]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
     });
   });
-  let is2D = false;
-  document.getElementById('ulpin-2d-btn')?.addEventListener('click', (e) => {
-    is2D = !is2D;
-    engine?.setUlpin2D(is2D);
-    (e.currentTarget as HTMLElement).classList.toggle('active', is2D);
+  ulpin2dBtn?.addEventListener('click', () => {
+    const cur = engine?.getUlpinState().is2D ?? false;
+    engine?.setUlpin2D(!cur);
   });
-  let showUg = true;
-  document.getElementById('ulpin-ug-btn')?.addEventListener('click', (e) => {
-    showUg = !showUg;
-    engine?.setUlpinUnderground(showUg);
-    (e.currentTarget as HTMLElement).classList.toggle('active', showUg);
+  ulpinUgBtn?.addEventListener('click', () => {
+    const cur = engine?.getUlpinState().showUnderground ?? true;
+    engine?.setUlpinUnderground(!cur);
   });
-  document.getElementById('ulpin-rot-btn')?.addEventListener('click', () => engine?.rotateUlpin(Math.PI / 4));
+  document.getElementById('ulpin-rot-btn')?.addEventListener('click', () => {
+    engine?.rotateUlpin(Math.PI / 4);
+  });
   document.getElementById('ulpin-reset-btn')?.addEventListener('click', () => {
     engine?.resetUlpin();
-    if (explodeInput) explodeInput.value = '0.2';
   });
 
-  // Companion Robot Expressions
-  document.getElementById('robot-poke-btn')?.addEventListener('click', () => engine?.pokeRobot());
-  document.querySelectorAll<HTMLElement>('[data-exp]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const exp = btn.getAttribute('data-exp') as RobotExpression;
-      engine?.setRobotExpression(exp);
-      document.querySelectorAll('[data-exp]').forEach((b) => b.classList.remove('active'));
-      btn.classList.add('active');
+  // Companion Robot + Rotary EmotionKnob
+  const knobMount = document.getElementById('robot-knob-mount');
+  if (knobMount) {
+    emotionKnob = new EmotionKnob(knobMount, {
+      initial: 'neutral',
+      onChange: (exp) => {
+        engine?.setRobotExpression(exp as RobotExpression);
+      },
     });
+  }
+  document.getElementById('robot-poke-btn')?.addEventListener('click', () => {
+    engine?.pokeRobot();
   });
 
-  // AFTER HOURS — Cute Cats + Play/Pause Music
+  // AFTER HOURS — Cute Cats + Official YouTube Music Playlist Player
   const catCanvas = document.getElementById('cat-vibe-canvas') as HTMLCanvasElement | null;
   const catVibe = catCanvas ? new CatVibeCanvas(catCanvas) : null;
+  const ytMount = document.getElementById('yt-player-mount');
+  const ytPanel = document.getElementById('yt-player-panel');
   const playMusicBtn = document.getElementById('play-music-btn');
+  const retryMusicBtn = document.getElementById('retry-music-btn');
   const playlistNote = document.getElementById('playlist-note');
-  let musicPlaying = false;
+  const openYtLink = document.getElementById('open-yt-music-link');
 
-  playMusicBtn?.addEventListener('click', () => {
-    musicPlaying = !musicPlaying;
-    catVibe?.setPlaying(musicPlaying);
-    playMusicBtn.textContent = musicPlaying ? 'PAUSE MUSIC' : 'PLAY MUSIC';
-
-    if (playlistNote) {
-      if (musicPlaying) {
-        if (MUSIC_CONFIG.playlistUrl) {
-          playlistNote.innerHTML = `Playlist active · <a href="${MUSIC_CONFIG.playlistUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--amber)">Open Playlist ↗</a>`;
-        } else {
-          playlistNote.textContent = 'Playlist URL can be configured in src/data/musicConfig.ts (cats are vibing in decorative mode).';
-        }
-        playlistNote.hidden = false;
-      } else {
-        playlistNote.hidden = true;
+  const playlistPlayer = ytMount ? new PlaylistPlayer(ytMount) : null;
+  if (playlistPlayer) {
+    playlistPlayer.subscribe((snap) => {
+      catVibe?.setState(snap.state);
+      if (ytPanel) ytPanel.hidden = snap.state === 'IDLE';
+      if (openYtLink) openYtLink.hidden = snap.state === 'IDLE';
+      if (retryMusicBtn) retryMusicBtn.hidden = snap.state !== 'ERROR';
+      if (playlistNote) {
+        playlistNote.textContent = snap.statusText;
+        playlistNote.hidden = !snap.statusText;
       }
-    }
-  });
+      if (playMusicBtn) {
+        playMusicBtn.textContent =
+          snap.state === 'PLAYING'
+            ? 'PAUSE MUSIC'
+            : snap.state === 'WAITING'
+              ? 'CONNECTING...'
+              : 'PLAY MUSIC';
+      }
+    });
+  }
+
+  playMusicBtn?.addEventListener('click', () => playlistPlayer?.toggle());
+  retryMusicBtn?.addEventListener('click', () => playlistPlayer?.retry());
 
   // Glass Display Case Easter Egg
   const sbHud = document.getElementById('sandbox-hud');
   document.getElementById('open-sandbox-btn')?.addEventListener('click', () => {
-    sandboxOpen = true;
-    engine?.setActiveStage('sandbox');
+    lifecycle.setOverrideStage('sandbox');
     document.body.classList.add('sandbox-mode');
     if (sbHud) sbHud.hidden = false;
+    window.dispatchEvent(new Event('resize'));
   });
   document.getElementById('exit-sandbox-btn')?.addEventListener('click', () => {
-    sandboxOpen = false;
-    engine?.setActiveStage('after-hours');
+    lifecycle.setOverrideStage(null);
     document.body.classList.remove('sandbox-mode');
     if (sbHud) sbHud.hidden = true;
   });
@@ -370,20 +489,32 @@ function init(): void {
     drawer.hidden = !h;
     menuBtn.setAttribute('aria-expanded', String(h));
   });
-  drawer?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { drawer.hidden = true; }));
+  drawer?.querySelectorAll('a').forEach((a) =>
+    a.addEventListener('click', () => {
+      drawer.hidden = true;
+    })
+  );
 
   const copyBtn = document.getElementById('copy-email-btn');
   copyBtn?.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(IDENTITY.email);
       copyBtn.textContent = 'Copied ✓';
-      setTimeout(() => { copyBtn.textContent = 'Copy Email'; }, 2000);
+      setTimeout(() => {
+        copyBtn.textContent = 'Copy Email';
+      }, 2000);
     } catch {
       copyBtn.textContent = IDENTITY.email;
     }
   });
 
   window.addEventListener('beforeunload', () => {
+    nav.dispose();
+    lifecycle.dispose();
+    projectTransitions.dispose();
+    robotWarning.dispose();
+    emotionKnob?.dispose();
+    playlistPlayer?.dispose();
     catVibe?.dispose();
     engine?.dispose();
   });

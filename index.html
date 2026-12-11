@@ -51,25 +51,22 @@
     </nav>
 
     <main id="main-content">
-      <!-- 01: MINECRAFT STEVE HERO -->
+      <!-- 01: EDITORIAL HERO (Fullscreen Creeper Intro -> Clean Editorial Reveal) -->
       <section id="hero" class="section section-hero" data-stage="hero" aria-label="Hero">
         <div class="hero-content">
           <p class="hero-role">AI/ML Engineering · Software Development · Automation</p>
           <h1 class="hero-name">AYUSH ARYA.</h1>
           <p class="hero-lead">Building intelligent systems, spatial apps, and practical software.</p>
 
-          <div class="speech-bubble" id="steve-bubble" hidden></div>
-
           <div class="hero-cta">
             <a href="#territory" class="btn-solid">Explore My Work</a>
             <button type="button" class="btn-outline" id="open-resume-btn">View Résumé</button>
             <a href="#contact" class="btn-outline">Contact</a>
-            <button type="button" class="btn-outline" id="poke-steve-btn">Poke Builder</button>
           </div>
 
           <a href="#who-i-am" class="scroll-invite">
             <span class="invite-line" aria-hidden="true"></span>
-            <span>Scroll to explore</span>
+            <span>SCROLL TO EXPLORE</span>
           </a>
         </div>
       </section>
@@ -100,15 +97,15 @@
               </p>
             </div>
             <div class="capture-pill" aria-live="polite">
-              <strong id="terr-stage-label">TERRITORY CAPTURED</strong>
-              <span id="terr-area">19,450 m² demo route</span>
+              <strong id="terr-stage-label">READY TO RUN</strong>
+              <span id="terr-area">0 m² · Ready</span>
             </div>
           </div>
 
           <div class="product-bar">
             <div class="btn-row">
-              <button type="button" class="ctrl-btn active" id="terr-start-btn">Start Demo</button>
-              <button type="button" class="ctrl-btn" id="terr-view-btn">View: Overview</button>
+              <button type="button" class="ctrl-btn active" id="terr-start-btn">Start Run</button>
+              <button type="button" class="ctrl-btn" id="terr-view-btn">View: Follow Runner</button>
               <button type="button" class="ctrl-btn" id="terr-reset-btn">Reset</button>
               <button type="button" class="ctrl-btn" id="terr-draw-btn">Draw Route</button>
             </div>
@@ -126,6 +123,8 @@
             <canvas id="terr-draw-canvas" width="360" height="160"></canvas>
           </div>
         </div>
+
+        <div class="stage-viewport territory-viewport" id="territory-viewport" aria-label="Territory Runner 3D Simulation"></div>
       </section>
 
       <!-- 04: 3D ULPIN -->
@@ -143,6 +142,8 @@
             <a href="https://github.com/Ayush-00-hui/3D-ULPIN" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
           </div>
         </div>
+
+        <div class="stage-viewport ulpin-viewport" id="ulpin-viewport" aria-label="3D ULPIN Architectural Twin"></div>
 
         <div class="arch-dock">
           <div class="slider-inline">
@@ -165,27 +166,23 @@
 
       <!-- 05: UPCOMING ROBOTICS PROJECT -->
       <section id="robot" class="section section-character" data-stage="robot" aria-label="Upcoming Robotics Project">
-        <div class="char-hud">
-          <span class="status-pill">UPCOMING ROBOTICS PROJECT — IN PROGRESS</span>
-          <h2 class="product-title">Companion Robotics Concept</h2>
-          <p class="product-sub">
-            Click to interact or test expressions below. Eyes follow your pointer; inactivity makes it sleepy.
-          </p>
+        <div class="robot-grid">
+          <div class="stage-viewport robot-viewport" id="robot-viewport" aria-label="Companion Robot 3D Concept"></div>
 
-          <div class="speech-bubble" id="robot-bubble" hidden></div>
+          <div class="char-hud">
+            <span class="status-pill">UPCOMING ROBOTICS PROJECT — IN PROGRESS</span>
+            <h2 class="product-title">Companion Robotics Concept</h2>
+            <p class="product-sub">
+              Rotate the dial or poke the robot to test expressions. Eyes follow your pointer; inactivity makes it sleepy.
+            </p>
 
-          <div class="btn-row" role="group" aria-label="Robot Expressions">
-            <button type="button" class="ctrl-btn active" id="robot-poke-btn">Poke Robot</button>
-            <button type="button" class="ctrl-btn" data-exp="neutral">Neutral</button>
-            <button type="button" class="ctrl-btn" data-exp="happy">Happy</button>
-            <button type="button" class="ctrl-btn" data-exp="excited">Excited</button>
-            <button type="button" class="ctrl-btn" data-exp="curious">Curious</button>
-            <button type="button" class="ctrl-btn" data-exp="surprised">Surprised</button>
-            <button type="button" class="ctrl-btn" data-exp="confused">Confused</button>
-            <button type="button" class="ctrl-btn" data-exp="angry">Angry</button>
-            <button type="button" class="ctrl-btn" data-exp="sad">Sad</button>
-            <button type="button" class="ctrl-btn" data-exp="sleepy">Sleepy</button>
-            <button type="button" class="ctrl-btn" data-exp="love">Love</button>
+            <div class="speech-bubble" id="robot-bubble" hidden></div>
+
+            <div class="robot-actions">
+              <button type="button" class="btn-solid sm" id="robot-poke-btn">Poke Me</button>
+            </div>
+
+            <div id="robot-knob-mount" class="emotion-knob-mount"></div>
           </div>
         </div>
       </section>
@@ -199,9 +196,21 @@
             <p class="cats-sub">Life sounds better with headphones on.</p>
             <div class="hero-cta" style="margin-bottom:14px;">
               <button type="button" class="btn-solid" id="play-music-btn">PLAY MUSIC</button>
+              <button type="button" class="btn-outline" id="retry-music-btn" hidden>Retry</button>
               <button type="button" class="btn-outline" id="open-sandbox-btn" title="Miniature Voxel Glass Case">Glass Case</button>
             </div>
             <p class="playlist-note" id="playlist-note" hidden></p>
+            <a
+              id="open-yt-music-link"
+              class="ext-link"
+              href="https://music.youtube.com/playlist?list=PLUEgsaImtsUk&si=BkioxR_5562ou-hK&drli=1"
+              target="_blank"
+              rel="noopener noreferrer"
+              hidden
+            >Open in YouTube Music ↗</a>
+            <div class="yt-player-panel" id="yt-player-panel" hidden>
+              <div id="yt-player-mount" class="yt-player-mount"></div>
+            </div>
           </div>
 
           <div class="cats-stage">
@@ -241,17 +250,20 @@
     </main>
 
     <!-- Hidden Glass-Case Voxel Display HUD -->
-    <aside class="sandbox-hud" id="sandbox-hud" hidden aria-label="Miniature Voxel Glass Case">
-      <div class="product-head" style="margin-bottom:10px;">
-        <span class="sec-kicker">GLASS DISPLAY CASE · WORLD 01</span>
-        <button type="button" class="pill-btn" id="exit-sandbox-btn">Exit</button>
-      </div>
-      <div class="btn-row">
-        <button type="button" class="ctrl-btn active" id="sb-add-btn">+ Block</button>
-        <button type="button" class="ctrl-btn" id="sb-rem-btn">- Block</button>
-        <button type="button" class="ctrl-btn" id="sb-light-btn">Day / Night</button>
-        <button type="button" class="ctrl-btn" id="sb-rot-btn">Rotate</button>
-        <button type="button" class="ctrl-btn" id="sb-reset-btn">Reset</button>
+    <aside class="sandbox-overlay" id="sandbox-hud" hidden aria-label="Miniature Voxel Glass Case">
+      <div class="stage-viewport sandbox-viewport" id="sandbox-viewport" aria-label="Miniature Voxel Glass Case Viewport"></div>
+      <div class="sandbox-hud">
+        <div class="product-head" style="margin-bottom:10px;">
+          <span class="sec-kicker">GLASS DISPLAY CASE · WORLD 01</span>
+          <button type="button" class="pill-btn" id="exit-sandbox-btn">Exit</button>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="ctrl-btn active" id="sb-add-btn">+ Block</button>
+          <button type="button" class="ctrl-btn" id="sb-rem-btn">- Block</button>
+          <button type="button" class="ctrl-btn" id="sb-light-btn">Day / Night</button>
+          <button type="button" class="ctrl-btn" id="sb-rot-btn">Rotate</button>
+          <button type="button" class="ctrl-btn" id="sb-reset-btn">Reset</button>
+        </div>
       </div>
     </aside>
 

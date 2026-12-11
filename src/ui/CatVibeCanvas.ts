@@ -1,134 +1,403 @@
+import type { PlaylistPlayerState } from '../services/PlaylistPlayer';
+
+export type CatVibeState = PlaylistPlayerState;
+
+interface CatProfile {
+  cx: number;
+  cy: number;
+  scale: number;
+  furColor: string;
+  muzzleColor: string;
+  earInner: string;
+  headphoneColor: string;
+  headphoneAccent: string;
+  energetic: boolean;
+  phaseOffset: number;
+  blinkPeriod: number;
+}
+
+interface FloatingNote {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  symbol: string;
+  alpha: number;
+  phase: number;
+}
+
+const LOGICAL_W = 460;
+const LOGICAL_H = 300;
+
 /**
  * Cute animated headphone-wearing cats for AFTER HOURS ("Just vibing.").
- * Transitions smoothly between relaxed idle and energetic head-bobbing when playing.
+ * Decorative animation driven by the player state machine (never raw audio analysis).
  */
 export class CatVibeCanvas {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D | null;
+  private readonly motionQuery: MediaQueryList;
   private rafId = 0;
-  private playing = false;
-  private reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  private energy = 0;
+  private lastNow = performance.now();
+  private state: CatVibeState = 'IDLE';
+  private reducedMotion: boolean;
+
+  private playEnergy = 0;
+  private waitBlend = 0;
+  private errorBlend = 0;
+  private notesOpacity = 0;
+
+  private readonly notes: FloatingNote[] = [
+    { x: 145, y: 120, vx: 6, vy: 28, symbol: '♪', alpha: 0, phase: 0.0 },
+    { x: 228, y: 140, vx: -5, vy: 24, symbol: '♫', alpha: 0, phase: 1.7 },
+    { x: 308, y: 118, vx: 4, vy: 26, symbol: '♩', alpha: 0, phase: 3.1 },
+    { x: 185, y: 155, vx: -4, vy: 22, symbol: '♪', alpha: 0, phase: 4.4 },
+  ];
+
+  private readonly cats: readonly CatProfile[] = [
+    {
+      cx: LOGICAL_W * 0.34,
+      cy: LOGICAL_H - 106,
+      scale: 1.0,
+      furColor: '#e8c49a',
+      muzzleColor: '#f3d9b8',
+      earInner: '#f4a2a8',
+      headphoneColor: '#27272a',
+      headphoneAccent: '#e29b4d',
+      energetic: true,
+      phaseOffset: 0,
+      blinkPeriod: 4.1,
+    },
+    {
+      cx: LOGICAL_W * 0.67,
+      cy: LOGICAL_H - 102,
+      scale: 0.92,
+      furColor: '#3f3f46',
+      muzzleColor: '#52525b',
+      earInner: '#f4a2a8',
+      headphoneColor: '#e29b4d',
+      headphoneAccent: '#27272a',
+      energetic: false,
+      phaseOffset: 0.85,
+      blinkPeriod: 5.3,
+    },
+  ];
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.loop(performance.now());
+    this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    this.reducedMotion = this.motionQuery.matches;
+    this.motionQuery.addEventListener('change', this.onMotionChange);
+
+    this.setupHiDpi();
+    this.rafId = requestAnimationFrame(this.loop);
+  }
+
+  public setState(nextState: CatVibeState): void {
+    this.state = nextState;
+  }
+
+  public getState(): CatVibeState {
+    return this.state;
   }
 
   public setPlaying(on: boolean): void {
-    this.playing = on;
+    this.state = on ? 'PLAYING' : 'PAUSED';
+  }
+
+  public dispose(): void {
+    cancelAnimationFrame(this.rafId);
+    this.motionQuery.removeEventListener('change', this.onMotionChange);
+  }
+
+  private onMotionChange = (e: MediaQueryListEvent): void => {
+    this.reducedMotion = e.matches;
+  };
+
+  private setupHiDpi(): void {
+    if (!this.ctx) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.canvas.width = LOGICAL_W * dpr;
+    this.canvas.height = LOGICAL_H * dpr;
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
   private drawCat(
     ctx: CanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    scale: number,
-    furColor: string,
-    earInner: string,
-    headphoneColor: string,
-    t: number,
-    phaseOffset: number
+    cat: CatProfile,
+    t: number
   ): void {
-    const bob = Math.sin(t * (this.playing ? 7.2 : 1.8) + phaseOffset) * (3 + this.energy * 7);
-    const tilt = Math.sin(t * (this.playing ? 3.6 : 0.9) + phaseOffset) * (0.03 + this.energy * 0.08);
-    const blinking = ((t + phaseOffset) % 4.3) < 0.14;
+    const motion = this.reducedMotion ? 0 : 1;
+    const amp = cat.energetic ? 1.0 : 0.65;
+    const speed = cat.energetic ? 6.8 : 5.4;
+    const phase = t * (1.8 + this.playEnergy * speed) + cat.phaseOffset;
+
+    const bob =
+      motion *
+      (Math.sin(phase) * (2.2 + this.playEnergy * 6.5 * amp) +
+        this.waitBlend * Math.sin(t * 2.4 + cat.phaseOffset) * 1.4);
+
+    const baseTilt =
+      motion *
+      (Math.sin(phase * 0.5) * (0.025 + this.playEnergy * 0.085 * amp));
+    const errorTilt = this.errorBlend * (cat.energetic ? -0.14 : 0.11);
+    const waitTilt = this.waitBlend * -0.05;
+    const tilt = baseTilt + errorTilt + waitTilt;
+
+    const blinkWindow = (t + cat.phaseOffset * 1.3) % cat.blinkPeriod;
+    const blinking = blinkWindow < 0.14;
+
+    const earTwitch =
+      motion *
+      (Math.sin(t * 3.1 + cat.phaseOffset * 2) * 0.04 * (0.4 + this.playEnergy + this.waitBlend) -
+        this.errorBlend * 0.12);
 
     ctx.save();
-    ctx.translate(cx, cy);
-    ctx.scale(scale, scale);
+    ctx.translate(cat.cx, cat.cy);
+    ctx.scale(cat.scale, cat.scale);
 
     // Swaying Tail
-    ctx.strokeStyle = furColor;
-    ctx.lineWidth = 14;
+    ctx.strokeStyle = cat.furColor;
+    ctx.lineWidth = 13;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(42, 42);
-    const tailWag = Math.sin(t * (this.playing ? 5.0 : 1.6) + phaseOffset) * (12 + this.energy * 16);
-    ctx.quadraticCurveTo(85, 20 + tailWag, 78, -18 + tailWag * 0.6);
+    ctx.moveTo(40, 42);
+    const tailWag =
+      motion *
+      Math.sin(t * (1.5 + this.playEnergy * 3.6 * amp) + cat.phaseOffset) *
+      (10 + this.playEnergy * 15 * amp);
+    ctx.quadraticCurveTo(82, 22 + tailWag, 76, -16 + tailWag * 0.6);
     ctx.stroke();
 
     // Cozy Body
-    ctx.fillStyle = furColor;
+    ctx.fillStyle = cat.furColor;
     ctx.beginPath();
-    ctx.ellipse(0, 38, 46, 36, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 38, 45, 36, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Head Group (bobs & tilts to the beat)
+    // Chest patch
+    ctx.fillStyle = cat.muzzleColor;
+    ctx.beginPath();
+    ctx.ellipse(0, 44, 20, 18, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Paws resting & tapping on cushion
+    const tapRate = cat.energetic ? 8.5 : 5.5;
+    const leftPawLift =
+      motion *
+      this.playEnergy *
+      Math.max(0, Math.sin(t * tapRate + cat.phaseOffset)) *
+      (cat.energetic ? 6.5 : 3.5);
+    const rightPawLift =
+      motion *
+      this.playEnergy *
+      Math.max(0, Math.sin(t * tapRate + cat.phaseOffset + Math.PI)) *
+      (cat.energetic ? 6.5 : 3.5);
+
+    ctx.fillStyle = cat.muzzleColor;
+    ctx.beginPath();
+    ctx.ellipse(-20, 62 - leftPawLift, 11, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Right paw either taps or raises to adjust headphones during WAITING
+    if (this.waitBlend > 0.15 && cat.energetic) {
+      const adjustY = 62 - this.waitBlend * 68 + Math.sin(t * 5) * 2.5 * motion;
+      const adjustX = 20 + this.waitBlend * 26;
+      ctx.beginPath();
+      ctx.ellipse(adjustX, adjustY, 10, 7, -0.35 * this.waitBlend, 0, Math.PI * 2);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.ellipse(20, 62 - rightPawLift, 11, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Head Group
     ctx.save();
     ctx.translate(0, -18 + bob);
     ctx.rotate(tilt);
 
-    // Ears
+    // Ears with subtle twitch/droop
     for (const dir of [-1, 1]) {
-      ctx.fillStyle = furColor;
+      ctx.save();
+      ctx.translate(dir * 26, -26);
+      ctx.rotate(dir * earTwitch);
+      ctx.translate(-dir * 26, 26);
+
+      ctx.fillStyle = cat.furColor;
       ctx.beginPath();
-      ctx.moveTo(dir * 16, -28);
+      ctx.moveTo(dir * 15, -27);
       ctx.lineTo(dir * 38, -56);
       ctx.lineTo(dir * 42, -16);
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = earInner;
+      ctx.fillStyle = cat.earInner;
       ctx.beginPath();
-      ctx.moveTo(dir * 21, -28);
+      ctx.moveTo(dir * 20, -27);
       ctx.lineTo(dir * 35, -47);
       ctx.lineTo(dir * 38, -20);
       ctx.closePath();
       ctx.fill();
+      ctx.restore();
     }
 
     // Round Head
-    ctx.fillStyle = furColor;
+    ctx.fillStyle = cat.furColor;
     ctx.beginPath();
     ctx.ellipse(0, 0, 44, 38, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Oversized Studio Headphones (Band + Cushions)
-    ctx.strokeStyle = headphoneColor;
+    // Soft Muzzle
+    ctx.fillStyle = cat.muzzleColor;
+    ctx.beginPath();
+    ctx.ellipse(0, 11, 18, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Decorative Rhythm Pulses around headphone cups when PLAYING
+    if (this.playEnergy > 0.12 && motion) {
+      const pulse = (t * (cat.energetic ? 2.2 : 1.7) + cat.phaseOffset) % 1;
+      const pulseAlpha = (1 - pulse) * this.playEnergy * 0.45;
+      ctx.strokeStyle = `rgba(226, 155, 77, ${pulseAlpha})`;
+      ctx.lineWidth = 2;
+      for (const dir of [-1, 1]) {
+        ctx.beginPath();
+        ctx.arc(dir * 47, 0, 14 + pulse * 14, dir === -1 ? Math.PI * 0.65 : -Math.PI * 0.35, dir === -1 ? Math.PI * 1.35 : Math.PI * 0.35);
+        ctx.stroke();
+      }
+    }
+
+    // Oversized Studio Headphones
+    const hpWiggle = this.waitBlend * Math.sin(t * 8) * 0.04 * motion;
+    ctx.save();
+    ctx.rotate(hpWiggle);
+
+    ctx.strokeStyle = cat.headphoneColor;
     ctx.lineWidth = 8;
     ctx.beginPath();
     ctx.arc(0, -6, 48, Math.PI * 1.05, Math.PI * 1.95);
     ctx.stroke();
 
-    ctx.fillStyle = headphoneColor;
     for (const dir of [-1, 1]) {
+      ctx.fillStyle = cat.headphoneColor;
       ctx.beginPath();
       ctx.roundRect(dir * 44 - 10, -18, 20, 36, 9);
       ctx.fill();
-    }
 
-    // Eyes (Happy ^ ^ when vibing, calm blink when idle)
+      ctx.strokeStyle = cat.headphoneAccent;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(dir * 44 - 6, -12, 12, 24, 5);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Eyes: happy arcs when PLAYING, glance left when WAITING, wide/uneven on ERROR, calm blink on IDLE/PAUSED
     ctx.strokeStyle = '#18181b';
     ctx.fillStyle = '#18181b';
-    ctx.lineWidth = 3.5;
-    for (const ex of [-15, 15]) {
-      if (this.playing || blinking) {
+    ctx.lineWidth = 3.2;
+
+    const glanceX =
+      this.waitBlend * -3.5 +
+      (!cat.energetic && this.playEnergy > 0.3 ? Math.sin(t * 1.2) * -1.8 : 0);
+
+    for (const [idx, ex] of ([-15, 15] as const).entries()) {
+      if (this.errorBlend > 0.45) {
+        const radius = idx === 0 ? 5.6 : 4.2;
+        ctx.beginPath();
+        ctx.arc(ex, -2, radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#f4f1ea';
+        ctx.beginPath();
+        ctx.arc(ex - 1.5, -3.5, 1.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#18181b';
+      } else if (this.playEnergy > 0.55 || blinking) {
         ctx.beginPath();
         ctx.arc(ex, 0, 7, Math.PI * 1.1, Math.PI * 1.9);
         ctx.stroke();
       } else {
         ctx.beginPath();
-        ctx.arc(ex, -2, 4.5, 0, Math.PI * 2);
+        ctx.arc(ex + glanceX, -2, 4.5, 0, Math.PI * 2);
         ctx.fill();
+        ctx.fillStyle = '#f4f1ea';
+        ctx.beginPath();
+        ctx.arc(ex + glanceX - 1.3, -3.4, 1.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#18181b';
       }
     }
 
-    // Cute Nose & Mouth
+    // Nose
     ctx.fillStyle = '#fb7185';
     ctx.beginPath();
     ctx.arc(0, 8, 3.2, 0, Math.PI * 2);
     ctx.fill();
 
+    // Mouth: decorative singing open/close in PLAYING, wavy in ERROR, cute ':3' otherwise
     ctx.strokeStyle = '#18181b';
     ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(-4, 12, 4, 0, Math.PI);
-    ctx.arc(4, 12, 4, 0, Math.PI);
-    ctx.stroke();
+    if (this.errorBlend > 0.45) {
+      ctx.beginPath();
+      ctx.moveTo(-7, 14);
+      ctx.quadraticCurveTo(-3, 11, 0, 14);
+      ctx.quadraticCurveTo(3, 17, 7, 14);
+      ctx.stroke();
+    } else if (this.playEnergy > 0.35) {
+      const singOpen =
+        (0.5 + 0.5 * Math.sin(t * (cat.energetic ? 7.6 : 4.8) + cat.phaseOffset)) *
+        this.playEnergy *
+        (cat.energetic ? 6.5 : 3.8);
+      if (singOpen > 1.8) {
+        ctx.fillStyle = '#be123c';
+        ctx.beginPath();
+        ctx.ellipse(0, 14.5, cat.energetic ? 5.2 : 3.8, singOpen, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      } else {
+        ctx.beginPath();
+        ctx.arc(-4, 12, 4, 0, Math.PI);
+        ctx.arc(4, 12, 4, 0, Math.PI);
+        ctx.stroke();
+      }
+    } else {
+      ctx.beginPath();
+      ctx.arc(-4, 12, 4, 0, Math.PI);
+      ctx.arc(4, 12, 4, 0, Math.PI);
+      ctx.stroke();
+    }
+
+    // Subtle '?' indicator on ERROR
+    if (this.errorBlend > 0.25) {
+      ctx.fillStyle = `rgba(226, 155, 77, ${this.errorBlend})`;
+      ctx.font = 'bold 16px sans-serif';
+      ctx.fillText('?', cat.energetic ? -42 : 34, -44);
+    }
 
     ctx.restore();
+    ctx.restore();
+  }
+
+  private drawNotes(ctx: CanvasRenderingContext2D, dt: number, t: number): void {
+    const targetNotes = this.state === 'PLAYING' && !this.reducedMotion ? 1 : 0;
+    this.notesOpacity += (targetNotes - this.notesOpacity) * Math.min(1, dt * 6);
+
+    if (this.notesOpacity < 0.02) return;
+
+    ctx.save();
+    ctx.font = '20px sans-serif';
+    for (const note of this.notes) {
+      note.y -= note.vy * dt;
+      note.x += Math.sin(t * 2.2 + note.phase) * note.vx * dt;
+      if (note.y < 28) {
+        note.y = 148 + (note.phase % 20);
+      }
+      const heightFade = Math.max(0, Math.min(1, (note.y - 24) / 48));
+      const alpha = this.notesOpacity * heightFade * 0.88;
+      ctx.fillStyle = `rgba(226, 155, 77, ${alpha})`;
+      ctx.fillText(note.symbol, note.x, note.y);
+    }
     ctx.restore();
   }
 
@@ -136,47 +405,50 @@ export class CatVibeCanvas {
     this.rafId = requestAnimationFrame(this.loop);
     if (!this.ctx) return;
 
-    const targetEnergy = this.playing && !this.reducedMotion ? 1 : 0;
-    this.energy += (targetEnergy - this.energy) * 0.08;
-
-    const w = this.canvas.width;
-    const h = this.canvas.height;
+    const dt = Math.min(Math.max((now - this.lastNow) * 0.001, 0.001), 0.05);
+    this.lastNow = now;
     const t = now * 0.001;
 
-    this.ctx.clearRect(0, 0, w, h);
+    const targetPlay = this.state === 'PLAYING' ? 1 : 0;
+    const targetWait = this.state === 'WAITING' ? 1 : 0;
+    const targetError = this.state === 'ERROR' ? 1 : 0;
+    const lerpRate = Math.min(1, dt * 6);
 
-    // Cozy minimal room glow
-    const grad = this.ctx.createRadialGradient(w * 0.5, h * 0.55, 20, w * 0.5, h * 0.55, w * 0.6);
-    grad.addColorStop(0, this.playing ? 'rgba(226, 155, 77, 0.22)' : 'rgba(226, 155, 77, 0.09)');
+    this.playEnergy += (targetPlay - this.playEnergy) * lerpRate;
+    this.waitBlend += (targetWait - this.waitBlend) * lerpRate;
+    this.errorBlend += (targetError - this.errorBlend) * lerpRate;
+
+    this.ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    // Cozy ambient room glow
+    const grad = this.ctx.createRadialGradient(
+      LOGICAL_W * 0.5,
+      LOGICAL_H * 0.55,
+      20,
+      LOGICAL_W * 0.5,
+      LOGICAL_H * 0.55,
+      LOGICAL_W * 0.6
+    );
+    const glowAlpha = 0.08 + this.playEnergy * 0.16 + this.waitBlend * 0.04;
+    grad.addColorStop(0, `rgba(226, 155, 77, ${glowAlpha.toFixed(3)})`);
     grad.addColorStop(1, 'rgba(15, 16, 21, 0)');
     this.ctx.fillStyle = grad;
-    this.ctx.fillRect(0, 0, w, h);
+    this.ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-    // Ground Cushion Line
+    // Cushion Line
     this.ctx.strokeStyle = 'rgba(244, 241, 234, 0.14)';
     this.ctx.lineWidth = 2;
     this.ctx.beginPath();
-    this.ctx.moveTo(40, h - 42);
-    this.ctx.lineTo(w - 40, h - 42);
+    this.ctx.moveTo(40, LOGICAL_H - 40);
+    this.ctx.lineTo(LOGICAL_W - 40, LOGICAL_H - 40);
     this.ctx.stroke();
 
-    // Two Cozy Vibing Cats
-    this.drawCat(this.ctx, w * 0.35, h - 108, 1.0, '#e8c49a', '#f4a2a8', '#27272a', t, 0);
-    this.drawCat(this.ctx, w * 0.66, h - 104, 0.92, '#3f3f46', '#f4a2a8', '#e29b4d', t, 1.1);
-
-    // Floating Music Notes when Playing
-    if (this.energy > 0.15) {
-      this.ctx.fillStyle = `rgba(226, 155, 77, ${this.energy * 0.85})`;
-      this.ctx.font = '20px sans-serif';
-      for (let i = 0; i < 3; i++) {
-        const ny = h - 190 - ((t * 28 + i * 35) % 85);
-        const nx = w * (0.3 + i * 0.2) + Math.sin(t * 2 + i) * 10;
-        this.ctx.fillText(i % 2 === 0 ? '♪' : '♫', nx, ny);
-      }
+    // Two distinct headphone cats
+    for (const cat of this.cats) {
+      this.drawCat(this.ctx, cat, t);
     }
-  };
 
-  public dispose(): void {
-    cancelAnimationFrame(this.rafId);
-  }
+    // Decorative floating notes (fade out cleanly when paused/idle/error)
+    this.drawNotes(this.ctx, dt, t);
+  };
 }

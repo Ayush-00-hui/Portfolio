@@ -1,0 +1,26 @@
+{
+  "navTiming": {
+    "domContentLoadedMs": 249,
+    "loadEventMs": 807
+  },
+  "heroTiming": {
+    "frames": 55,
+    "avgFrameMs": 16.51,
+    "maxFrameMs": 16.8,
+    "fps": 60.6
+  },
+  "terrTiming": {
+    "frames": 29,
+    "avgFrameMs": 31.14,
+    "maxFrameMs": 33.4,
+    "fps": 32.1
+  },
+  "modelSizes": {
+    "companion_robot.glb": 83580,
+    "creeper.glb": 14664,
+    "human_runner.glb": 184996,
+    "smartphone.glb": 32184,
+    "steve_builder.glb": 96292,
+    "ulpin_building.glb": 409188
+  }
+}
