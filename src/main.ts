@@ -1,421 +1,392 @@
 import './styles/main.css';
-import { EXPERIENCE, LAB_PROJECTS, PROFILE, SKILL_NODES, WORLD_PROJECTS, type ProjectWorldMeta } from './data/nexusData';
-import { analyzeSentiment, queryPortfolio, retrieveRecipe } from './ml/semanticEngine';
-import { NexusEngine } from './webgl/NexusEngine';
-import type { IndraViewMode } from './webgl/scenes/IndraWorld';
+import {
+  CASE_STUDIES,
+  CERTIFICATIONS,
+  EXPERIENCE,
+  IDENTITY,
+  TECHNICAL_SKILLS,
+} from './data/theOtherSideData';
+import { MUSIC_CONFIG } from './data/musicConfig';
+import { CatVibeCanvas } from './ui/CatVibeCanvas';
+import { NexusEngine, type ActiveStageId } from './webgl/NexusEngine';
+import type { TerritoryViewMode } from './webgl/scenes/TerritoryRunnerScene';
+import type { RobotExpression } from './webgl/scenes/CompanionRobot';
 
-function renderStaticSections(): void {
-  const labCards = document.getElementById('lab-cards');
-  if (labCards) {
-    labCards.innerHTML = LAB_PROJECTS.slice(2)
-      .map(
-        (p) => `
-      <article class="mini-card">
-        <div>
-          <span class="mono-idx">${p.index} // ${p.category}</span>
-          <h4>${p.title}</h4>
-          <p>${p.summary}</p>
-        </div>
-        <div class="world-footer">
-          <button type="button" class="btn-ghost sm" data-case-study="${p.id}">Case Study</button>
-          <a href="${p.repoUrl}" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
-        </div>
-      </article>`
-      )
-      .join('');
-  }
-
-  const timeline = document.getElementById('exp-timeline');
-  if (timeline) {
-    timeline.innerHTML = EXPERIENCE.map(
+function renderStaticContent(): void {
+  const expList = document.getElementById('exp-list');
+  if (expList) {
+    expList.innerHTML = EXPERIENCE.map(
       (e) => `
       <div class="exp-row">
         <div class="exp-period">${e.period}</div>
         <div>
           <h3 class="exp-role">${e.role}</h3>
           <div class="exp-org">${e.organization} · ${e.location}</div>
-          <p class="exp-impact">${e.impact}</p>
-          ${e.highlight ? `<span class="exp-badge">${e.highlight}</span>` : ''}
+          <p class="exp-sum">${e.summary}</p>
+          ${e.highlight ? `<span class="exp-hl">${e.highlight}</span>` : ''}
         </div>
       </div>`
     ).join('');
   }
 
-  const edu = document.getElementById('edu-text');
-  if (edu) edu.textContent = PROFILE.education;
+  const skillsGrid = document.getElementById('skills-grid');
+  if (skillsGrid) {
+    skillsGrid.innerHTML = TECHNICAL_SKILLS.map(
+      (s) => `
+      <div class="skill-col">
+        <h4>${s.group}</h4>
+        <p>${s.items.join(' · ')}</p>
+      </div>`
+    ).join('');
+  }
 
-  const certs = document.getElementById('certs-list');
-  if (certs) {
-    certs.innerHTML = PROFILE.certifications.map((c) => `<div class="cert-item">◆ ${c}</div>`).join('');
+  const certsStack = document.getElementById('certs-stack');
+  if (certsStack) {
+    certsStack.innerHTML = CERTIFICATIONS.map((c) => `<div class="cert-row">◆ ${c}</div>`).join('');
   }
 }
 
-function setupSkillsGraph(): void {
-  const nodesEl = document.getElementById('skills-nodes');
-  const linkedEl = document.getElementById('skills-linked');
-  if (!nodesEl || !linkedEl) return;
+function setupTerritoryDraw(engine: NexusEngine | null, updateArea: (a: number) => void): void {
+  const canvas = document.getElementById('terr-draw-canvas') as HTMLCanvasElement | null;
+  const clearBtn = document.getElementById('terr-draw-clear');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
 
-  const allProjects = [...WORLD_PROJECTS, ...LAB_PROJECTS];
+  const pts: { x: number; y: number }[] = [];
+  const redraw = () => {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.strokeStyle = 'rgba(244,241,234,0.08)';
+    for (let x = 0; x < canvas.width; x += 36) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, canvas.height); ctx.stroke(); }
+    for (let y = 0; y < canvas.height; y += 32) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(canvas.width, y); ctx.stroke(); }
 
-  const renderLinked = (skillId: string) => {
-    const skill = SKILL_NODES.find((s) => s.id === skillId) ?? SKILL_NODES[0];
-    nodesEl.querySelectorAll('.skill-btn').forEach((b) => {
-      b.classList.toggle('active', b.getAttribute('data-skill-id') === skill.id);
-    });
-    const matched = allProjects.filter((p) => skill.projects.includes(p.id));
-    linkedEl.innerHTML = `
-      <span class="tel-k">${skill.domain.toUpperCase()}</span>
-      <h3 style="margin:4px 0 12px;font-family:var(--font-display)">${skill.label}</h3>
-      ${matched
-        .map(
-          (p) => `
-        <div class="linked-proj-item">
-          <strong>${p.title}</strong> <span style="color:var(--ink-muted);font-size:12px;">— ${p.subtitle}</span><br/>
-          <a href="${p.repoUrl}" target="_blank" rel="noopener noreferrer" class="ext-link">Repository ↗</a>
-        </div>`
-        )
-        .join('')}
-    `;
+    if (pts.length > 0) {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      if (pts.length >= 3) {
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      for (const p of pts) {
+        ctx.fillStyle = '#f4f1ea';
+        ctx.beginPath(); ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2); ctx.fill();
+      }
+    }
   };
 
-  nodesEl.innerHTML = SKILL_NODES.map(
-    (s, i) => `
-    <button type="button" class="skill-btn ${i === 0 ? 'active' : ''}" data-skill-id="${s.id}">
-      ${s.label}
-    </button>`
-  ).join('');
+  canvas.addEventListener('click', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+    const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+    pts.push({ x, y });
+    redraw();
 
-  nodesEl.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('.skill-btn');
-    const id = btn?.getAttribute('data-skill-id');
-    if (id) renderLinked(id);
+    if (pts.length >= 3 && engine) {
+      const worldCoords: [number, number][] = pts.map((p) => [
+        ((p.x / canvas.width) - 0.5) * 7.5,
+        ((p.y / canvas.height) - 0.5) * 7.5,
+      ]);
+      updateArea(engine.extrudeCustomPolygon(worldCoords));
+    }
   });
 
-  renderLinked(SKILL_NODES[0].id);
+  clearBtn?.addEventListener('click', () => { pts.length = 0; redraw(); });
+  redraw();
 }
 
-function setupInteractiveDemos(): void {
-  const ragInput = document.getElementById('rag-input') as HTMLInputElement | null;
-  const ragOut = document.getElementById('rag-output');
-  const runRag = () => {
-    if (!ragInput || !ragOut) return;
-    const res = retrieveRecipe(ragInput.value);
-    ragOut.innerHTML = `
-      <strong style="color:var(--blue)">MATCH (${res.similarity}): ${res.title}</strong><br/>
-      <span style="color:var(--ink-muted)">${res.summary}</span><br/>
-      <span style="color:var(--amber)">Matched tokens: ${res.matchedTokens.join(', ') || 'semantic fallback'}</span>
-    `;
-  };
-  document.getElementById('rag-run-btn')?.addEventListener('click', runRag);
-  runRag();
-
-  const sentInput = document.getElementById('sent-input') as HTMLInputElement | null;
-  const sentOut = document.getElementById('sent-output');
-  const runSent = () => {
-    if (!sentInput || !sentOut) return;
-    const res = analyzeSentiment(sentInput.value);
-    const color = res.label === 'Positive' ? 'var(--green)' : res.label === 'Negative' ? 'var(--red)' : 'var(--amber)';
-    sentOut.innerHTML = `
-      <strong style="color:${color}">${res.label.toUpperCase()} (${res.confidence}% confidence)</strong><br/>
-      <span style="color:var(--ink-muted)">Tokens (${res.tokens.length}): ${res.tokens.slice(0, 8).join(' · ')}</span><br/>
-      <span style="color:var(--cyan)">Signals: +[${res.positiveHits.join(', ') || 'none'}] -[${res.negativeHits.join(', ') || 'none'}]</span>
-    `;
-  };
-  document.getElementById('sent-run-btn')?.addEventListener('click', runSent);
-  runSent();
-}
-
-function setupModalAndAssistant(): void {
+function setupModals(): void {
   const backdrop = document.getElementById('modal-backdrop');
-  const modalTitle = document.getElementById('modal-title');
-  const modalBody = document.getElementById('modal-body');
-  const allProjects: ProjectWorldMeta[] = [...WORLD_PROJECTS, ...LAB_PROJECTS];
+  const titleEl = document.getElementById('modal-title');
+  const bodyEl = document.getElementById('modal-body');
 
   const openModal = (title: string, html: string) => {
-    if (!backdrop || !modalTitle || !modalBody) return;
-    modalTitle.textContent = title;
-    modalBody.innerHTML = html;
+    if (!backdrop || !titleEl || !bodyEl) return;
+    titleEl.textContent = title;
+    bodyEl.innerHTML = html;
     backdrop.hidden = false;
   };
   const closeModal = () => {
     if (backdrop) backdrop.hidden = true;
+    if (window.location.hash.startsWith('#case-study=')) history.replaceState(null, '', '#territory');
   };
 
   document.getElementById('modal-close-btn')?.addEventListener('click', closeModal);
-  backdrop?.addEventListener('click', (e) => {
-    if (e.target === backdrop) closeModal();
-  });
-  window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeModal();
-  });
+  backdrop?.addEventListener('click', (e) => { if (e.target === backdrop) closeModal(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 
-  document.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-case-study]');
-    const id = btn?.getAttribute('data-case-study');
-    if (!id) return;
-    const proj = allProjects.find((p) => p.id === id);
-    if (!proj) return;
-
+  const openStudy = (id: 'territory-runner' | '3d-ulpin') => {
+    const s = CASE_STUDIES[id];
+    history.replaceState(null, '', `#case-study=${id}`);
     openModal(
-      `${proj.index} // ${proj.title}`,
+      `${s.index} // ${s.title}`,
       `
-      <p style="color:var(--blue);font-family:var(--font-mono);font-size:12px;">${proj.subtitle}</p>
-      <p>${proj.summary}</p>
-      <h4 style="color:var(--ink);margin:14px 0 4px;">Verified Contribution</h4>
-      <p>${proj.contribution}</p>
-      <h4 style="color:var(--ink);margin:14px 0 4px;">Architecture</h4>
-      <p>${proj.architecture}</p>
-      ${proj.disclaimer ? `<p style="color:var(--amber);font-size:12px;">Note: ${proj.disclaimer}</p>` : ''}
-      <p style="font-family:var(--font-mono);font-size:12px;margin-top:14px;">Stack: ${proj.stack.join(' · ')}</p>
-      <a href="${proj.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-primary sm" style="margin-top:12px;">Open Repository ↗</a>
+      <p style="color:var(--ink);font-size:15.5px;"><strong>${s.oneLiner}</strong></p>
+      <div class="study-shots">
+        ${s.screenshots.map((sc) => `<figure><img src="${sc.src}" alt="${sc.caption}" loading="lazy" /><figcaption>${sc.caption}</figcaption></figure>`).join('')}
+      </div>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">Problem &amp; Objective</h4><p>${s.problem}</p>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">User Workflow</h4><p>${s.workflow}</p>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">Architecture</h4><ul>${s.architecture.map((a) => `<li>${a}</li>`).join('')}</ul>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">Technical Challenges</h4><p>${s.challenges}</p>
+      <h4 style="color:var(--amber);margin:14px 0 4px;">Verified Contribution</h4><p>${s.contribution}</p>
+      <p style="font-family:var(--font-mono);font-size:12px;">Technologies: ${s.technologies.join(' · ')}</p>
+      <a href="${s.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-solid sm" style="margin-top:10px;">Open Repository ↗</a>
     `
     );
+  };
+
+  document.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-open-study]');
+    const id = btn?.getAttribute('data-open-study') as 'territory-runner' | '3d-ulpin' | null;
+    if (id && CASE_STUDIES[id]) openStudy(id);
   });
+
+  if (window.location.hash === '#case-study=territory-runner') openStudy('territory-runner');
+  if (window.location.hash === '#case-study=3d-ulpin') openStudy('3d-ulpin');
 
   const openResume = () => {
     openModal(
       'AYUSH ARYA — VERIFIED RÉSUMÉ',
       `
-      <p><strong>${PROFILE.roleLine}</strong><br/>${PROFILE.location} · ${PROFILE.education}</p>
-      <h4 style="color:var(--ink);margin:14px 0 6px;">Experience</h4>
-      ${EXPERIENCE.map((e) => `<p><strong>${e.role}</strong> — ${e.organization} (${e.period})<br/>${e.impact}</p>`).join('')}
-      <h4 style="color:var(--ink);margin:14px 0 6px;">Certifications</h4>
-      ${PROFILE.certifications.map((c) => `<p>◆ ${c}</p>`).join('')}
-      <div style="display:flex;gap:10px;margin-top:16px;">
-        <a href="${PROFILE.github}" target="_blank" rel="noopener noreferrer" class="btn-primary sm">GitHub ↗</a>
-        <a href="${PROFILE.linkedin}" target="_blank" rel="noopener noreferrer" class="btn-ghost sm">LinkedIn ↗</a>
+      <p><strong>${IDENTITY.heroRole}</strong><br/>Delhi, India · B.Tech CSE (AI &amp; ML), PIET (Expected 2028)</p>
+      <h4 style="color:var(--amber);margin:14px 0 6px;">Experience</h4>
+      ${EXPERIENCE.map((e) => `<p><strong>${e.role}</strong> — ${e.organization} (${e.period})<br/>${e.summary}</p>`).join('')}
+      <h4 style="color:var(--amber);margin:14px 0 6px;">Certifications</h4>
+      ${CERTIFICATIONS.map((c) => `<p>◆ ${c}</p>`).join('')}
+      <div style="display:flex;gap:10px;margin-top:14px;">
+        <a href="${IDENTITY.github}" target="_blank" rel="noopener noreferrer" class="btn-solid sm">GitHub ↗</a>
+        <a href="${IDENTITY.linkedin}" target="_blank" rel="noopener noreferrer" class="btn-outline">LinkedIn ↗</a>
       </div>
     `
     );
   };
 
   document.getElementById('open-resume-btn')?.addEventListener('click', openResume);
+  document.getElementById('who-resume-btn')?.addEventListener('click', openResume);
   document.getElementById('footer-resume-btn')?.addEventListener('click', openResume);
-
-  // Ask Portfolio Drawer
-  const askDrawer = document.getElementById('ask-drawer');
-  const askInput = document.getElementById('ask-input') as HTMLInputElement | null;
-  const askResults = document.getElementById('ask-results');
-
-  document.getElementById('ask-fab')?.addEventListener('click', () => {
-    if (askDrawer) askDrawer.hidden = !askDrawer.hidden;
-  });
-  document.getElementById('ask-close-btn')?.addEventListener('click', () => {
-    if (askDrawer) askDrawer.hidden = true;
-  });
-
-  const runSearch = () => {
-    if (!askInput || !askResults) return;
-    const hits = queryPortfolio(askInput.value, 3);
-    if (hits.length === 0) {
-      askResults.innerHTML = `<div class="ask-hit">Try querying: <em>robotics, PPO, PostGIS, 300+ requests, OpenCV, Docker</em>.</div>`;
-      return;
-    }
-    askResults.innerHTML = hits
-      .map(
-        (h) => `
-      <div class="ask-hit">
-        <strong style="color:var(--blue)">${h.doc.title}</strong><br/>
-        <span style="color:var(--ink-muted);font-size:11px;">${h.doc.category} · Matched: ${h.matchedTerms.join(', ')}</span>
-        ${h.doc.url ? `<br/><a href="${h.doc.url}" target="_blank" rel="noopener noreferrer" class="ext-link">Open Repo ↗</a>` : ''}
-      </div>`
-      )
-      .join('');
-  };
-  document.getElementById('ask-send-btn')?.addEventListener('click', runSearch);
-  askInput?.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') runSearch();
-  });
 }
 
 function init(): void {
-  renderStaticSections();
-  setupSkillsGraph();
-  setupInteractiveDemos();
-  setupModalAndAssistant();
+  renderStaticContent();
+  setupModals();
 
   const canvas = document.getElementById('nexus-canvas') as HTMLCanvasElement | null;
-  const perfReadout = document.getElementById('perf-readout');
   const skipBtn = document.getElementById('skip-intro-btn');
+  const steveBubble = document.getElementById('steve-bubble');
+  const robotBubble = document.getElementById('robot-bubble');
 
   let engine: NexusEngine | null = null;
   if (canvas) {
     try {
-      engine = new NexusEngine(canvas, (t) => {
-        if (perfReadout) {
-          perfReadout.textContent = `${t.perf.fps} FPS · ${t.perf.frameTimeMs} ms · ${t.perf.drawCalls} DC`;
+      engine = new NexusEngine(
+        canvas,
+        () => skipBtn?.classList.add('hidden'),
+        (msg) => {
+          if (!steveBubble) return;
+          if (msg) { steveBubble.textContent = msg; steveBubble.hidden = false; }
+          else { steveBubble.hidden = true; }
+        },
+        (msg) => {
+          if (!robotBubble) return;
+          if (msg) { robotBubble.textContent = msg; robotBubble.hidden = false; }
+          else { robotBubble.hidden = true; }
         }
-        if (t.introDone && skipBtn) skipBtn.classList.add('hidden');
-
-        const indraState = document.getElementById('indra-state');
-        const indraLat = document.getElementById('indra-lat');
-        const indraClr = document.getElementById('indra-clr');
-        const indraMu = document.getElementById('indra-mu');
-        if (indraState) indraState.textContent = t.indra.modeLabel;
-        if (indraLat) indraLat.textContent = `${t.indra.planningMs.toFixed(1)} ms`;
-        if (indraClr) indraClr.textContent = `${t.indra.clearanceMin.toFixed(2)} m`;
-        if (indraMu) indraMu.textContent = t.indra.frictionMu.toFixed(2);
-
-        const terrState = document.getElementById('terr-state');
-        const terrP = document.getElementById('terr-player');
-        const terrR = document.getElementById('terr-rival');
-        const terrL = document.getElementById('terr-loops');
-        if (terrState) terrState.textContent = t.territory.stateLabel;
-        if (terrP) terrP.textContent = `${t.territory.playerPct}%`;
-        if (terrR) terrR.textContent = `${t.territory.rivalPct}%`;
-        if (terrL) terrL.textContent = String(t.territory.loopsClosed);
-
-        const trMode = document.getElementById('traffic-mode-label');
-        const trWait = document.getElementById('traffic-wait');
-        const trTput = document.getElementById('traffic-tput');
-        const trDens = document.getElementById('traffic-density');
-        if (trMode) trMode.textContent = t.traffic.mode;
-        if (trWait) trWait.textContent = `${t.traffic.avgWaitSec} s`;
-        if (trTput) trTput.textContent = `${t.traffic.throughputIdx.toFixed(2)}×`;
-        if (trDens) trDens.textContent = t.traffic.densityLabel;
-      });
+      );
     } catch {
-      if (perfReadout) perfReadout.textContent = '2D FALLBACK MODE';
+      document.body.classList.add('plain-view');
       skipBtn?.classList.add('hidden');
     }
   }
 
-  const anchorIds = ['hero', 'indra', 'territory', 'traffic', 'ulpin', 'crudeflow', 'ai-lab', 'contact'];
-  const anchorEls = anchorIds.map((id) => document.getElementById(id)).filter((el): el is HTMLElement => el !== null);
+  // Centralized Single-Section Lifecycle Manager (Zero cross-section bleed!)
+  const stages = document.querySelectorAll<HTMLElement>('[data-stage]');
+  const navLinks = document.querySelectorAll<HTMLAnchorElement>('.nav-link');
+  let sandboxOpen = false;
 
-  const syncScroll = () => {
-    const y = window.scrollY;
-    let stage = 0;
-    for (let i = 0; i < anchorEls.length - 1; i++) {
-      const topA = anchorEls[i].offsetTop;
-      const topB = anchorEls[i + 1].offsetTop;
-      if (y >= topA && y <= topB) {
-        stage = i + (y - topA) / Math.max(1, topB - topA);
-        break;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      if (sandboxOpen) return;
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const id = entry.target.getAttribute('data-stage') as ActiveStageId;
+          engine?.setActiveStage(id);
+          navLinks.forEach((l) => l.classList.toggle('active', l.getAttribute('data-sec') === id));
+        }
       }
-      if (y > topB) stage = i + 1;
-    }
-    engine?.setWorldStage(stage);
-  };
-  window.addEventListener('scroll', syncScroll, { passive: true });
-  syncScroll();
+    },
+    { threshold: 0.45 }
+  );
+  stages.forEach((s) => observer.observe(s));
 
   skipBtn?.addEventListener('click', () => {
     engine?.skipIntro();
     skipBtn.classList.add('hidden');
   });
-  document.getElementById('pulse-artifact-btn')?.addEventListener('click', () => engine?.pulseArtifact());
 
-  // INDRA Controls
-  document.querySelectorAll<HTMLElement>('[data-indra-view]').forEach((btn) => {
+  document.getElementById('poke-steve-btn')?.addEventListener('click', () => engine?.pokeSteve());
+
+  const plainBtn = document.getElementById('plain-view-btn');
+  plainBtn?.addEventListener('click', () => {
+    const on = document.body.classList.toggle('plain-view');
+    plainBtn.setAttribute('aria-pressed', String(on));
+  });
+
+  // Territory Runner Controls
+  const areaEl = document.getElementById('terr-area');
+  const updateArea = (a: number) => {
+    if (areaEl) areaEl.textContent = `${a.toLocaleString()} m² demo route`;
+  };
+  setupTerritoryDraw(engine, updateArea);
+
+  document.getElementById('terr-start-btn')?.addEventListener('click', () => {
+    engine?.startTerritoryDemo();
+    if (engine) updateArea(engine.getTerritoryInfo().areaSqM);
+  });
+
+  const viewModes: TerritoryViewMode[] = ['overview', 'runner', 'topdown', 'phone'];
+  const viewLabels: Record<TerritoryViewMode, string> = {
+    overview: 'View: Overview',
+    runner: 'View: Runner',
+    topdown: 'View: Top-Down Map',
+    phone: 'View: Mobile App',
+  };
+  let viewIdx = 0;
+  document.getElementById('terr-view-btn')?.addEventListener('click', (e) => {
+    viewIdx = (viewIdx + 1) % viewModes.length;
+    const mode = viewModes[viewIdx];
+    engine?.setTerritoryView(mode);
+    (e.currentTarget as HTMLElement).textContent = viewLabels[mode];
+  });
+
+  document.getElementById('terr-draw-btn')?.addEventListener('click', (e) => {
+    const box = document.getElementById('terr-draw-box');
+    if (box) {
+      box.hidden = !box.hidden;
+      (e.currentTarget as HTMLElement).classList.toggle('active', !box.hidden);
+    }
+  });
+  document.getElementById('terr-reset-btn')?.addEventListener('click', () => {
+    engine?.resetTerritory();
+    if (engine) updateArea(engine.getTerritoryInfo().areaSqM);
+  });
+
+  // 3D ULPIN Controls
+  const explodeInput = document.getElementById('ulpin-explode') as HTMLInputElement | null;
+  explodeInput?.addEventListener('input', () => engine?.setUlpinExplode(parseFloat(explodeInput.value)));
+  document.querySelectorAll<HTMLElement>('[data-ulpin-floor]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const mode = btn.getAttribute('data-indra-view') as IndraViewMode;
-      engine?.setIndraView(mode);
-      document.querySelectorAll('[data-indra-view]').forEach((b) => b.classList.remove('active'));
+      const v = btn.getAttribute('data-ulpin-floor');
+      engine?.selectUlpinFloor(v === 'all' ? null : Number(v));
+      document.querySelectorAll('[data-ulpin-floor]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
     });
   });
-  let monsoon = false;
-  document.getElementById('indra-monsoon-btn')?.addEventListener('click', (e) => {
-    monsoon = !monsoon;
-    engine?.setIndraMonsoon(monsoon);
-    (e.currentTarget as HTMLElement).classList.toggle('active', monsoon);
+  let is2D = false;
+  document.getElementById('ulpin-2d-btn')?.addEventListener('click', (e) => {
+    is2D = !is2D;
+    engine?.setUlpin2D(is2D);
+    (e.currentTarget as HTMLElement).classList.toggle('active', is2D);
   });
-  document.getElementById('indra-watchdog-btn')?.addEventListener('click', () => engine?.triggerIndraWatchdog());
-
-  // Territory Controls
-  document.getElementById('terr-snap-btn')?.addEventListener('click', () => engine?.triggerTerritorySnap());
-  document.getElementById('terr-raid-btn')?.addEventListener('click', () => engine?.triggerTerritoryRaid());
-  document.getElementById('terr-reset-btn')?.addEventListener('click', () => engine?.resetTerritory());
-
-  // Traffic RL Controls
-  const ppoBtn = document.getElementById('traffic-ppo-btn');
-  const fixBtn = document.getElementById('traffic-fixed-btn');
-  ppoBtn?.addEventListener('click', () => {
-    engine?.setTrafficPpo(true);
-    ppoBtn.classList.add('active');
-    fixBtn?.classList.remove('active');
+  let showUg = true;
+  document.getElementById('ulpin-ug-btn')?.addEventListener('click', (e) => {
+    showUg = !showUg;
+    engine?.setUlpinUnderground(showUg);
+    (e.currentTarget as HTMLElement).classList.toggle('active', showUg);
   });
-  fixBtn?.addEventListener('click', () => {
-    engine?.setTrafficPpo(false);
-    fixBtn.classList.add('active');
-    ppoBtn?.classList.remove('active');
-  });
-  let rushHour = false;
-  document.getElementById('traffic-dense-btn')?.addEventListener('click', (e) => {
-    rushHour = !rushHour;
-    engine?.setTrafficDensity(rushHour ? 1.45 : 1.0);
-    (e.currentTarget as HTMLElement).classList.toggle('active', rushHour);
+  document.getElementById('ulpin-rot-btn')?.addEventListener('click', () => engine?.rotateUlpin(Math.PI / 4));
+  document.getElementById('ulpin-reset-btn')?.addEventListener('click', () => {
+    engine?.resetUlpin();
+    if (explodeInput) explodeInput.value = '0.2';
   });
 
-  // 3D-ULPIN Explode Slider
-  document.getElementById('ulpin-explode-range')?.addEventListener('input', (e) => {
-    const val = parseFloat((e.target as HTMLInputElement).value);
-    engine?.setUlpinExplode(val);
-  });
-
-  // CrudeFlow Globe
-  document.querySelectorAll<HTMLElement>('[data-chokepoint]').forEach((btn) => {
+  // Companion Robot Expressions
+  document.getElementById('robot-poke-btn')?.addEventListener('click', () => engine?.pokeRobot());
+  document.querySelectorAll<HTMLElement>('[data-exp]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const idx = Number(btn.getAttribute('data-chokepoint'));
-      engine?.focusGlobeChokepoint(idx);
-      document.querySelectorAll('[data-chokepoint]').forEach((b) => b.classList.remove('active'));
+      const exp = btn.getAttribute('data-exp') as RobotExpression;
+      engine?.setRobotExpression(exp);
+      document.querySelectorAll('[data-exp]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
     });
   });
-  let crisis = false;
-  document.getElementById('crudeflow-crisis-btn')?.addEventListener('click', (e) => {
-    crisis = !crisis;
-    engine?.setGlobeCrisis(crisis);
-    (e.currentTarget as HTMLElement).classList.toggle('active', crisis);
+
+  // AFTER HOURS — Cute Cats + Play/Pause Music
+  const catCanvas = document.getElementById('cat-vibe-canvas') as HTMLCanvasElement | null;
+  const catVibe = catCanvas ? new CatVibeCanvas(catCanvas) : null;
+  const playMusicBtn = document.getElementById('play-music-btn');
+  const playlistNote = document.getElementById('playlist-note');
+  let musicPlaying = false;
+
+  playMusicBtn?.addEventListener('click', () => {
+    musicPlaying = !musicPlaying;
+    catVibe?.setPlaying(musicPlaying);
+    playMusicBtn.textContent = musicPlaying ? 'PAUSE MUSIC' : 'PLAY MUSIC';
+
+    if (playlistNote) {
+      if (musicPlaying) {
+        if (MUSIC_CONFIG.playlistUrl) {
+          playlistNote.innerHTML = `Playlist active · <a href="${MUSIC_CONFIG.playlistUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--amber)">Open Playlist ↗</a>`;
+        } else {
+          playlistNote.textContent = 'Playlist URL can be configured in src/data/musicConfig.ts (cats are vibing in decorative mode).';
+        }
+        playlistNote.hidden = false;
+      } else {
+        playlistNote.hidden = true;
+      }
+    }
   });
 
-  // Mobile Menu
+  // Glass Display Case Easter Egg
+  const sbHud = document.getElementById('sandbox-hud');
+  document.getElementById('open-sandbox-btn')?.addEventListener('click', () => {
+    sandboxOpen = true;
+    engine?.setActiveStage('sandbox');
+    document.body.classList.add('sandbox-mode');
+    if (sbHud) sbHud.hidden = false;
+  });
+  document.getElementById('exit-sandbox-btn')?.addEventListener('click', () => {
+    sandboxOpen = false;
+    engine?.setActiveStage('after-hours');
+    document.body.classList.remove('sandbox-mode');
+    if (sbHud) sbHud.hidden = true;
+  });
+  document.getElementById('sb-add-btn')?.addEventListener('click', () => engine?.sandboxAdd());
+  document.getElementById('sb-rem-btn')?.addEventListener('click', () => engine?.sandboxRemove());
+  document.getElementById('sb-light-btn')?.addEventListener('click', () => engine?.sandboxDayNight());
+  document.getElementById('sb-rot-btn')?.addEventListener('click', () => engine?.sandboxRotate());
+  document.getElementById('sb-reset-btn')?.addEventListener('click', () => engine?.sandboxReset());
+
+  // Mobile Menu & Copy Email
   const menuBtn = document.getElementById('mobile-menu-btn');
   const drawer = document.getElementById('mobile-drawer');
   menuBtn?.addEventListener('click', () => {
     if (!drawer) return;
-    const isHidden = drawer.hidden;
-    drawer.hidden = !isHidden;
-    menuBtn.setAttribute('aria-expanded', String(isHidden));
+    const h = drawer.hidden;
+    drawer.hidden = !h;
+    menuBtn.setAttribute('aria-expanded', String(h));
   });
-  drawer?.querySelectorAll('a').forEach((a) => {
-    a.addEventListener('click', () => {
-      drawer.hidden = true;
-      menuBtn?.setAttribute('aria-expanded', 'false');
-    });
-  });
+  drawer?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { drawer.hidden = true; }));
 
-  // Copy Email
   const copyBtn = document.getElementById('copy-email-btn');
   copyBtn?.addEventListener('click', async () => {
     try {
-      await navigator.clipboard.writeText(PROFILE.email);
+      await navigator.clipboard.writeText(IDENTITY.email);
       copyBtn.textContent = 'Copied ✓';
-      setTimeout(() => { copyBtn.textContent = 'Copy Email'; }, 2200);
+      setTimeout(() => { copyBtn.textContent = 'Copy Email'; }, 2000);
     } catch {
-      copyBtn.textContent = PROFILE.email;
+      copyBtn.textContent = IDENTITY.email;
     }
   });
 
-  // Reveal & Nav Highlight
-  const sections = document.querySelectorAll<HTMLElement>('section, footer');
-  const navLinks = document.querySelectorAll<HTMLAnchorElement>('.nav-link');
-  const observer = new IntersectionObserver(
-    (entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) {
-          entry.target.querySelector('.reveal')?.classList.add('visible');
-          const id = entry.target.id;
-          navLinks.forEach((l) => l.classList.toggle('active', l.getAttribute('data-sec') === id));
-        }
-      }
-    },
-    { threshold: 0.2 }
-  );
-  sections.forEach((s) => observer.observe(s));
-
-  window.addEventListener('beforeunload', () => engine?.dispose());
+  window.addEventListener('beforeunload', () => {
+    catVibe?.dispose();
+    engine?.dispose();
+  });
 }
 
 init();
