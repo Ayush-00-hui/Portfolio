@@ -5,9 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="AYUSH NEXUS — Beyond the Interface. Portfolio of Ayush Arya: AI/ML Engineering, Robotics Simulation, Spatial Systems & Production Automation."
+      content="AYUSH ARYA / THE OTHER SIDE — An engineer's world, beyond the screen. Featuring Territory Runner, 3D ULPIN, and an upcoming robotics project."
     />
-    <title>AYUSH NEXUS — Beyond the Interface</title>
+    <title>AYUSH ARYA / THE OTHER SIDE</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -16,386 +16,279 @@
     />
   </head>
   <body>
-    <a class="skip-link" href="#hero">Skip to content</a>
+    <a class="skip-link" href="#arrival">Skip to content</a>
 
     <canvas id="nexus-canvas" aria-hidden="true"></canvas>
     <div class="vignette-overlay" aria-hidden="true"></div>
 
-    <!-- Top Navigation -->
+    <!-- Header -->
     <header class="top-bar" role="banner">
-      <a href="#hero" class="brand" aria-label="AYUSH NEXUS Home">
+      <a href="#arrival" class="brand" aria-label="Ayush Arya Home">
         <span class="brand-aa" aria-hidden="true">AA</span>
-        <span class="brand-text">AYUSH <span class="brand-blue">NEXUS</span></span>
+        <span class="brand-text">AYUSH ARYA <span class="brand-muted">/ THE OTHER SIDE</span></span>
       </a>
 
       <nav class="main-nav" aria-label="Primary navigation">
-        <a href="#hero" class="nav-link active" data-sec="hero">Portal</a>
-        <a href="#indra" class="nav-link" data-sec="indra">01. INDRA</a>
-        <a href="#territory" class="nav-link" data-sec="territory">02. Territory</a>
-        <a href="#traffic" class="nav-link" data-sec="traffic">03. Traffic RL</a>
-        <a href="#ulpin" class="nav-link" data-sec="ulpin">04. 3D-ULPIN</a>
-        <a href="#crudeflow" class="nav-link" data-sec="crudeflow">05. CrudeFlow</a>
-        <a href="#ai-lab" class="nav-link" data-sec="ai-lab">06. AI Lab</a>
-        <a href="#experience" class="nav-link" data-sec="experience">07. Profile</a>
+        <a href="#territory" class="nav-link" data-sec="territory">Work</a>
+        <a href="#who-i-am" class="nav-link" data-sec="who-i-am">About</a>
+        <a href="#after-hours" class="nav-link" data-sec="after-hours">After Hours</a>
+        <a href="#contact" class="nav-link" data-sec="contact">Contact</a>
       </nav>
 
-      <div class="header-right">
-        <button type="button" class="skip-intro-btn" id="skip-intro-btn">Skip Intro</button>
-        <div class="perf-pill" id="perf-pill" title="Live WebGL2 Performance Telemetry">
-          <span class="perf-dot" aria-hidden="true"></span>
-          <span id="perf-readout">60 FPS · 16 ms</span>
-        </div>
-        <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Toggle navigation menu" aria-expanded="false">
-          ☰
+      <div class="header-actions">
+        <button type="button" class="pill-btn" id="skip-intro-btn">Skip Intro</button>
+        <button type="button" class="pill-btn" id="plain-view-btn" aria-pressed="false" title="Clean readable view with reduced animation">
+          Recruiter View
         </button>
+        <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
       </div>
     </header>
 
-    <!-- Mobile Drawer -->
     <nav class="mobile-drawer" id="mobile-drawer" aria-label="Mobile navigation" hidden>
-      <a href="#hero">00. Portal</a>
-      <a href="#indra">01. Project INDRA</a>
-      <a href="#territory">02. Territory Runner</a>
-      <a href="#traffic">03. Traffic Lights RL</a>
-      <a href="#ulpin">04. 3D-ULPIN</a>
-      <a href="#crudeflow">05. CrudeFlow</a>
-      <a href="#ai-lab">06. AI/ML Lab</a>
-      <a href="#skills">07. Skills Architecture</a>
-      <a href="#experience">08. Experience &amp; Résumé</a>
-      <a href="#contact">09. Contact</a>
+      <a href="#arrival">01. Arrival</a>
+      <a href="#who-i-am">02. Who I Am</a>
+      <a href="#territory">03. Territory Runner</a>
+      <a href="#ulpin">04. 3D ULPIN</a>
+      <a href="#workshop">05. Robotics Workshop</a>
+      <a href="#after-hours">06. After Hours</a>
+      <a href="#experience">07. Experience</a>
+      <a href="#contact">08. Contact</a>
     </nav>
 
     <main id="main-content">
-      <!-- 00: CINEMATIC PORTAL HERO -->
-      <section id="hero" class="section section-hero" aria-label="Landing Portal">
-        <div class="hero-content">
-          <p class="hero-roleline anim-reveal" style="--d: 0.2s" id="hero-roleline">
-            AI/ML ENGINEERING · AUTOMATION · APPLIED SOFTWARE
-          </p>
+      <!-- 01: ARRIVAL -->
+      <section id="arrival" class="section section-arrival" aria-label="Arrival">
+        <div class="arrival-content">
+          <p class="eyebrow anim-in" style="--d: 0.25s">AI/ML Engineering · Software Development · Automation</p>
+          <h1 class="hero-name anim-in" style="--d: 0.45s">AYUSH ARYA.</h1>
+          <p class="hero-lead anim-in" style="--d: 0.65s">I build things that don't exist yet.</p>
 
-          <h1 class="hero-name anim-reveal" style="--d: 0.45s" id="hero-name">AYUSH ARYA</h1>
-
-          <h2 class="hero-headline anim-reveal" style="--d: 0.7s" id="hero-headline">
-            Building intelligence <span class="text-blue">beyond the interface.</span>
-          </h2>
-
-          <div class="hero-actions anim-reveal" style="--d: 0.95s">
-            <a href="#indra" class="btn-primary magnetic">
-              <span>Enter Exhibition</span>
-              <span aria-hidden="true">→</span>
-            </a>
-            <button type="button" class="btn-ghost magnetic" id="pulse-artifact-btn">
-              Pulse AA Core
-            </button>
-            <button type="button" class="btn-ghost magnetic" id="open-resume-btn">
-              View Résumé
-            </button>
+          <div class="hero-cta anim-in" style="--d: 0.85s">
+            <a href="#territory" class="btn-solid">Explore Work →</a>
+            <a href="#who-i-am" class="btn-outline">About</a>
+            <a href="#contact" class="btn-outline">Contact</a>
           </div>
 
-          <a href="#indra" class="scroll-invite anim-reveal" style="--d: 1.2s">
-            <span class="scroll-line" aria-hidden="true"></span>
-            <span>Enter my world.</span>
+          <a href="#who-i-am" class="scroll-invite anim-in" style="--d: 1.05s">
+            <span class="invite-bar" aria-hidden="true"></span>
+            <span>There's more on the other side.</span>
           </a>
         </div>
       </section>
 
-      <!-- 01: PROJECT INDRA -->
-      <section id="indra" class="section world-section" aria-label="Project INDRA">
-        <div class="world-card reveal">
-          <div class="world-eyebrow">
-            <span class="mono-idx">01 // ROBOTICS SIMULATION</span>
-            <span class="world-badge">Simulation / Research</span>
+      <!-- 02: WHO I AM -->
+      <section id="who-i-am" class="section section-about" aria-label="Who I Am">
+        <div class="editorial-wrap reveal">
+          <span class="sec-idx">02 // WHO I AM</span>
+          <h2 class="sec-title">An engineer's world, beyond the screen.</h2>
+          <p class="sec-body" id="about-bio"></p>
+
+          <div class="about-grid">
+            <div class="about-block">
+              <span class="meta-label">Education</span>
+              <strong>B.Tech CSE (AI &amp; ML)</strong>
+              <p>Panipat Institute of Engineering &amp; Technology · Expected 2028</p>
+            </div>
+            <div class="about-block">
+              <span class="meta-label">Production Automation</span>
+              <strong>300+ Requests / Day</strong>
+              <p>Freelance automation agent for Max Power Nutrition, owned end-to-end.</p>
+            </div>
+            <div class="about-block">
+              <span class="meta-label">Focus Areas</span>
+              <strong>Systems &amp; Intelligence</strong>
+              <p>Spatial computing, ML pipelines, automation infrastructure, and robotics.</p>
+            </div>
           </div>
-          <h2 class="world-title">PROJECT INDRA</h2>
-          <p class="world-sub">Indian Neural Dynamics, Reasoning &amp; Autonomy</p>
-          <p class="world-desc">
-            Autonomous ground robotics simulation navigating high-entropy Indian corridors—shared rights-of-way, auto-rickshaws, cattle, and monsoon waterlogging (μ ≈ 0.28).
+
+          <div class="about-actions">
+            <button type="button" class="btn-outline" id="open-resume-btn">View Verified Résumé</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 03: TERRITORY RUNNER -->
+      <section id="territory" class="section section-showcase" aria-label="Territory Runner">
+        <div class="showcase-panel reveal">
+          <div class="panel-head">
+            <span class="sec-idx">03 // FEATURED PROJECT 01</span>
+            <span class="demo-tag">Interactive Demo</span>
+          </div>
+          <h2 class="panel-title">TERRITORY RUNNER</h2>
+          <p class="panel-sub">Server-Authoritative GPS Territory Conquest</p>
+          <p class="panel-desc">
+            Standard fitness apps record passive lines. Territory Runner turns real-world runs into spatial territory—close a GPS loop on foot to claim city blocks, defend turf with 120-minute shields, and compete in 14-day neighborhood seasons.
           </p>
 
-          <div class="telemetry-box" aria-live="polite">
-            <div class="tel-top">
-              <span class="tel-k">SYSTEM</span>
-              <span class="tel-v blue" id="indra-state">CINEMATIC · MPC H=14</span>
-            </div>
-            <div class="tel-cols">
-              <div><span class="tel-k">PLANNING</span><span class="tel-v" id="indra-lat">4.2 ms</span></div>
-              <div><span class="tel-k">CLEARANCE</span><span class="tel-v" id="indra-clr">3.20 m</span></div>
-              <div><span class="tel-k">FRICTION μ</span><span class="tel-v" id="indra-mu">0.85</span></div>
-            </div>
+          <div class="arch-strip" aria-label="System Architecture">
+            <span>Flutter App</span> → <span>Go Backend</span> → <span>PostGIS</span> → <span>ML Anti-Cheat</span>
           </div>
 
-          <div class="ctrl-row" role="group" aria-label="INDRA camera and simulation controls">
-            <button type="button" class="ctrl-btn active" data-indra-view="cinematic">Cinematic</button>
-            <button type="button" class="ctrl-btn" data-indra-view="perception">Perception</button>
-            <button type="button" class="ctrl-btn" data-indra-view="topdown">Top-Down</button>
-            <button type="button" class="ctrl-btn" data-indra-view="trajectory">Trajectory</button>
-            <button type="button" class="ctrl-btn" id="indra-monsoon-btn">Monsoon (μ=0.28)</button>
-            <button type="button" class="ctrl-btn warn" id="indra-watchdog-btn">Watchdog</button>
+          <div class="ctrl-group" role="group" aria-label="Territory Runner City Controls">
+            <button type="button" class="ctrl-btn active" id="terr-capture-btn">Trigger Loop Capture</button>
+            <button type="button" class="ctrl-btn" id="terr-topdown-btn">Top-Down Map</button>
+            <button type="button" class="ctrl-btn" id="terr-draw-btn">Draw Route</button>
+            <button type="button" class="ctrl-btn" id="terr-reset-btn">Reset</button>
           </div>
 
-          <div class="world-footer">
-            <button type="button" class="btn-ghost sm" data-case-study="indra">Case Study</button>
-            <a href="https://github.com/Ayush-00-hui/INDRA" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
+          <!-- Optional Draw Custom Route Canvas -->
+          <div class="draw-box" id="terr-draw-box" hidden>
+            <div class="draw-head">
+              <span>Click 3+ points on the block map to close a polygon</span>
+              <button type="button" class="pill-btn" id="terr-draw-clear">Clear</button>
+            </div>
+            <canvas id="terr-draw-canvas" width="340" height="170"></canvas>
+          </div>
+
+          <div class="panel-footer">
+            <button type="button" class="btn-solid sm" data-open-study="territory-runner">Read Case Study</button>
+            <a href="https://github.com/Ayush-00-hui/Territory-Runner-Game" target="_blank" rel="noopener noreferrer" class="text-link">GitHub ↗</a>
           </div>
         </div>
       </section>
 
-      <!-- 02: TERRITORY RUNNER -->
-      <section id="territory" class="section world-section" aria-label="Territory Runner">
-        <div class="world-card reveal">
-          <div class="world-eyebrow">
-            <span class="mono-idx">02 // SPATIAL GAMING · FULL-STACK</span>
-            <span class="world-badge">847 Tests Passing</span>
+      <!-- 04: 3D ULPIN -->
+      <section id="ulpin" class="section section-showcase align-left-clear" aria-label="3D ULPIN">
+        <div class="showcase-panel reveal">
+          <div class="panel-head">
+            <span class="sec-idx">04 // FEATURED PROJECT 02</span>
+            <span class="demo-tag">Architectural Twin</span>
           </div>
-          <h2 class="world-title">TERRITORY RUNNER</h2>
-          <p class="world-sub">Server-Authoritative GPS Territory Conquest</p>
-          <p class="world-desc">
-            Closed-loop GPS polygon capture on foot with 120-minute defense shields, PostgreSQL 16 + PostGIS advisory locks, Go concurrency, and PyTorch/LightGBM anti-cheat.
+          <h2 class="panel-title">3D ULPIN</h2>
+          <p class="panel-sub">Volumetric Cadastral &amp; Subsurface Land Twin</p>
+          <p class="panel-desc">
+            Traditional land records describe property boundaries in two dimensions. A 3D volumetric representation helps distinguish separate floors, individual property units, and underground utility corridors within the same parcel.
           </p>
 
-          <div class="telemetry-box" aria-live="polite">
-            <div class="tel-top">
-              <span class="tel-k">ARENA</span>
-              <span class="tel-v cyan" id="terr-state">LOOP CAPTURE ACTIVE</span>
-            </div>
-            <div class="tel-cols">
-              <div><span class="tel-k">PLAYER</span><span class="tel-v cyan" id="terr-player">20%</span></div>
-              <div><span class="tel-k">RIVAL</span><span class="tel-v warn" id="terr-rival">20%</span></div>
-              <div><span class="tel-k">LOOPS</span><span class="tel-v" id="terr-loops">3</span></div>
-            </div>
+          <div class="slider-field">
+            <label for="ulpin-explode">Explode Floors &amp; Subsurface</label>
+            <input id="ulpin-explode" type="range" min="0" max="1" step="0.05" value="0.25" />
           </div>
 
-          <div class="ctrl-row" role="group" aria-label="Territory Runner controls">
-            <button type="button" class="ctrl-btn active" id="terr-snap-btn">Snap-to-Close Loop</button>
-            <button type="button" class="ctrl-btn warn" id="terr-raid-btn">Rival Breach</button>
-            <button type="button" class="ctrl-btn" id="terr-reset-btn">Reset Map</button>
+          <div class="ctrl-group" role="group" aria-label="3D ULPIN Floor and View Controls">
+            <button type="button" class="ctrl-btn active" data-ulpin-floor="all">All Layers</button>
+            <button type="button" class="ctrl-btn" data-ulpin-floor="0">Ground</button>
+            <button type="button" class="ctrl-btn" data-ulpin-floor="1">Floor 1</button>
+            <button type="button" class="ctrl-btn" data-ulpin-floor="2">Floor 2</button>
+            <button type="button" class="ctrl-btn" data-ulpin-floor="3">Penthouse</button>
+            <button type="button" class="ctrl-btn" id="ulpin-2d-btn">2D Parcel</button>
+            <button type="button" class="ctrl-btn" id="ulpin-ug-btn" aria-pressed="true">Subsurface</button>
+            <button type="button" class="ctrl-btn" id="ulpin-rot-btn">Rotate 45°</button>
+            <button type="button" class="ctrl-btn" id="ulpin-reset-btn">Reset</button>
           </div>
 
-          <div class="world-footer">
-            <button type="button" class="btn-ghost sm" data-case-study="territory-runner">Case Study</button>
-            <a href="https://github.com/Ayush-00-hui/Territory-Runner-Game" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
+          <div class="panel-footer">
+            <button type="button" class="btn-solid sm" data-open-study="3d-ulpin">Read Case Study</button>
+            <a href="https://github.com/Ayush-00-hui/3D-ULPIN" target="_blank" rel="noopener noreferrer" class="text-link">GitHub ↗</a>
           </div>
         </div>
       </section>
 
-      <!-- 03: TRAFFIC LIGHTS RL -->
-      <section id="traffic" class="section world-section align-right" aria-label="Traffic Lights RL">
-        <div class="world-card reveal">
-          <div class="world-eyebrow">
-            <span class="mono-idx">03 // MULTI-AGENT RL</span>
-            <span class="world-badge">~30% Less Congestion</span>
+      <!-- 05: THE ROBOTICS WORKSHOP (IN PROGRESS) -->
+      <section id="workshop" class="section section-showcase" aria-label="The Robotics Workshop">
+        <div class="showcase-panel reveal">
+          <div class="panel-head">
+            <span class="sec-idx">05 // THE ROBOTICS WORKSHOP</span>
+            <span class="status-badge">IN PROGRESS</span>
           </div>
-          <h2 class="world-title">TRAFFIC LIGHTS RL</h2>
-          <p class="world-sub">16 Decentralized PPO Agents in SUMO</p>
-          <p class="world-desc">
-            PyTorch Actor-Critic PPO agents trained with curriculum learning and GAE advantage estimation across a 4×4 SUMO urban intersection grid.
+          <h2 class="panel-title">UNTITLED ROBOTICS PROJECT</h2>
+          <p class="panel-sub">Something new is taking shape.</p>
+          <p class="panel-desc">
+            An early-stage robotics build currently on the workbench. Conceptual mechanical layout, compute stack, and sensor integration are actively in development.
           </p>
 
-          <div class="telemetry-box" aria-live="polite">
-            <div class="tel-top">
-              <span class="tel-k">CONTROL POLICY</span>
-              <span class="tel-v green" id="traffic-mode-label">PPO MARL</span>
-            </div>
-            <div class="tel-cols">
-              <div><span class="tel-k">AVG WAIT (ILLUS.)</span><span class="tel-v" id="traffic-wait">11.4 s</span></div>
-              <div><span class="tel-k">THROUGHPUT</span><span class="tel-v green" id="traffic-tput">1.30×</span></div>
-              <div><span class="tel-k">DENSITY</span><span class="tel-v" id="traffic-density">NOMINAL</span></div>
-            </div>
+          <div class="ctrl-group">
+            <button type="button" class="ctrl-btn" id="workshop-explode-btn" aria-pressed="false">Exploded Inspection</button>
+            <button type="button" class="ctrl-btn voxel-egg-btn" id="open-sandbox-btn" title="Discover World 01 — The Sandbox">
+              ■ World 01
+            </button>
           </div>
 
-          <div class="ctrl-row" role="group" aria-label="Traffic RL controls">
-            <button type="button" class="ctrl-btn active" id="traffic-ppo-btn">PPO Adaptive</button>
-            <button type="button" class="ctrl-btn" id="traffic-fixed-btn">Fixed-Time</button>
-            <button type="button" class="ctrl-btn" id="traffic-dense-btn">Toggle Rush Hour</button>
-          </div>
-
-          <div class="world-footer">
-            <button type="button" class="btn-ghost sm" data-case-study="traffic-rl">Case Study</button>
-            <a href="https://github.com/Ayush-00-hui/Traffic-Lights-RL" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
-          </div>
+          <div class="dev-log" id="workshop-devlog"></div>
         </div>
       </section>
 
-      <!-- 04: 3D-ULPIN -->
-      <section id="ulpin" class="section world-section" aria-label="3D-ULPIN">
-        <div class="world-card reveal">
-          <div class="world-eyebrow">
-            <span class="mono-idx">04 // GEOSPATIAL DIGITAL TWINS</span>
-            <span class="world-badge">PostGIS + Gemini Vision</span>
+      <!-- 06: AFTER HOURS -->
+      <section id="after-hours" class="section section-showcase" aria-label="After Hours">
+        <div class="showcase-panel warm-amber reveal">
+          <div class="panel-head">
+            <span class="sec-idx amber">06 // AFTER HOURS</span>
+            <span class="demo-tag">Web Audio API</span>
           </div>
-          <h2 class="world-title">3D-ULPIN</h2>
-          <p class="world-sub">AI-Powered 3D Cadastral Land Registry</p>
-          <p class="world-desc">
-            Extrudes flat 2D land parcels into multi-storey volumetric strata twins with subsurface utility mapping and PostGIS topological validation.
+          <h2 class="panel-title">AFTER HOURS</h2>
+          <p class="panel-sub amber">Not everything I do is written in code.</p>
+          <p class="panel-desc">
+            Late-night listening room built around heavy bass, warm amber light, and energetic Punjabi &amp; indie acoustic rotation.
           </p>
 
-          <div class="slider-wrap">
-            <label for="ulpin-explode-range" class="tel-k">EXPLODED STRATA &amp; SUBSURFACE DEPTH</label>
-            <input id="ulpin-explode-range" type="range" min="0" max="1" step="0.05" value="0.45" />
+          <div class="audio-controls">
+            <button type="button" class="btn-solid sm amber-btn" id="audio-play-btn">Play Audio</button>
+            <button type="button" class="ctrl-btn" id="audio-mute-btn">Mute</button>
+            <input id="audio-vol" type="range" min="0" max="1" step="0.05" value="0.65" aria-label="Volume" />
           </div>
 
-          <div class="world-footer">
-            <button type="button" class="btn-ghost sm" data-case-study="3d-ulpin">Case Study</button>
-            <a href="https://github.com/Ayush-00-hui/3D-ULPIN" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
-          </div>
+          <div class="music-list" id="music-list"></div>
         </div>
       </section>
 
-      <!-- 05: CRUDEFLOW -->
-      <section id="crudeflow" class="section world-section" aria-label="CrudeFlow">
-        <div class="world-card reveal">
-          <div class="world-eyebrow">
-            <span class="mono-idx">05 // MARITIME INTELLIGENCE</span>
-            <span class="world-badge">Illustrative Globe</span>
-          </div>
-          <h2 class="world-title">CRUDEFLOW</h2>
-          <p class="world-sub">Global Oil Corridors &amp; Disruption Risk Index</p>
-          <p class="world-desc">
-            Command-center visualization of 5 critical maritime chokepoints paired with a scikit-learn Supply Disruption Risk Index and What-If crisis simulator.
-          </p>
+      <!-- 07: EXPERIENCE & SKILLS -->
+      <section id="experience" class="section section-about" aria-label="Experience and Technical Abilities">
+        <div class="editorial-wrap reveal">
+          <span class="sec-idx">07 // EXPERIENCE &amp; CRAFT</span>
+          <h2 class="sec-title">Engineering Experience</h2>
 
-          <div class="ctrl-row" role="group" aria-label="CrudeFlow chokepoints">
-            <button type="button" class="ctrl-btn active" data-chokepoint="0">Hormuz</button>
-            <button type="button" class="ctrl-btn" data-chokepoint="1">Malacca</button>
-            <button type="button" class="ctrl-btn" data-chokepoint="2">Suez</button>
-            <button type="button" class="ctrl-btn warn" id="crudeflow-crisis-btn">Simulate Crisis</button>
-          </div>
+          <div class="exp-list" id="exp-list"></div>
 
-          <div class="world-footer">
-            <button type="button" class="btn-ghost sm" data-case-study="crudeflow">Case Study</button>
-            <a href="https://github.com/Ayush-00-hui/crudeflow" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
-          </div>
+          <div class="skills-grid" id="skills-grid"></div>
+
+          <div class="certs-stack" id="certs-stack"></div>
         </div>
       </section>
 
-      <!-- 06: AI/ML INTERACTIVE LAB & ADDITIONAL PROJECTS -->
-      <section id="ai-lab" class="section section-lab" aria-label="AI and ML Interactive Lab">
-        <div class="container reveal">
-          <div class="eyebrow-row">
-            <span class="mono-idx">06 // AI &amp; ML ENGINEERING LAB</span>
-          </div>
-          <h2 class="section-heading">Interactive ML &amp; Specialized Systems</h2>
-
-          <div class="lab-grid">
-            <!-- RAG-Sous-Chef Interactive Retrieval -->
-            <div class="lab-panel">
-              <div class="lab-head">
-                <h3>RAG-Sous-Chef</h3>
-                <a href="https://github.com/Ayush-00-hui/RAG-Sous-Chef" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
-              </div>
-              <p class="lab-desc">Live vector-retrieval simulation over a local culinary corpus (Query → Tokenize → Cosine Match → Context).</p>
-              <div class="lab-input-row">
-                <input id="rag-input" type="text" value="high protein spicy indian paneer" aria-label="Enter recipe query" />
-                <button type="button" class="btn-primary sm" id="rag-run-btn">Retrieve</button>
-              </div>
-              <div class="lab-output" id="rag-output" aria-live="polite"></div>
-            </div>
-
-            <!-- Traccia / Sentiment Analysis Interactive -->
-            <div class="lab-panel">
-              <div class="lab-head">
-                <h3>Traccia / Sentiment NLP</h3>
-                <a href="https://github.com/Ayush-00-hui/Social-Media-Sentiment-Analysis" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
-              </div>
-              <p class="lab-desc">Client-side tokenization &amp; negation-aware sentiment scoring inspired by the DistilBERT/TF-IDF pipeline.</p>
-              <div class="lab-input-row">
-                <input id="sent-input" type="text" value="The deployment is fast, clean and not broken at all!" aria-label="Enter sample text for sentiment analysis" />
-                <button type="button" class="btn-primary sm" id="sent-run-btn">Classify</button>
-              </div>
-              <div class="lab-output" id="sent-output" aria-live="polite"></div>
-            </div>
-          </div>
-
-          <div class="lab-cards" id="lab-cards"></div>
-        </div>
-      </section>
-
-      <!-- 07: LIVING SKILLS KNOWLEDGE ARCHITECTURE -->
-      <section id="skills" class="section section-skills" aria-label="Skills Architecture">
-        <div class="container reveal">
-          <div class="eyebrow-row">
-            <span class="mono-idx">07 // TECHNICAL ARCHITECTURE</span>
-          </div>
-          <h2 class="section-heading">Systems &amp; Capabilities Graph</h2>
-          <p class="section-lead">Select any capability to highlight the verified projects that demonstrate it in code.</p>
-
-          <div class="skills-architecture">
-            <div class="skills-nodes" id="skills-nodes" role="listbox" aria-label="Technical capabilities"></div>
-            <div class="skills-linked" id="skills-linked" aria-live="polite"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 08: EXPERIENCE, EDUCATION & CREDENTIALS -->
-      <section id="experience" class="section section-exp" aria-label="Experience and Education">
-        <div class="container reveal">
-          <div class="eyebrow-row">
-            <span class="mono-idx">08 // CREDENTIALS &amp; EXPERIENCE</span>
-          </div>
-          <h2 class="section-heading">Production &amp; Internships</h2>
-
-          <div class="exp-timeline" id="exp-timeline"></div>
-
-          <div class="edu-certs">
-            <div class="edu-box">
-              <span class="tel-k">EDUCATION</span>
-              <strong id="edu-text"></strong>
-            </div>
-            <div class="certs-list" id="certs-list"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 09: MEMORABLE FINALE -->
+      <!-- 08: CONTACT -->
       <footer id="contact" class="section section-contact" aria-label="Contact">
-        <div class="container contact-shell reveal">
-          <div class="eyebrow-row">
-            <span class="mono-idx">09 // BEYOND THE INTERFACE</span>
-          </div>
-          <h2 class="contact-title">
-            The next thing I build <span class="text-blue">could be with you.</span>
-          </h2>
-          <p class="contact-sub">Delhi, India · Open to AI/ML Engineering, Automation &amp; Applied Software roles.</p>
+        <div class="editorial-wrap reveal">
+          <span class="sec-idx">08 // CONTACT</span>
+          <h2 class="contact-title">Let's build what comes next.</h2>
+          <p class="sec-body">Delhi, India · AI/ML Engineering, Automation &amp; Applied Software.</p>
 
-          <div class="contact-actions">
-            <a href="mailto:ayusharya.25a@gmail.com" class="btn-primary magnetic">ayusharya.25a@gmail.com ↗</a>
-            <button type="button" class="btn-ghost magnetic" id="copy-email-btn">Copy Email</button>
-            <button type="button" class="btn-ghost magnetic" id="footer-resume-btn">View Résumé</button>
+          <div class="hero-cta">
+            <a href="mailto:ayusharya.25a@gmail.com" class="btn-solid">ayusharya.25a@gmail.com ↗</a>
+            <button type="button" class="btn-outline" id="copy-email-btn">Copy Email</button>
+            <button type="button" class="btn-outline" id="footer-resume-btn">Résumé</button>
           </div>
 
           <div class="contact-links">
             <a href="https://github.com/Ayush-00-hui" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
             <a href="https://linkedin.com/in/ayush-arya-0b7b89331" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
             <a href="https://discord.com/users/743835311792062495" target="_blank" rel="noopener noreferrer">Discord ↗</a>
+            <button type="button" class="text-link-btn" id="footer-sandbox-btn">■ World 01: The Sandbox</button>
           </div>
         </div>
       </footer>
     </main>
 
-    <!-- Discreet "Ask Ayush's Portfolio" Trigger & Drawer -->
-    <button type="button" class="ask-fab" id="ask-fab" aria-label="Ask Ayush's Portfolio">
-      <span>Ask Portfolio</span>
-    </button>
-
-    <aside class="ask-drawer" id="ask-drawer" aria-label="Ask Ayush's Portfolio" hidden>
-      <div class="drawer-head">
-        <strong>Ask Ayush's Portfolio</strong>
-        <button type="button" id="ask-close-btn" aria-label="Close assistant">✕</button>
+    <!-- Hidden Voxel Sandbox Overlay HUD -->
+    <aside class="sandbox-hud" id="sandbox-hud" hidden aria-label="World 01 The Sandbox Controls">
+      <div class="panel-head">
+        <span class="sec-idx">WORLD 01 // THE SANDBOX</span>
+        <button type="button" class="pill-btn" id="exit-sandbox-btn">Exit World</button>
       </div>
-      <p class="drawer-note">Grounded semantic search over verified projects, internships, and skills.</p>
-      <div class="lab-input-row">
-        <input id="ask-input" type="text" placeholder="e.g. robotics, PPO, PostGIS, 300+ requests..." aria-label="Search portfolio" />
-        <button type="button" class="btn-primary sm" id="ask-send-btn">Search</button>
+      <p class="panel-desc" style="margin-bottom:12px;">An original instanced voxel island hidden behind the workbench.</p>
+      <div class="ctrl-group">
+        <button type="button" class="ctrl-btn active" id="sb-add-btn">+ Place Block</button>
+        <button type="button" class="ctrl-btn" id="sb-rem-btn">- Remove Block</button>
+        <button type="button" class="ctrl-btn" id="sb-light-btn">Sunset / Day</button>
+        <button type="button" class="ctrl-btn" id="sb-reset-btn">Reset Island</button>
       </div>
-      <div class="ask-results" id="ask-results"></div>
     </aside>
 
     <!-- Case Study / Résumé Modal -->
     <div class="modal-backdrop" id="modal-backdrop" hidden>
       <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
-        <div class="drawer-head">
-          <strong id="modal-title">Case Study</strong>
-          <button type="button" id="modal-close-btn" aria-label="Close dialog">✕</button>
+        <div class="modal-head">
+          <h3 id="modal-title">Case Study</h3>
+          <button type="button" class="pill-btn" id="modal-close-btn">Close ✕</button>
         </div>
         <div class="modal-body" id="modal-body"></div>
       </div>
