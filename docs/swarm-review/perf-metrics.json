@@ -1,19 +1,19 @@
 {
   "navTiming": {
-    "domContentLoadedMs": 249,
-    "loadEventMs": 807
+    "domContentLoadedMs": 241,
+    "loadEventMs": 693
   },
   "heroTiming": {
     "frames": 55,
-    "avgFrameMs": 16.51,
+    "avgFrameMs": 16.57,
     "maxFrameMs": 16.8,
-    "fps": 60.6
+    "fps": 60.3
   },
   "terrTiming": {
-    "frames": 29,
-    "avgFrameMs": 31.14,
+    "frames": 33,
+    "avgFrameMs": 27.96,
     "maxFrameMs": 33.4,
-    "fps": 32.1
+    "fps": 35.8
   },
   "modelSizes": {
     "companion_robot.glb": 83580,

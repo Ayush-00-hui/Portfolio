@@ -37,10 +37,10 @@ function injectWarningStyles(): void {
 
     @keyframes robot-warning-pulse {
       0% { opacity: 0; }
-      14% { opacity: 1; }
-      45% { opacity: 0.86; }
+      6% { opacity: 1; }
+      45% { opacity: 0.92; }
       65% { opacity: 1; }
-      85% { opacity: 0.92; }
+      85% { opacity: 0.94; }
       100% { opacity: 0; }
     }
 
@@ -51,7 +51,9 @@ function injectWarningStyles(): void {
       text-align: center;
       gap: 10px;
       padding: 28px 36px;
-      background: rgba(12, 10, 14, 0.9);
+      background: rgba(12, 10, 14, 0.97);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
       border: 2px solid #ef4444;
       box-shadow:
         0 0 44px rgba(239, 68, 68, 0.45),

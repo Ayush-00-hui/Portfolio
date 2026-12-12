@@ -166,6 +166,7 @@ def create_uv_box(name, size, loc, mat_skin, mat_front=None, parent=None):
         v.co.z *= sz
 
     uv_layer = bm.loops.layers.uv.new("UVMap")
+    bm.normal_update()
     bm.faces.ensure_lookup_table()
 
     for face in bm.faces:

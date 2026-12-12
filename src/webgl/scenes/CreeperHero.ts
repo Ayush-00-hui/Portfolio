@@ -422,9 +422,9 @@ export class CreeperHero implements SectionViewportScene {
 
       // 0.0-0.6s: standing at distance; 0.6-1.2s: turns head toward camera with subtle tilt
       const turnP = THREE.MathUtils.smoothstep(p, 0.45, 1.0);
-      this.creeperRoot.rotation.y = THREE.MathUtils.lerp(Math.PI * 0.45, 0, turnP);
+      this.creeperRoot.rotation.y = THREE.MathUtils.lerp(Math.PI * 0.18, 0, turnP);
       if (this.headPivot) {
-        this.headPivot.rotation.set(0, Math.sin(turnP * Math.PI) * 0.2, turnP * 0.14);
+        this.headPivot.rotation.set(0, Math.sin(turnP * Math.PI) * 0.16, turnP * 0.12);
       }
       this.setLegWalkPose(0);
     } else if (snap.state === 'APPROACH') {
@@ -494,8 +494,9 @@ export class CreeperHero implements SectionViewportScene {
   private applyChargeGlow(intensity: number): void {
     for (const mat of this.creeperMats) {
       if (intensity > 0.01) {
-        mat.emissive.setHex(0xd9f99d);
-        mat.emissiveIntensity = intensity;
+        const isFace = mat.name === 'CreeperFaceMat';
+        mat.emissive.setHex(0xbef264);
+        mat.emissiveIntensity = intensity * (isFace ? 0.24 : 0.48);
       } else {
         mat.emissive.setHex(0x000000);
         mat.emissiveIntensity = 0;

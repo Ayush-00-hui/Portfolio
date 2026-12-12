@@ -702,7 +702,7 @@ export class TerritoryRunnerScene implements SectionViewportScene {
       const px = this.phoneGroup.position.x;
       const py = this.phoneGroup.position.y;
       const pz = this.phoneGroup.position.z;
-      this.camTargetPos.set(px - 0.55, py + 0.08, pz + 3.4 * aspectScale);
+      this.camTargetPos.set(px - 0.85, py + 0.12, pz + 5.6 * aspectScale);
       this.camTargetLook.set(px, py, pz);
       return;
     }

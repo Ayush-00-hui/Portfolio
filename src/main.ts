@@ -183,6 +183,7 @@ function init(): void {
     try {
       engine = new NexusEngine(canvas, {
         onIntroComplete: () => {
+          document.body.classList.add('intro-revealed');
           skipBtn?.classList.add('hidden');
         },
         onRobotBubble: (msg) => {
