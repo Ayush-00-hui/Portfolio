@@ -88,6 +88,7 @@ export class PlaylistPlayer {
 
   private player: YTPlayerInstance | null = null;
   private apiLoadPromise: Promise<void> | null = null;
+  private injectedScript: HTMLScriptElement | null = null;
   private creatingPlayer = false;
   private isReady = false;
   private pendingPlay = false;
@@ -242,6 +243,10 @@ export class PlaylistPlayer {
         settled = true;
         window.clearTimeout(timeoutId);
         this.apiLoadPromise = null;
+        if (this.injectedScript && !window.YT?.Player) {
+          this.injectedScript.remove();
+          this.injectedScript = null;
+        }
         reject(new Error(msg));
       };
 
@@ -265,11 +270,20 @@ export class PlaylistPlayer {
       const existingScript = document.querySelector<HTMLScriptElement>(
         `script[src="${YT_IFRAME_API_SRC}"]`
       );
-      if (!existingScript) {
+      if (existingScript && !window.YT?.Player && existingScript === this.injectedScript) {
+        existingScript.remove();
+        this.injectedScript = null;
+      }
+
+      const activeScript = document.querySelector<HTMLScriptElement>(
+        `script[src="${YT_IFRAME_API_SRC}"]`
+      );
+      if (!activeScript) {
         const script = document.createElement('script');
         script.src = YT_IFRAME_API_SRC;
         script.async = true;
         script.onerror = () => finishErr('Unable to load YouTube IFrame Player API.');
+        this.injectedScript = script;
         document.head.appendChild(script);
       } else if (window.YT?.Player) {
         finishOk();
@@ -289,39 +303,47 @@ export class PlaylistPlayer {
         ? window.location.origin
         : undefined;
 
-    this.player = new YT.Player(this.mountEl, {
-      width: '100%',
-      height: '100%',
-      playerVars: {
-        listType: 'playlist',
-        list: MUSIC_CONFIG.playlistId,
-        autoplay: 0,
-        controls: 1,
-        rel: 0,
-        modestbranding: 1,
-        playsinline: 1,
-        enablejsapi: 1,
-        ...(origin ? { origin } : {}),
-      },
-      events: {
-        onReady: () => {
-          if (this.disposed) return;
-          this.creatingPlayer = false;
-          this.isReady = true;
-          if (this.pendingPlay) {
-            this.requestPlayback();
-          }
+    this.mountEl.replaceChildren();
+    try {
+      this.player = new YT.Player(this.mountEl, {
+        width: '100%',
+        height: '100%',
+        playerVars: {
+          listType: 'playlist',
+          list: MUSIC_CONFIG.playlistId,
+          autoplay: 0,
+          controls: 1,
+          rel: 0,
+          modestbranding: 1,
+          playsinline: 1,
+          enablejsapi: 1,
+          ...(origin ? { origin } : {}),
         },
-        onStateChange: (event) => {
-          if (this.disposed) return;
-          this.handleYTStateChange(event.data);
+        events: {
+          onReady: () => {
+            if (this.disposed) return;
+            this.creatingPlayer = false;
+            this.isReady = true;
+            if (this.pendingPlay) {
+              this.requestPlayback();
+            }
+          },
+          onStateChange: (event) => {
+            if (this.disposed) return;
+            this.handleYTStateChange(event.data);
+          },
+          onError: (event) => {
+            if (this.disposed) return;
+            this.handleYTError(event.data);
+          },
         },
-        onError: (event) => {
-          if (this.disposed) return;
-          this.handleYTError(event.data);
-        },
-      },
-    });
+      });
+    } catch {
+      this.creatingPlayer = false;
+      this.pendingPlay = false;
+      this.clearWaitingTimer();
+      this.setError('PLAYER_ERROR', 'Unable to initialize YouTube Music player.');
+    }
   }
 
   private requestPlayback(): void {
@@ -390,6 +412,7 @@ export class PlaylistPlayer {
   }
 
   private handleYTError(code: number): void {
+    this.creatingPlayer = false;
     this.pendingPlay = false;
     this.clearWaitingTimer();
 

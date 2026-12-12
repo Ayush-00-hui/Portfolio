@@ -1,61 +1,76 @@
 export type IntroState =
   | 'LOADING'
-  | 'ENCOUNTER'
-  | 'APPROACH'
-  | 'CHARGING'
+  | 'PLAYING'
   | 'BLAST'
   | 'REVEAL'
   | 'COMPLETE';
 
+export type IntroSubPhase =
+  | 'loading'
+  | 'arrival'
+  | 'encounter'
+  | 'suspense'
+  | 'blast'
+  | 'reveal'
+  | 'complete';
+
 export interface IntroSnapshot {
   state: IntroState;
+  subPhase: IntroSubPhase;
   /** Total elapsed intro time in seconds (0..TOTAL_DURATION). */
   elapsed: number;
-  /** Normalized progress within the current state (0..1). */
+  /** Normalized progress within the current top-level state (0..1). */
   stateProgress: number;
+  /** Normalized progress within the current choreography sub-phase (0..1). */
+  phaseProgress: number;
   /** Overall normalized progress (0..1). */
   totalProgress: number;
   /** Whether the intro was skipped or bypassed (reduced motion / deep-link hash). */
   skipped: boolean;
-  /** Optional comic cue text during CHARGING ("Uh oh."). */
+  /** Bold humorous comic cue text during suspense ("OH NO."). */
   cueText: string | null;
   /** Controlled camera shake/impulse intensity (0..1), zero when reduced motion. */
   cameraImpulse: number;
-  /** Controlled brightening factor (0..1) during CHARGING (no harsh strobe). */
+  /** Controlled brightening factor (0..1) during suspense (no harsh strobe). */
   chargeGlow: number;
-  /** Fullscreen block-dissolve opacity/progress (0..1) during BLAST -> REVEAL. */
+  /** Expanding radial pressure wave progress (0..1) during BLAST. */
+  blastWave: number;
+  /** Fullscreen block-dissolve shader mask progress (0..1) across BLAST -> REVEAL. */
   dissolveProgress: number;
+  /** Identity reveal progress (0..1) during REVEAL -> COMPLETE. */
+  revealProgress: number;
 }
 
 export interface IntroControllerOptions {
   reducedMotion?: boolean;
   initialHash?: string;
-  /** Wait for creeper.glb ready before starting ARRIVAL (with safety timeout). */
+  /** Wait for creeper.glb ready before starting PLAYING (with safety timeout). */
   waitForReady?: boolean;
   readyTimeoutMs?: number;
+  /** Use real wall-clock timing (default true) independent of render frame rate or scroll. */
+  wallClock?: boolean;
   onStateChange?: (snapshot: IntroSnapshot, prevState: IntroState) => void;
   onComplete?: (skipped: boolean) => void;
 }
 
 export const INTRO_TIMINGS = {
-  ENCOUNTER_END: 1.2,
-  APPROACH_END: 2.0,
-  CHARGING_END: 2.5,
-  BLAST_END: 3.0,
+  ARRIVAL_END: 0.7,
+  ENCOUNTER_END: 1.5,
+  PLAYING_END: 2.3,
+  BLAST_END: 2.9,
   REVEAL_END: 3.5,
   TOTAL_DURATION: 3.5,
 } as const;
 
 /**
- * Independent explicit state machine for the "OH NO." Creeper intro cinematic.
- * States: LOADING -> ARRIVAL -> APPROACH -> CHARGING -> BLAST -> REVEAL -> COMPLETE.
+ * Wall-clock timed explicit state machine for "THE UNEXPECTED ENCOUNTER" opening cinematic.
+ * States: LOADING -> PLAYING -> BLAST -> REVEAL -> COMPLETE (0.0-3.5s).
  *
  * Guarantees:
- * - Does not depend on hero remaining the active section.
- * - Plays at most once per fresh homepage navigation.
- * - Preserves direct deep-link hashes by bypassing intro when hash targets another section.
- * - Supports reduced-motion fallback and instant Skip Intro.
- * - Zero audio autoplay.
+ * - Independent of scroll position or active section state.
+ * - Plays at most once per fresh homepage load/reload.
+ * - Bypasses cleanly for direct section #hash links and prefers-reduced-motion.
+ * - Zero audio autoplay; full DOM/timer cleanup on complete, skip, or dispose.
  */
 export class IntroController {
   private state: IntroState = 'LOADING';
@@ -65,25 +80,35 @@ export class IntroController {
   private disposed = false;
 
   private readonly reducedMotion: boolean;
+  private readonly wallClock: boolean;
   private readonly onStateChange?: (snapshot: IntroSnapshot, prevState: IntroState) => void;
   private readonly onComplete?: (skipped: boolean) => void;
   private readonly listeners = new Set<(snapshot: IntroSnapshot) => void>();
 
   private readyTimer: number | null = null;
-  private overlayEl: HTMLDivElement | null = null;
+  private stalledFallbackTimer: number | null = null;
+  private startWallMs: number | null = null;
+  private visitedSuspense = false;
+  private visitedBlastDissolve = false;
+  private visitedReveal = false;
+
+  private overlayRoot: HTMLDivElement | null = null;
   private cueEl: HTMLDivElement | null = null;
-  private dissolveCells: HTMLDivElement[] = [];
+  private titleBugEl: HTMLDivElement | null = null;
+  private progressBarEl: HTMLDivElement | null = null;
 
   constructor(options: IntroControllerOptions = {}) {
     this.reducedMotion =
       options.reducedMotion ??
       (typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
-
+    this.wallClock = options.wallClock ?? true;
     this.onStateChange = options.onStateChange;
     this.onComplete = options.onComplete;
 
-    const hash = (options.initialHash ?? (typeof window !== 'undefined' ? window.location.hash : '')).trim();
+    const hash = (
+      options.initialHash ?? (typeof window !== 'undefined' ? window.location.hash : '')
+    ).trim();
     const isDirectSectionHash = hash.length > 1 && hash !== '#hero';
 
     if (this.reducedMotion || isDirectSectionHash) {
@@ -92,7 +117,7 @@ export class IntroController {
     }
 
     if (options.waitForReady) {
-      const timeoutMs = options.readyTimeoutMs ?? 900;
+      const timeoutMs = options.readyTimeoutMs ?? 750;
       this.readyTimer = window.setTimeout(() => {
         this.readyTimer = null;
         this.start();
@@ -102,7 +127,7 @@ export class IntroController {
     }
   }
 
-  /** Called when the 3D Creeper model finishes loading. */
+  /** Called when the 3D Creeper GLB finishes loading (or fails safely). */
   public notifyModelReady(): void {
     if (this.disposed || this.state !== 'LOADING') return;
     if (this.readyTimer !== null) {
@@ -112,26 +137,68 @@ export class IntroController {
     this.start();
   }
 
-  /** Transitions from LOADING -> ENCOUNTER once per fresh homepage navigation. */
+  /** Transitions from LOADING -> PLAYING once per fresh homepage navigation. */
   public start(): void {
     if (this.disposed || this.hasPlayed || this.state !== 'LOADING') return;
     this.hasPlayed = true;
     this.elapsed = 0;
-    this.transitionTo('ENCOUNTER');
+    this.startWallMs = null;
+    this.visitedSuspense = false;
+    this.visitedBlastDissolve = false;
+    this.visitedReveal = false;
+    this.transitionTo('PLAYING');
+    this.armStalledFallback();
   }
 
-  /** Advance the intro state machine by delta seconds. Safe to call even if user scrolled away. */
-  public update(dt: number): IntroSnapshot {
+  /**
+   * Advance the intro state machine using true 1:1 wall-clock time (0.0-3.5s),
+   * while guaranteeing key visual milestones (suspense "OH NO.", blast dissolve, reveal)
+   * each render at least one frame even under slow software WebGL.
+   */
+  public update(dt = 0): IntroSnapshot {
     if (this.disposed || this.state === 'COMPLETE' || this.state === 'LOADING') {
       return this.getSnapshot();
     }
 
-    const clampedDt = Math.min(Math.max(dt, 0), 0.1);
-    this.elapsed = Math.min(this.elapsed + clampedDt, INTRO_TIMINGS.TOTAL_DURATION);
+    this.armStalledFallback();
+
+    if (this.wallClock) {
+      const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      if (this.startWallMs === null) {
+        this.startWallMs = now;
+        this.elapsed = 0;
+      } else {
+        let target = Math.max(0, (now - this.startWallMs) / 1000);
+        if (!this.reducedMotion) {
+          if (!this.visitedSuspense && target >= INTRO_TIMINGS.PLAYING_END) {
+            target = 1.9;
+          } else if (!this.visitedBlastDissolve && target >= INTRO_TIMINGS.BLAST_END) {
+            target = 2.66;
+          } else if (!this.visitedReveal && target >= INTRO_TIMINGS.REVEAL_END) {
+            target = 3.18;
+          }
+        }
+        this.elapsed = Math.min(target, INTRO_TIMINGS.TOTAL_DURATION);
+      }
+    } else {
+      const clampedDt = Math.min(Math.max(dt, 0), 0.1);
+      this.elapsed = Math.min(this.elapsed + clampedDt, INTRO_TIMINGS.TOTAL_DURATION);
+    }
+
+    if (this.elapsed >= INTRO_TIMINGS.ENCOUNTER_END && this.elapsed < INTRO_TIMINGS.PLAYING_END) {
+      this.visitedSuspense = true;
+    } else if (this.elapsed >= 2.42 && this.elapsed < INTRO_TIMINGS.BLAST_END) {
+      this.visitedBlastDissolve = true;
+    } else if (this.elapsed >= INTRO_TIMINGS.BLAST_END && this.elapsed < INTRO_TIMINGS.REVEAL_END) {
+      this.visitedReveal = true;
+    }
 
     const nextState = this.resolveStateForTime(this.elapsed);
     if (nextState !== this.state) {
       this.transitionTo(nextState);
+      if (nextState === 'COMPLETE') {
+        return this.getSnapshot();
+      }
     }
 
     const snap = this.getSnapshot();
@@ -140,10 +207,15 @@ export class IntroController {
     return snap;
   }
 
-  /** Immediately skips the intro and settles in COMPLETE. */
+  /** Immediately skips the intro and settles cleanly in COMPLETE. */
   public skip(): void {
     if (this.disposed || this.state === 'COMPLETE') return;
     this.completeImmediately(true);
+  }
+
+  /** Alias for skip() matching external controller API expectations. */
+  public skipIntro(): void {
+    this.skip();
   }
 
   public isComplete(): boolean {
@@ -163,150 +235,253 @@ export class IntroController {
   }
 
   /**
-   * Optional DOM overlay for the "Uh oh." comic cue and fullscreen block-dissolve transition.
-   * Safe to mount on document.body; automatically removed on COMPLETE or dispose().
+   * Mounts the lightweight cinema HUD ("00 // THE UNEXPECTED ENCOUNTER" micro-kicker
+   * and bold "OH NO." suspense cue). Zero interactive controls, pointer-events: none.
    */
   public mountOverlay(host: HTMLElement = document.body): void {
-    if (this.disposed || this.state === 'COMPLETE' || this.overlayEl) return;
+    if (this.disposed || this.state === 'COMPLETE' || this.overlayRoot) return;
 
-    const overlay = document.createElement('div');
-    overlay.className = 'intro-blast-overlay';
-    overlay.setAttribute('aria-hidden', 'true');
-    overlay.style.cssText = [
+    const root = document.createElement('div');
+    root.className = 'intro-hud-overlay';
+    root.setAttribute('data-intro-overlay', 'true');
+    root.style.cssText = [
       'position:fixed',
       'inset:0',
       'z-index:45',
       'pointer-events:none',
-      'display:grid',
-      'grid-template-columns:repeat(10,1fr)',
-      'grid-template-rows:repeat(6,1fr)',
       'overflow:hidden',
     ].join(';');
 
-    this.dissolveCells = [];
-    for (let i = 0; i < 60; i++) {
-      const cell = document.createElement('div');
-      const shade = i % 3 === 0 ? '#142615' : i % 3 === 1 ? '#1c331c' : '#0f1612';
-      cell.style.cssText = [
-        `background:${shade}`,
-        'opacity:0',
-        'transform:scale(0.65)',
-        'transition:opacity 120ms linear, transform 180ms ease-out',
-      ].join(';');
-      overlay.appendChild(cell);
-      this.dissolveCells.push(cell);
-    }
-
     const cue = document.createElement('div');
     cue.className = 'intro-comic-cue';
+    cue.textContent = 'OH NO.';
     cue.style.cssText = [
       'position:fixed',
       'left:50%',
-      'top:22%',
-      'transform:translate(-50%,-50%) scale(0.9)',
-      'padding:0.45rem 0.9rem',
-      'border-radius:999px',
-      'background:rgba(15,18,24,0.88)',
-      'border:1px solid rgba(110,231,183,0.45)',
-      'color:#ecfdf5',
-      'font-family:"IBM Plex Mono",monospace',
-      'font-size:0.9rem',
-      'font-weight:600',
-      'letter-spacing:0.04em',
+      'top:clamp(76px, 12vh, 118px)',
+      'transform:translate(-50%, -8px) scale(0.76) rotate(-2deg)',
+      'padding:0.5rem 1.25rem',
+      'border-radius:2px',
+      'background:rgba(11, 12, 16, 0.94)',
+      'border:1px solid rgba(243, 241, 235, 0.42)',
+      'box-shadow:0 16px 38px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(74, 222, 128, 0.35)',
+      'color:#f3f1eb',
+      'font-family:"Syne", -apple-system, BlinkMacSystemFont, sans-serif',
+      'font-size:clamp(1.45rem, 3vw, 2.25rem)',
+      'font-weight:800',
+      'line-height:1',
+      'letter-spacing:-0.025em',
+      'white-space:nowrap',
       'opacity:0',
       'pointer-events:none',
-      'z-index:46',
-      'transition:opacity 140ms ease, transform 160ms ease',
+      'transition:opacity 65ms ease-out, transform 130ms cubic-bezier(0.16, 1, 0.3, 1)',
     ].join(';');
-    cue.textContent = 'uh oh.';
 
-    host.appendChild(overlay);
-    host.appendChild(cue);
-    this.overlayEl = overlay;
+    const titleBug = document.createElement('div');
+    titleBug.className = 'intro-title-bug';
+    titleBug.setAttribute('aria-hidden', 'true');
+    titleBug.style.cssText = [
+      'position:fixed',
+      'left:clamp(20px, 4.5vw, 68px)',
+      'bottom:clamp(20px, 3.6vh, 36px)',
+      'display:flex',
+      'flex-direction:column',
+      'gap:7px',
+      'padding:8px 12px',
+      'background:rgba(11, 12, 16, 0.56)',
+      'border:1px solid rgba(243, 241, 235, 0.14)',
+      'backdrop-filter:blur(4px)',
+      'opacity:0',
+      'pointer-events:none',
+      'transition:opacity 200ms ease',
+    ].join(';');
+
+    const label = document.createElement('span');
+    label.textContent = '00 // THE UNEXPECTED ENCOUNTER';
+    label.style.cssText = [
+      'font-family:"IBM Plex Mono", ui-monospace, monospace',
+      'font-size:11px',
+      'letter-spacing:0.14em',
+      'color:rgba(243, 241, 235, 0.84)',
+      'text-shadow:0 1px 8px rgba(11, 12, 16, 0.85)',
+    ].join(';');
+
+    const track = document.createElement('div');
+    track.style.cssText = [
+      'width:168px',
+      'height:2px',
+      'background:rgba(243, 241, 235, 0.18)',
+      'overflow:hidden',
+    ].join(';');
+
+    const bar = document.createElement('div');
+    bar.style.cssText = [
+      'width:0%',
+      'height:100%',
+      'background:#4ade80',
+      'transform-origin:left center',
+    ].join(';');
+
+    track.appendChild(bar);
+    titleBug.append(label, track);
+    root.append(cue, titleBug);
+    host.appendChild(root);
+
+    this.overlayRoot = root;
     this.cueEl = cue;
+    this.titleBugEl = titleBug;
+    this.progressBarEl = bar;
     this.syncOverlay(this.getSnapshot());
   }
 
   public getSnapshot(): IntroSnapshot {
     const t = this.elapsed;
-    const { ENCOUNTER_END, APPROACH_END, CHARGING_END, BLAST_END, REVEAL_END, TOTAL_DURATION } =
-      INTRO_TIMINGS;
+    const {
+      ARRIVAL_END,
+      ENCOUNTER_END,
+      PLAYING_END,
+      BLAST_END,
+      REVEAL_END,
+      TOTAL_DURATION,
+    } = INTRO_TIMINGS;
 
-    let stateProgress = 1;
+    let subPhase: IntroSubPhase = 'loading';
+    let stateProgress = 0;
+    let phaseProgress = 0;
+
     if (this.state === 'LOADING') {
+      subPhase = 'loading';
       stateProgress = 0;
-    } else if (this.state === 'ENCOUNTER') {
-      stateProgress = Math.min(1, t / ENCOUNTER_END);
-    } else if (this.state === 'APPROACH') {
-      stateProgress = Math.min(1, (t - ENCOUNTER_END) / (APPROACH_END - ENCOUNTER_END));
-    } else if (this.state === 'CHARGING') {
-      stateProgress = Math.min(1, (t - APPROACH_END) / (CHARGING_END - APPROACH_END));
+      phaseProgress = 0;
+    } else if (this.state === 'PLAYING') {
+      stateProgress = clamp01(t / PLAYING_END);
+      if (t < ARRIVAL_END) {
+        subPhase = 'arrival';
+        phaseProgress = clamp01(t / ARRIVAL_END);
+      } else if (t < ENCOUNTER_END) {
+        subPhase = 'encounter';
+        phaseProgress = clamp01((t - ARRIVAL_END) / (ENCOUNTER_END - ARRIVAL_END));
+      } else {
+        subPhase = 'suspense';
+        phaseProgress = clamp01((t - ENCOUNTER_END) / (PLAYING_END - ENCOUNTER_END));
+      }
     } else if (this.state === 'BLAST') {
-      stateProgress = Math.min(1, (t - CHARGING_END) / (BLAST_END - CHARGING_END));
+      subPhase = 'blast';
+      stateProgress = clamp01((t - PLAYING_END) / (BLAST_END - PLAYING_END));
+      phaseProgress = stateProgress;
     } else if (this.state === 'REVEAL') {
-      stateProgress = Math.min(1, (t - BLAST_END) / (REVEAL_END - BLAST_END));
+      subPhase = 'reveal';
+      stateProgress = clamp01((t - BLAST_END) / (REVEAL_END - BLAST_END));
+      phaseProgress = stateProgress;
+    } else {
+      subPhase = 'complete';
+      stateProgress = 1;
+      phaseProgress = 1;
     }
 
-    const cueText = this.state === 'CHARGING' ? 'uh oh.' : null;
+    const cueText = subPhase === 'suspense' ? 'OH NO.' : null;
 
-    // Controlled brightening (smooth ramp, no harsh strobe)
+    // Smooth controlled brightness build during suspense (zero harsh strobe)
     const chargeGlow =
-      this.state === 'CHARGING' ? Math.sin(stateProgress * Math.PI * 0.5) * 0.85 : 0;
-
-    // Short controlled camera impulse on BLAST
-    const cameraImpulse =
-      !this.reducedMotion && this.state === 'BLAST'
-        ? Math.max(0, 1 - stateProgress * 1.45)
+      subPhase === 'suspense'
+        ? Math.min(
+            0.88,
+            Math.pow(Math.sin(phaseProgress * Math.PI * 0.5), 1.15) * 0.78 +
+              Math.max(0, Math.sin(phaseProgress * Math.PI * 3)) * 0.08
+          )
         : 0;
 
-    // Fullscreen block-dissolve transition across BLAST -> REVEAL
+    // Damped single impact impulse on BLAST
+    const cameraImpulse =
+      !this.reducedMotion && this.state === 'BLAST'
+        ? Math.exp(-stateProgress * 4.4) * Math.cos(stateProgress * Math.PI * 0.48)
+        : 0;
+
+    // Expanding pressure wave across BLAST
+    const blastWave =
+      !this.reducedMotion && this.state === 'BLAST'
+        ? clamp01(stateProgress * 1.35)
+        : this.state === 'REVEAL'
+          ? 1
+          : 0;
+
+    // Fullscreen GLSL block-dissolve transition mask:
+    // Opens radially during second half of BLAST (0..0.82) and finishes clearing in early REVEAL (0.82..1.0)
     let dissolveProgress = 0;
     if (!this.reducedMotion) {
       if (this.state === 'BLAST') {
-        dissolveProgress = Math.min(1, stateProgress * 1.35);
+        dissolveProgress = clamp01((stateProgress - 0.18) / 0.82) * 0.88;
       } else if (this.state === 'REVEAL') {
-        dissolveProgress = Math.max(0, 1 - stateProgress * 1.25);
+        dissolveProgress = 0.88 + clamp01(stateProgress / 0.28) * 0.12;
+      } else if (this.state === 'COMPLETE') {
+        dissolveProgress = 1;
       }
     }
 
+    const revealProgress =
+      this.state === 'REVEAL' ? stateProgress : this.state === 'COMPLETE' ? 1 : 0;
+
     return {
       state: this.state,
+      subPhase,
       elapsed: t,
       stateProgress,
-      totalProgress: Math.min(1, t / TOTAL_DURATION),
+      phaseProgress,
+      totalProgress: clamp01(t / TOTAL_DURATION),
       skipped: this.skipped,
       cueText,
-      cameraImpulse,
+      cameraImpulse: Math.max(0, cameraImpulse),
       chargeGlow,
+      blastWave,
       dissolveProgress,
+      revealProgress,
     };
   }
 
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
-    if (this.readyTimer !== null) {
-      window.clearTimeout(this.readyTimer);
-      this.readyTimer = null;
-    }
+    this.cancelTimers();
     this.removeOverlay();
     this.listeners.clear();
   }
 
+  private armStalledFallback(): void {
+    if (!this.wallClock || typeof window === 'undefined' || this.disposed || this.state === 'COMPLETE') {
+      return;
+    }
+    if (this.stalledFallbackTimer !== null) {
+      window.clearTimeout(this.stalledFallbackTimer);
+    }
+    // Only fires if external update() stops completely (e.g. WebGL paused/unavailable) for >2.5s.
+    this.stalledFallbackTimer = window.setTimeout(() => {
+      this.stalledFallbackTimer = null;
+      if (!this.disposed && this.state !== 'COMPLETE') {
+        this.completeImmediately(false);
+      }
+    }, 2500);
+  }
+
+  private cancelTimers(): void {
+    if (this.readyTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.readyTimer);
+      this.readyTimer = null;
+    }
+    if (this.stalledFallbackTimer !== null && typeof window !== 'undefined') {
+      window.clearTimeout(this.stalledFallbackTimer);
+      this.stalledFallbackTimer = null;
+    }
+  }
+
   private resolveStateForTime(t: number): IntroState {
-    if (t < INTRO_TIMINGS.ENCOUNTER_END) return 'ENCOUNTER';
-    if (t < INTRO_TIMINGS.APPROACH_END) return 'APPROACH';
-    if (t < INTRO_TIMINGS.CHARGING_END) return 'CHARGING';
+    if (t < INTRO_TIMINGS.PLAYING_END) return 'PLAYING';
     if (t < INTRO_TIMINGS.BLAST_END) return 'BLAST';
     if (t < INTRO_TIMINGS.REVEAL_END) return 'REVEAL';
     return 'COMPLETE';
   }
 
   private completeImmediately(skipped: boolean): void {
-    if (this.readyTimer !== null) {
-      window.clearTimeout(this.readyTimer);
-      this.readyTimer = null;
-    }
+    this.cancelTimers();
     this.hasPlayed = true;
     this.skipped = skipped;
     this.elapsed = INTRO_TIMINGS.TOTAL_DURATION;
@@ -322,6 +497,7 @@ export class IntroController {
     this.onStateChange?.(snap, prev);
     this.emit(snap);
     if (next === 'COMPLETE') {
+      this.cancelTimers();
       this.removeOverlay();
       this.onComplete?.(this.skipped);
     }
@@ -336,30 +512,37 @@ export class IntroController {
   private syncOverlay(snap: IntroSnapshot): void {
     if (this.cueEl) {
       const showCue = snap.cueText !== null && !this.reducedMotion;
+      if (showCue) {
+        this.cueEl.textContent = snap.cueText;
+        this.cueEl.style.transition =
+          'opacity 65ms ease-out, transform 130ms cubic-bezier(0.16, 1, 0.3, 1)';
+      } else {
+        this.cueEl.style.transition = 'none';
+      }
       this.cueEl.style.opacity = showCue ? '1' : '0';
       this.cueEl.style.transform = showCue
-        ? 'translate(-50%,-50%) scale(1)'
-        : 'translate(-50%,-50%) scale(0.9)';
+        ? 'translate(-50%, 0) scale(1) rotate(-1.5deg)'
+        : 'translate(-50%, -8px) scale(0.76) rotate(-2deg)';
     }
 
-    if (this.overlayEl) {
-      const p = snap.dissolveProgress;
-      for (let i = 0; i < this.dissolveCells.length; i++) {
-        const cell = this.dissolveCells[i];
-        // Deterministic stagger per cell for voxel block-dissolve feel
-        const stagger = ((i * 37) % 60) / 60;
-        const active = p > stagger * 0.55;
-        cell.style.opacity = active ? String(Math.min(0.92, p * 1.1)) : '0';
-        cell.style.transform = active ? 'scale(1.02)' : 'scale(0.65)';
-      }
+    if (this.titleBugEl && this.progressBarEl) {
+      const showBug =
+        !this.reducedMotion && (snap.state === 'LOADING' || snap.state === 'PLAYING');
+      this.titleBugEl.style.transition = showBug ? 'opacity 140ms ease' : 'none';
+      this.titleBugEl.style.opacity = showBug ? '1' : '0';
+      this.progressBarEl.style.width = `${(snap.totalProgress * 100).toFixed(1)}%`;
     }
   }
 
   private removeOverlay(): void {
-    this.overlayEl?.remove();
-    this.cueEl?.remove();
-    this.overlayEl = null;
+    this.overlayRoot?.remove();
+    this.overlayRoot = null;
     this.cueEl = null;
-    this.dissolveCells = [];
+    this.titleBugEl = null;
+    this.progressBarEl = null;
   }
+}
+
+function clamp01(v: number): number {
+  return Math.min(1, Math.max(0, v));
 }

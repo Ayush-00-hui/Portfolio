@@ -3,9 +3,10 @@ import type { StageId } from '../webgl/core/types';
 export type StageChangeListener = (stage: StageId) => void;
 
 /**
- * Deterministic scroll & resize-driven section lifecycle manager.
- * Replaces threshold-based IntersectionObserver races with exact viewport-anchor
- * geometry so tall, short, rapid, and reverse scrolls always resolve cleanly.
+ * Deterministic scroll & resize-driven top-level section lifecycle manager.
+ * Tracks top-level `[data-stage]` page sections (`hero`, `who-i-am`,
+ * `selected-work`, `after-hours`, `experience`, `contact`) without colliding
+ * with sticky sub-chapters inside `#selected-work`.
  */
 export class SectionLifecycle {
   private readonly sections: HTMLElement[];
@@ -15,7 +16,7 @@ export class SectionLifecycle {
   private rafPending = false;
   private disposed = false;
 
-  constructor(selector = '[data-stage]') {
+  constructor(selector = 'main > [data-stage]') {
     this.sections = Array.from(document.querySelectorAll<HTMLElement>(selector));
     this.bindEvents();
     this.recompute();

@@ -1,10 +1,12 @@
 import { test, expect } from '@playwright/test';
-import { measureFrameTiming, scrollToSection, skipIntroIfVisible } from './helpers';
+import { measureFrameTiming, RELEASE_V2_DIR, scrollToSection, skipIntroIfVisible } from './helpers';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 
 test.describe('Performance, frame timing, asset sizes & Plain View pause', () => {
-  test('measures load time, frame timing on 3D sections, and Plain View WebGL pause', async ({ page }) => {
+  test('measures load time, frame timing across Hero & Selected Work chapters, and Plain View WebGL pause', async ({
+    page,
+  }) => {
     await page.goto('/#hero', { waitUntil: 'load' });
     await skipIntroIfVisible(page);
     await page.waitForTimeout(500);
@@ -25,8 +27,16 @@ test.describe('Performance, frame timing, asset sizes & Plain View pause', () =>
     expect(heroTiming.frames).toBeGreaterThan(5);
 
     await scrollToSection(page, 'territory');
-    const terrTiming = await measureFrameTiming(page, 900);
-    expect(terrTiming.frames).toBeGreaterThan(5);
+    const territoryTiming = await measureFrameTiming(page, 900);
+    expect(territoryTiming.frames).toBeGreaterThan(5);
+
+    await scrollToSection(page, 'ulpin');
+    const ulpinTiming = await measureFrameTiming(page, 900);
+    expect(ulpinTiming.frames).toBeGreaterThan(5);
+
+    await scrollToSection(page, 'robot');
+    const robotTiming = await measureFrameTiming(page, 900);
+    expect(robotTiming.frames).toBeGreaterThan(5);
 
     // Toggle Plain View -> WebGL canvas should hide / pause
     const plainBtn = page.locator('#plain-view-btn');
@@ -44,7 +54,7 @@ test.describe('Performance, frame timing, asset sizes & Plain View pause', () =>
     await plainBtn.click();
     await expect(plainBtn).toHaveAttribute('aria-pressed', 'false');
 
-    // Write raw perf metrics to docs/swarm-review/perf-metrics.json for final report
+    // Write raw perf metrics to docs/swarm-review/release-v2/perf-metrics.json (merge dev & preview keys if run separately)
     const modelsDir = path.resolve(process.cwd(), 'public/models');
     const modelSizes: Record<string, number> = {};
     if (fs.existsSync(modelsDir)) {
@@ -52,10 +62,26 @@ test.describe('Performance, frame timing, asset sizes & Plain View pause', () =>
         modelSizes[f] = fs.statSync(path.join(modelsDir, f)).size;
       }
     }
-    fs.mkdirSync(path.resolve(process.cwd(), 'docs/swarm-review'), { recursive: true });
-    fs.writeFileSync(
-      path.resolve(process.cwd(), 'docs/swarm-review/perf-metrics.json'),
-      JSON.stringify({ navTiming, heroTiming, terrTiming, modelSizes }, null, 2)
-    );
+    fs.mkdirSync(RELEASE_V2_DIR, { recursive: true });
+    const metricsPath = path.join(RELEASE_V2_DIR, 'perf-metrics.json');
+    const mode = process.env.PW_PREVIEW === '1' ? 'preview' : 'dev';
+    let existing: Record<string, unknown> = {};
+    if (fs.existsSync(metricsPath)) {
+      try {
+        existing = JSON.parse(fs.readFileSync(metricsPath, 'utf8'));
+      } catch {
+        existing = {};
+      }
+    }
+    existing[mode] = {
+      capturedAt: new Date().toISOString(),
+      navTiming,
+      heroTiming,
+      territoryTiming,
+      ulpinTiming,
+      robotTiming,
+    };
+    existing.modelSizes = modelSizes;
+    fs.writeFileSync(metricsPath, JSON.stringify(existing, null, 2));
   });
 });

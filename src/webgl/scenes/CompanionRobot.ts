@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { EmotionId } from '../../ui/EmotionKnob';
 import { fitCameraToBounds } from '../core/CameraFraming';
 import { ResourceTracker } from '../core/ResourceTracker';
-import type { SectionViewportScene, StageId, ViewportContext } from '../core/types';
+import type { RobotExhibitionScene, StageId, ViewportContext } from '../core/types';
 
 export type RobotExpression = EmotionId;
 
@@ -13,14 +13,46 @@ export interface CompanionRobotOptions {
   onWarning?: () => void;
 }
 
+interface MaterialBaseline {
+  mat: THREE.Material;
+  transparent: boolean;
+  opacity: number;
+  depthWrite: boolean;
+}
+
+interface WirePartEntry {
+  holder: THREE.Group;
+  basePos: THREE.Vector3;
+  baseScale: THREE.Vector3;
+  offsetDir: THREE.Vector3;
+}
+
+interface WireMaterialEntry {
+  mat: THREE.LineBasicMaterial;
+  baseOpacity: number;
+}
+
+interface DatumRingEntry {
+  line: THREE.LineLoop;
+  baseScale: number;
+  baseY: number;
+  tiltSign: number;
+}
+
+const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+const smoothstep = (edge0: number, edge1: number, x: number): number => {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+};
+
 /**
  * Upcoming Robotics Project — Expressive Companion Robot Concept
  * Loads the Blender-modeled matte ceramic & brushed-metal robot,
  * renders a high-clarity 768x480 OLED facial display with 10 expressions,
- * tracks visitor pointer, and synchronizes poke/inactivity state changes
- * back to the EmotionKnob UI.
+ * tracks visitor pointer, supports deterministic in-viewport entrance morphing,
+ * and synchronizes poke/inactivity state changes back to the EmotionKnob UI.
  */
-export class CompanionRobot implements SectionViewportScene {
+export class CompanionRobot implements RobotExhibitionScene {
   public readonly id: StageId = 'robot';
   public readonly scene = new THREE.Scene();
   public readonly camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
@@ -32,12 +64,38 @@ export class CompanionRobot implements SectionViewportScene {
   private isActive = false;
 
   private readonly robotRoot = new THREE.Group();
+  private readonly wireframeGroup = new THREE.Group();
+  private readonly fallbackWireGroup = new THREE.Group();
+  private readonly glbWireGroup = new THREE.Group();
   private readonly oledCanvas: HTMLCanvasElement;
   private readonly oledCtx: CanvasRenderingContext2D | null;
   private readonly oledTex: THREE.CanvasTexture;
 
+  private pedMesh!: THREE.Mesh;
+  private pedMat!: THREE.MeshStandardMaterial;
+  private ringMesh!: THREE.Mesh;
+  private ringMat!: THREE.MeshBasicMaterial;
+  private screenMesh!: THREE.Mesh;
+  private screenMat!: THREE.MeshBasicMaterial;
+  private gltfScene: THREE.Object3D | null = null;
+  private glbLoaded = false;
+
+  private readonly solidMaterials: MaterialBaseline[] = [];
+  private readonly wireParts: WirePartEntry[] = [];
+  private readonly wireMaterials: WireMaterialEntry[] = [];
+  private readonly datumRings: DatumRingEntry[] = [];
+  private readonly restingBounds = new THREE.Box3(
+    new THREE.Vector3(-1.74, -0.14, -1.74),
+    new THREE.Vector3(1.74, 2.75, 1.74)
+  );
+
+  private entranceProgress = 1;
+  private wakeNodTimer = 0;
+
   private expression: RobotExpression = 'neutral';
   private pointerTarget = new THREE.Vector2(0, 0);
+  private lastPointerNx = 0;
+  private lastPointerNy = 0;
   private eyeOffset = new THREE.Vector2(0, 0);
   private inactivityTimer = 0;
   private pokeCount = 0;
@@ -77,10 +135,12 @@ export class CompanionRobot implements SectionViewportScene {
     this.oledTex.anisotropy = 4;
 
     const screenGeo = this.tracker.trackGeometry(new THREE.PlaneGeometry(0.76, 0.46));
-    const screenMat = this.tracker.trackMaterial(new THREE.MeshBasicMaterial({ map: this.oledTex }));
-    const screenMesh = new THREE.Mesh(screenGeo, screenMat);
-    screenMesh.position.set(0, 0.82, 0.508);
-    this.robotRoot.add(screenMesh);
+    this.screenMat = this.tracker.trackMaterial(new THREE.MeshBasicMaterial({ map: this.oledTex }));
+    this.screenMesh = new THREE.Mesh(screenGeo, this.screenMat);
+    this.screenMesh.position.set(0, 0.82, 0.508);
+    this.robotRoot.add(this.screenMesh);
+
+    this.setupWireframeConstructionRig();
 
     // Load Blender-modeled Companion Robot & refine matte ceramic PBR
     const loader = new GLTFLoader();
@@ -114,16 +174,31 @@ export class CompanionRobot implements SectionViewportScene {
             mat.metalness = 0.1;
           }
           mat.needsUpdate = true;
+          this.solidMaterials.push({
+            mat,
+            transparent: mat.transparent,
+            opacity: mat.opacity,
+            depthWrite: mat.depthWrite,
+          });
         }
       });
       this.tracker.trackObject(gltf.scene);
+      this.gltfScene = gltf.scene;
       this.robotRoot.add(gltf.scene);
+
+      this.buildGlbWireframe(gltf.scene);
+      this.glbLoaded = true;
+      this.fallbackWireGroup.visible = false;
+      this.computeRestingBounds();
+      this.applyEntranceVisuals();
       this.frameCamera(this.lastAspect);
     });
 
     this.robotRoot.scale.setScalar(2.05);
     this.group.add(this.robotRoot);
 
+    this.computeRestingBounds();
+    this.applyEntranceVisuals();
     this.frameCamera(1);
     this.drawOLED(0);
   }
@@ -157,27 +232,276 @@ export class CompanionRobot implements SectionViewportScene {
 
   private setupPedestal(): void {
     const pedGeo = this.tracker.trackGeometry(new THREE.CylinderGeometry(1.58, 1.74, 0.14, 56));
-    const pedMat = this.tracker.trackMaterial(new THREE.MeshStandardMaterial({
+    this.pedMat = this.tracker.trackMaterial(new THREE.MeshStandardMaterial({
       color: 0x1a1c24,
       roughness: 0.52,
       metalness: 0.48,
     }));
-    const ped = new THREE.Mesh(pedGeo, pedMat);
-    ped.position.y = -0.07;
-    ped.receiveShadow = true;
-    this.group.add(ped);
+    this.pedMesh = new THREE.Mesh(pedGeo, this.pedMat);
+    this.pedMesh.position.y = -0.07;
+    this.pedMesh.receiveShadow = true;
+    this.group.add(this.pedMesh);
 
     const ringGeo = this.tracker.trackGeometry(new THREE.RingGeometry(1.53, 1.57, 64));
-    const ringMat = this.tracker.trackMaterial(new THREE.MeshBasicMaterial({
+    this.ringMat = this.tracker.trackMaterial(new THREE.MeshBasicMaterial({
       color: 0xe29b4d,
       transparent: true,
       opacity: 0.42,
       side: THREE.DoubleSide,
     }));
-    const ring = new THREE.Mesh(ringGeo, ringMat);
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.003;
-    this.group.add(ring);
+    this.ringMesh = new THREE.Mesh(ringGeo, this.ringMat);
+    this.ringMesh.rotation.x = -Math.PI / 2;
+    this.ringMesh.position.y = 0.003;
+    this.group.add(this.ringMesh);
+  }
+
+  private setupWireframeConstructionRig(): void {
+    this.wireframeGroup.visible = false;
+    this.robotRoot.add(this.wireframeGroup);
+
+    // Concentric CAD datum rings that coalesce around head & wheelbase
+    const createDatumRing = (radius: number, y: number, color: number, opacity: number, tiltSign: number) => {
+      const pts: THREE.Vector3[] = [];
+      const segments = 56;
+      for (let i = 0; i < segments; i++) {
+        const a = (i / segments) * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * radius, 0, Math.sin(a) * radius));
+      }
+      const geo = this.tracker.trackGeometry(new THREE.BufferGeometry().setFromPoints(pts));
+      const mat = this.tracker.trackMaterial(
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false })
+      );
+      const line = new THREE.LineLoop(geo, mat);
+      line.position.y = y;
+      this.wireframeGroup.add(line);
+      this.wireMaterials.push({ mat, baseOpacity: opacity });
+      this.datumRings.push({ line, baseScale: 1, baseY: y, tiltSign });
+    };
+
+    createDatumRing(0.84, 0.78, 0x38bdf8, 0.46, 1);
+    createDatumRing(0.70, 0.22, 0xe29b4d, 0.42, -1);
+
+    // Fallback proxy wireframe until companion_robot.glb finishes loading
+    const addProxyBox = (w: number, h: number, d: number, pos: [number, number, number], color: number, offset: THREE.Vector3) => {
+      const boxGeo = new THREE.BoxGeometry(w, h, d);
+      const edgesGeo = this.tracker.trackGeometry(new THREE.EdgesGeometry(boxGeo));
+      boxGeo.dispose();
+      const mat = this.tracker.trackMaterial(
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.75, depthWrite: false })
+      );
+      const segs = new THREE.LineSegments(edgesGeo, mat);
+      const holder = new THREE.Group();
+      holder.position.set(pos[0], pos[1], pos[2]);
+      holder.add(segs);
+      this.fallbackWireGroup.add(holder);
+      this.wireMaterials.push({ mat, baseOpacity: 0.75 });
+      this.wireParts.push({
+        holder,
+        basePos: new THREE.Vector3(pos[0], pos[1], pos[2]),
+        baseScale: new THREE.Vector3(1, 1, 1),
+        offsetDir: offset,
+      });
+    };
+
+    addProxyBox(1.12, 1.0, 0.88, [0, 0.78, 0], 0xf4f1ea, new THREE.Vector3(0, 0.24, 0));
+    addProxyBox(0.82, 0.52, 0.14, [0, 0.82, 0.44], 0x38bdf8, new THREE.Vector3(0, 0.08, 0.42));
+    addProxyBox(0.95, 0.24, 0.95, [0, 0.22, 0], 0xe29b4d, new THREE.Vector3(0, -0.24, 0));
+
+    this.wireframeGroup.add(this.fallbackWireGroup);
+    this.glbWireGroup.rotation.y = Math.PI;
+    this.glbWireGroup.visible = false;
+    this.wireframeGroup.add(this.glbWireGroup);
+  }
+
+  private buildGlbWireframe(gltfScene: THREE.Object3D): void {
+    gltfScene.updateMatrixWorld(true);
+    const invRoot = new THREE.Matrix4().copy(gltfScene.matrixWorld).invert();
+    const relMatrix = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+    const bodyCenter = new THREE.Vector3(0, 0.72, 0);
+
+    gltfScene.traverse((child) => {
+      if (!(child instanceof THREE.Mesh) || !child.geometry) return;
+
+      relMatrix.multiplyMatrices(invRoot, child.matrixWorld);
+      relMatrix.decompose(pos, quat, scale);
+
+      const holder = new THREE.Group();
+      holder.position.copy(pos);
+      holder.quaternion.copy(quat);
+      holder.scale.copy(scale);
+
+      const isBody = child.name.includes('Ceramic');
+      const isEar = child.name.includes('Ear');
+      const isVisor = child.name.includes('Face');
+
+      if (isBody) {
+        const wireGeo = this.tracker.trackGeometry(new THREE.WireframeGeometry(child.geometry));
+        const wireMat = this.tracker.trackMaterial(
+          new THREE.LineBasicMaterial({
+            color: 0x38bdf8,
+            transparent: true,
+            opacity: 0.28,
+            depthWrite: false,
+          })
+        );
+        holder.add(new THREE.LineSegments(wireGeo, wireMat));
+        this.wireMaterials.push({ mat: wireMat, baseOpacity: 0.28 });
+      }
+
+      const edgeColor = isEar ? 0xe29b4d : isVisor ? 0x38bdf8 : 0xf4f1ea;
+      const edgeOpacity = isBody ? 0.68 : 0.84;
+      const edgesGeo = this.tracker.trackGeometry(new THREE.EdgesGeometry(child.geometry, 10));
+      const edgeMat = this.tracker.trackMaterial(
+        new THREE.LineBasicMaterial({
+          color: edgeColor,
+          transparent: true,
+          opacity: edgeOpacity,
+          depthWrite: false,
+        })
+      );
+      holder.add(new THREE.LineSegments(edgesGeo, edgeMat));
+      this.wireMaterials.push({ mat: edgeMat, baseOpacity: edgeOpacity });
+
+      // Compute radial construction vector away from robot centroid in GLB local space
+      child.geometry.computeBoundingBox();
+      const meshCenter = new THREE.Vector3();
+      child.geometry.boundingBox?.getCenter(meshCenter);
+      meshCenter.applyMatrix4(relMatrix);
+
+      const offsetDir = meshCenter.sub(bodyCenter);
+      if (offsetDir.lengthSq() < 0.04) {
+        offsetDir.set(0, 0.35, 0);
+      } else {
+        offsetDir.normalize().multiplyScalar(0.55);
+      }
+
+      this.glbWireGroup.add(holder);
+      this.wireParts.push({
+        holder,
+        basePos: pos.clone(),
+        baseScale: scale.clone(),
+        offsetDir,
+      });
+    });
+  }
+
+  private computeRestingBounds(): void {
+    const savedPos = this.robotRoot.position.clone();
+    const savedRot = this.robotRoot.rotation.clone();
+    this.robotRoot.position.set(0, 0, 0);
+    this.robotRoot.rotation.set(0, 0, 0);
+    this.group.updateMatrixWorld(true);
+
+    const box = new THREE.Box3();
+    box.expandByObject(this.pedMesh);
+    box.expandByObject(this.ringMesh);
+    box.expandByObject(this.screenMesh);
+    if (this.gltfScene) {
+      const prevVis = this.gltfScene.visible;
+      this.gltfScene.visible = true;
+      box.expandByObject(this.gltfScene);
+      this.gltfScene.visible = prevVis;
+    } else {
+      box.expandByPoint(new THREE.Vector3(-1.35, 0, -1.2));
+      box.expandByPoint(new THREE.Vector3(1.35, 2.75, 1.2));
+    }
+    if (!box.isEmpty()) {
+      this.restingBounds.copy(box);
+    }
+
+    this.robotRoot.position.copy(savedPos);
+    this.robotRoot.rotation.copy(savedRot);
+    this.group.updateMatrixWorld(true);
+  }
+
+  /**
+   * Drives the in-viewport 3D ULPIN -> Robot entrance transition (`0..1`):
+   * - `0..0.36`: yields cleanly while ULPIN solids dissolve
+   * - `0.36..0.72`: wireframe construction lines coalesce into the robot silhouette
+   * - `0.68..0.90`: solid white ceramic shell resolves cleanly
+   * - `>= 0.88`: OLED eyes wake up & nod gently
+   */
+  public setEntranceTransition(t: number): void {
+    const clamped = clamp01(t);
+    const prev = this.entranceProgress;
+    this.entranceProgress = clamped;
+
+    if (prev < 0.88 && clamped >= 0.88) {
+      this.wakeNodTimer = 0.65;
+    } else if (clamped < 0.88) {
+      this.wakeNodTimer = 0;
+    }
+
+    this.applyEntranceVisuals();
+  }
+
+  public getEntranceTransition(): number {
+    return this.entranceProgress;
+  }
+
+  private applyEntranceVisuals(): void {
+    const t = this.entranceProgress;
+    const isSettled = t >= 0.999;
+
+    const coalesce = smoothstep(0.36, 0.72, t);
+    const wireIn = smoothstep(0.36, 0.50, t);
+    const wireOut = 1 - smoothstep(0.68, 0.88, t);
+    const wireAlpha = isSettled ? 0 : wireIn * wireOut;
+    const shellAlpha = isSettled ? 1 : smoothstep(0.68, 0.90, t);
+    const pedestalAlpha = isSettled ? 1 : smoothstep(0.62, 0.86, t);
+
+    this.wireframeGroup.visible = wireAlpha > 0.005;
+    this.fallbackWireGroup.visible = !this.glbLoaded && this.wireframeGroup.visible;
+    this.glbWireGroup.visible = this.glbLoaded && this.wireframeGroup.visible;
+
+    if (this.wireframeGroup.visible) {
+      const spread = 1 - coalesce;
+      for (const part of this.wireParts) {
+        part.holder.position.copy(part.basePos).addScaledVector(part.offsetDir, spread);
+        part.holder.scale.copy(part.baseScale).multiplyScalar(0.86 + 0.14 * coalesce);
+      }
+      for (const ring of this.datumRings) {
+        ring.line.scale.setScalar(ring.baseScale * (1 + spread * 0.42));
+        ring.line.position.y = ring.baseY + spread * 0.22 * ring.tiltSign;
+        ring.line.rotation.x = spread * 0.42 * ring.tiltSign;
+        ring.line.rotation.z = spread * 0.18 * -ring.tiltSign;
+      }
+      for (const wm of this.wireMaterials) {
+        wm.mat.opacity = wm.baseOpacity * wireAlpha;
+      }
+    }
+
+    const showSolid = shellAlpha > 0.005;
+    if (this.gltfScene) {
+      this.gltfScene.visible = showSolid;
+    }
+    for (const entry of this.solidMaterials) {
+      if (isSettled) {
+        entry.mat.transparent = entry.transparent;
+        entry.mat.opacity = entry.opacity;
+        entry.mat.depthWrite = entry.depthWrite;
+      } else {
+        entry.mat.transparent = shellAlpha < 0.995 ? true : entry.transparent;
+        entry.mat.opacity = entry.opacity * shellAlpha;
+        entry.mat.depthWrite = shellAlpha >= 0.45 ? entry.depthWrite : false;
+      }
+    }
+
+    const screenAlpha = isSettled ? 1 : smoothstep(0.84, 0.90, t);
+    this.screenMesh.visible = screenAlpha > 0.02;
+    this.screenMat.transparent = !isSettled && screenAlpha < 0.995;
+    this.screenMat.opacity = screenAlpha;
+
+    this.pedMesh.visible = pedestalAlpha > 0.005;
+    this.pedMat.transparent = !isSettled && pedestalAlpha < 0.995;
+    this.pedMat.opacity = pedestalAlpha;
+    this.pedMat.depthWrite = pedestalAlpha >= 0.45;
+
+    this.ringMesh.visible = pedestalAlpha > 0.005;
+    this.ringMat.opacity = 0.42 * pedestalAlpha;
   }
 
   public init(ctx: ViewportContext): void {
@@ -195,12 +519,25 @@ export class CompanionRobot implements SectionViewportScene {
     this.isActive = active;
     if (active) {
       this.inactivityTimer = 0;
+    } else {
+      this.inactivityTimer = 0;
+      this.pokeCount = 0;
+      this.pokeResetTimer = 0;
+      this.pokeCooldownTimer = 0;
+      if (this.warningTimer > 0 || this.expression === 'sleepy') {
+        this.warningTimer = 0;
+        this.applyExpression('neutral', true);
+      }
+      if (this.bubbleTimer > 0) {
+        this.bubbleTimer = 0;
+        this.onBubble?.(null);
+      }
     }
   }
 
   public frameCamera(aspect: number): void {
     const safeAspect = Math.max(0.45, aspect);
-    fitCameraToBounds(this.camera, this.group, safeAspect, {
+    fitCameraToBounds(this.camera, this.restingBounds, safeAspect, {
       padding: safeAspect < 0.85 ? 1.28 : 1.18,
       viewDirection: new THREE.Vector3(0.06, 0.22, 1.0),
       targetYOffsetRatio: 0.04,
@@ -222,12 +559,20 @@ export class CompanionRobot implements SectionViewportScene {
   }
 
   public setPointer(nx: number, ny: number): void {
-    this.pointerTarget.set(
-      Math.max(-1, Math.min(1, nx)),
-      Math.max(-1, Math.min(1, ny))
-    );
+    const cx = Math.max(-1, Math.min(1, nx));
+    const cy = Math.max(-1, Math.min(1, ny));
+    const movedSignificantly =
+      Math.abs(cx - this.lastPointerNx) > 0.01 || Math.abs(cy - this.lastPointerNy) > 0.01;
+    const nonCenterReset = Math.abs(cx) > 0.005 || Math.abs(cy) > 0.005;
+
+    this.lastPointerNx = cx;
+    this.lastPointerNy = cy;
+    this.pointerTarget.set(cx, cy);
+
+    if (!this.isActive) return;
+
     this.inactivityTimer = 0;
-    if (this.expression === 'sleepy') {
+    if (this.expression === 'sleepy' && movedSignificantly && nonCenterReset) {
       this.applyExpression('curious', true);
       this.showBubble("Hey, you're still here!");
     }
@@ -271,8 +616,8 @@ export class CompanionRobot implements SectionViewportScene {
       // 5th poke: Fullscreen warning + exaggerated angry state + cooldown & reset
       this.pokeCount = 0;
       this.pokeResetTimer = 0;
-      this.warningTimer = 2.05;
-      this.pokeCooldownTimer = 2.15;
+      this.warningTimer = 2.0;
+      this.pokeCooldownTimer = 2.0;
       this.bounceVel = 3.2;
       this.applyExpression('angry', true);
       this.showBubble('STOP IT BROOO!');
@@ -322,6 +667,18 @@ export class CompanionRobot implements SectionViewportScene {
     ctx.fillStyle = '#050609';
     ctx.fillRect(0, 0, W, H);
 
+    const wakeProgress =
+      this.entranceProgress >= 0.999
+        ? 1
+        : this.entranceProgress < 0.88
+          ? 0
+          : smoothstep(0.88, 0.99, this.entranceProgress);
+
+    if (wakeProgress <= 0.01) {
+      this.oledTex.needsUpdate = true;
+      return;
+    }
+
     const blinking = this.blinkTimer > 0 && this.blinkTimer < 0.14;
     const ex = this.eyeOffset.x * 38;
     const ey = -this.eyeOffset.y * 26;
@@ -331,6 +688,12 @@ export class CompanionRobot implements SectionViewportScene {
 
     const accent = this.getAccentColor();
     ctx.save();
+    if (wakeProgress < 0.995) {
+      ctx.globalAlpha = wakeProgress;
+      ctx.translate(0, cy);
+      ctx.scale(1, Math.max(0.08, wakeProgress));
+      ctx.translate(0, -cy);
+    }
     ctx.strokeStyle = accent;
     ctx.fillStyle = accent;
     ctx.lineWidth = 16;
@@ -471,7 +834,7 @@ export class CompanionRobot implements SectionViewportScene {
   public update(elapsed: number, dt: number, reducedMotion: boolean): void {
     const m = reducedMotion ? 0.2 : 1.0;
 
-    if (this.isActive) {
+    if (this.isActive && this.entranceProgress >= 0.88) {
       this.inactivityTimer += dt;
       if (this.inactivityTimer > 11 && this.expression !== 'sleepy') {
         this.applyExpression('sleepy', true);
@@ -485,8 +848,13 @@ export class CompanionRobot implements SectionViewportScene {
     if (this.warningTimer > 0) {
       this.warningTimer = Math.max(0, this.warningTimer - dt);
       if (this.warningTimer === 0) {
+        this.pokeCooldownTimer = 0;
         this.applyExpression('neutral', true);
       }
+    }
+
+    if (this.wakeNodTimer > 0) {
+      this.wakeNodTimer = Math.max(0, this.wakeNodTimer - dt);
     }
 
     if (this.pokeResetTimer > 0) {
@@ -510,8 +878,19 @@ export class CompanionRobot implements SectionViewportScene {
     this.bounceVel *= Math.exp(-6 * dt);
     this.bounceY += this.bounceVel * dt;
 
-    const idleBob = Math.sin(elapsed * 1.4 * m) * 0.025;
+    const idleBob = Math.sin(elapsed * 1.4 * m) * 0.025 * smoothstep(0.68, 1.0, this.entranceProgress);
     this.robotRoot.position.y = Math.max(0, this.bounceY) + idleBob;
+
+    // Gentle wake-up nod when entrance crosses >= 0.88
+    const scrubNod =
+      this.entranceProgress >= 0.88
+        ? Math.sin(((this.entranceProgress - 0.88) / 0.12) * Math.PI) * 0.12
+        : 0;
+    const impulseNod =
+      this.wakeNodTimer > 0 && !reducedMotion
+        ? Math.sin((this.wakeNodTimer / 0.65) * Math.PI) * 0.14
+        : 0;
+    const wakeNodPitch = Math.max(scrubNod, impulseNod);
 
     if (this.warningTimer > 0) {
       // Turn head squarely toward viewer during 5th-poke warning
@@ -520,7 +899,8 @@ export class CompanionRobot implements SectionViewportScene {
       this.robotRoot.rotation.z = Math.sin(elapsed * 22 * m) * 0.04;
     } else {
       this.robotRoot.rotation.y += (this.eyeOffset.x * 0.35 - this.robotRoot.rotation.y) * lerp;
-      this.robotRoot.rotation.x += (-this.eyeOffset.y * 0.12 - this.robotRoot.rotation.x) * lerp;
+      this.robotRoot.rotation.x +=
+        (-this.eyeOffset.y * 0.12 + wakeNodPitch - this.robotRoot.rotation.x) * lerp;
       if (this.expression === 'angry' && this.pokeCount >= 4) {
         this.robotRoot.rotation.z = Math.sin(elapsed * 9 * m) * 0.06;
       } else if (this.expression === 'curious' || this.expression === 'confused') {

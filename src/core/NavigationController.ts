@@ -1,10 +1,15 @@
-import type { StageId } from '../webgl/core/types';
+import {
+  WORK_CHAPTER_IDS,
+  type StageId,
+  type WorkChapterId,
+} from '../webgl/core/types';
 import type { SectionLifecycle } from './SectionLifecycle';
 
 export type CaseStudyId = 'territory-runner' | '3d-ulpin';
 
 export interface NavigationCallbacks {
   onStageSync: (stage: StageId) => void;
+  onChapterNavigate?: (chapter: WorkChapterId, behavior: ScrollBehavior) => void;
   onOpenCaseStudy: (id: CaseStudyId) => void;
   onCloseCaseStudy: () => void;
   onPlainViewChange: (enabled: boolean) => void;
@@ -14,6 +19,7 @@ export interface NavigationCallbacks {
 const VALID_SECTION_HASHES = new Set([
   '#hero',
   '#who-i-am',
+  '#selected-work',
   '#territory',
   '#ulpin',
   '#robot',
@@ -22,8 +28,15 @@ const VALID_SECTION_HASHES = new Set([
   '#contact',
 ]);
 
+const WORK_CHAPTER_SET = new Set<string>(WORK_CHAPTER_IDS);
+
+function isWorkChapter(id: string): id is WorkChapterId {
+  return WORK_CHAPTER_SET.has(id);
+}
+
 /**
- * Coordinates hash navigation, reload-at-hash, browser history (back/forward),
+ * Coordinates hash navigation, sticky exhibition chapter anchor jumps
+ * (`#territory`, `#ulpin`, `#robot`), reload-at-hash, browser history,
  * case study modal hash restoration, and Plain View mode.
  */
 export class NavigationController {
@@ -31,6 +44,8 @@ export class NavigationController {
   private readonly callbacks: NavigationCallbacks;
   private readonly navLinks: NodeListOf<HTMLAnchorElement>;
   private restoreStudyHash: string | null = null;
+  private currentWorkChapter: WorkChapterId = 'territory';
+  private initialAnchorTimers: number[] = [];
   private disposed = false;
 
   constructor(lifecycle: SectionLifecycle, callbacks: NavigationCallbacks) {
@@ -43,20 +58,64 @@ export class NavigationController {
       this.callbacks.onStageSync(stage);
     });
 
+    document.addEventListener('click', this.handleAnchorClick);
     window.addEventListener('hashchange', this.handleHashChange);
     window.addEventListener('popstate', this.handleHashChange);
 
     this.handleInitialHash();
   }
 
+  public setCurrentWorkChapter(chapter: WorkChapterId): void {
+    this.currentWorkChapter = chapter;
+  }
+
   private updateNavHighlight(stage: StageId): void {
+    const inWork =
+      stage === 'selected-work' ||
+      stage === 'territory' ||
+      stage === 'ulpin' ||
+      stage === 'robot';
     this.navLinks.forEach((link) => {
       const sec = link.getAttribute('data-sec');
       const isActive =
         sec === stage ||
-        (sec === 'territory' && (stage === 'ulpin' || stage === 'robot'));
+        (inWork && (sec === 'selected-work' || sec === 'territory'));
       link.classList.toggle('active', isActive);
     });
+  }
+
+  private handleAnchorClick = (e: MouseEvent): void => {
+    if (this.disposed || e.defaultPrevented) return;
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button !== 0) return;
+
+    const anchor = (e.target as HTMLElement | null)?.closest<HTMLAnchorElement>('a[href^="#"]');
+    if (!anchor) return;
+
+    const hash = anchor.getAttribute('href') || '';
+    if (!VALID_SECTION_HASHES.has(hash)) return;
+
+    e.preventDefault();
+    const id = hash.slice(1);
+    if (window.location.hash !== hash) {
+      history.pushState(null, '', hash);
+    }
+    this.scrollToSection(id, 'smooth');
+  };
+
+  private anchorInitialTarget(hash: string, id: string): void {
+    const apply = () => {
+      if (this.disposed || window.location.hash !== hash) return;
+      this.scrollToSection(id, 'auto');
+      this.lifecycle.recompute(true);
+    };
+
+    apply();
+    requestAnimationFrame(apply);
+    const t = window.setTimeout(apply, 75);
+    this.initialAnchorTimers.push(t);
+    if (document.readyState !== 'complete') {
+      window.addEventListener('load', apply, { once: true });
+    }
   }
 
   private handleInitialHash(): void {
@@ -70,24 +129,21 @@ export class NavigationController {
 
     if (hash === '#case-study=territory-runner') {
       this.restoreStudyHash = '#territory';
-      this.scrollToSection('territory', 'auto');
+      this.anchorInitialTarget(hash, 'territory');
       this.callbacks.onOpenCaseStudy('territory-runner');
       return;
     }
 
     if (hash === '#case-study=3d-ulpin') {
       this.restoreStudyHash = '#ulpin';
-      this.scrollToSection('ulpin', 'auto');
+      this.anchorInitialTarget(hash, 'ulpin');
       this.callbacks.onOpenCaseStudy('3d-ulpin');
       return;
     }
 
     if (VALID_SECTION_HASHES.has(hash)) {
       const id = hash.slice(1);
-      requestAnimationFrame(() => {
-        this.scrollToSection(id, 'auto');
-        this.lifecycle.recompute(true);
-      });
+      this.anchorInitialTarget(hash, id);
     }
   }
 
@@ -96,12 +152,12 @@ export class NavigationController {
     const hash = window.location.hash;
 
     if (hash === '#case-study=territory-runner') {
-      this.restoreStudyHash = this.restoreStudyHash ?? '#territory';
+      this.restoreStudyHash = '#territory';
       this.callbacks.onOpenCaseStudy('territory-runner');
       return;
     }
     if (hash === '#case-study=3d-ulpin') {
-      this.restoreStudyHash = this.restoreStudyHash ?? '#ulpin';
+      this.restoreStudyHash = '#ulpin';
       this.callbacks.onOpenCaseStudy('3d-ulpin');
       return;
     }
@@ -109,23 +165,50 @@ export class NavigationController {
     this.callbacks.onCloseCaseStudy();
     if (VALID_SECTION_HASHES.has(hash)) {
       const id = hash.slice(1);
-      this.scrollToSection(id, 'smooth');
+      const syncHashScroll = () => {
+        if (!this.disposed && window.location.hash === hash) {
+          this.scrollToSection(id, 'auto');
+          this.lifecycle.recompute(true);
+        }
+      };
+      syncHashScroll();
+      requestAnimationFrame(syncHashScroll);
+      this.initialAnchorTimers.push(window.setTimeout(syncHashScroll, 50));
     }
     this.lifecycle.recompute(true);
   };
 
   public scrollToSection(id: string, behavior: ScrollBehavior = 'smooth'): void {
+    // 'instant' overrides CSS `html { scroll-behavior: smooth }` whereas 'auto' does not.
+    const domBehavior: ScrollBehavior =
+      behavior === 'auto' ? ('instant' as ScrollBehavior) : behavior;
+
+    if (isWorkChapter(id)) {
+      this.currentWorkChapter = id;
+      this.callbacks.onChapterNavigate?.(id, behavior);
+      const stepEl = document.querySelector<HTMLElement>(`[data-chapter-step="${id}"]`);
+      if (stepEl && stepEl.getBoundingClientRect().height > 2) {
+        const targetY = stepEl.getBoundingClientRect().top + window.scrollY;
+        window.scrollTo({ top: Math.max(0, targetY), behavior: domBehavior });
+        return;
+      }
+    }
+
     const target = document.getElementById(id);
     if (!target) return;
-    target.scrollIntoView({ behavior, block: 'start' });
+    target.scrollIntoView({ behavior: domBehavior, block: 'start' });
   }
 
   public openCaseStudy(id: CaseStudyId): void {
-    const currentHash = window.location.hash;
-    if (VALID_SECTION_HASHES.has(currentHash)) {
-      this.restoreStudyHash = currentHash;
+    if (id === '3d-ulpin') {
+      this.restoreStudyHash = '#ulpin';
+    } else if (id === 'territory-runner') {
+      this.restoreStudyHash = '#territory';
     } else {
-      this.restoreStudyHash = id === '3d-ulpin' ? '#ulpin' : '#territory';
+      const currentHash = window.location.hash;
+      this.restoreStudyHash = VALID_SECTION_HASHES.has(currentHash)
+        ? currentHash
+        : `#${this.currentWorkChapter}`;
     }
 
     const targetHash = `#case-study=${id}`;
@@ -159,6 +242,11 @@ export class NavigationController {
 
   public dispose(): void {
     this.disposed = true;
+    for (const t of this.initialAnchorTimers) {
+      window.clearTimeout(t);
+    }
+    this.initialAnchorTimers = [];
+    document.removeEventListener('click', this.handleAnchorClick);
     window.removeEventListener('hashchange', this.handleHashChange);
     window.removeEventListener('popstate', this.handleHashChange);
   }

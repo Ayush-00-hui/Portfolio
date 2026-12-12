@@ -2,8 +2,9 @@ import { test, expect } from '@playwright/test';
 import { saveReviewScreenshot, scrollToSection, skipIntroIfVisible } from './helpers';
 
 test.describe('After Hours YouTube Music & Cat Animation', () => {
-  test('uses exact playlist ID PLUEgsaImtsUk, does not autoplay, and syncs mocked YT events with cats & UI', async ({ page }) => {
-    // Intercept YouTube IFrame API script with a deterministic mock YT.Player
+  test('uses exact playlist ID PLUEgsaImtsUk, does not autoplay, and syncs mocked YT events with cats & UI', async ({
+    page,
+  }) => {
     await page.route('https://www.youtube.com/iframe_api', async (route) => {
       await route.fulfill({
         status: 200,
@@ -87,21 +88,30 @@ test.describe('After Hours YouTube Music & Cat Animation', () => {
     await expect(page.locator('#playlist-note')).toBeVisible();
   });
 
-  test('live YouTube embed check (records network/embed constraint without false pass)', async ({ page }) => {
+  test('live unmocked YouTube embed check (records real embed outcome honestly)', async ({ page }) => {
     await page.goto('/#after-hours', { waitUntil: 'domcontentloaded' });
     await skipIntroIfVisible(page);
     await scrollToSection(page, 'after-hours');
 
     await page.locator('#play-music-btn').click();
-    await page.waitForTimeout(2500);
+    await page.waitForTimeout(4000);
 
-    const status = await page.evaluate(() => ({
-      btnText: document.getElementById('play-music-btn')?.textContent?.trim(),
-      note: document.getElementById('playlist-note')?.textContent?.trim(),
-      hasIframe: !!document.querySelector('#yt-player-mount iframe'),
-    }));
-    // In live headless/sandboxed environments, YT iframe may load or hit embed/autoplay restriction;
-    // either way UI must not crash and must stay in a valid state.
+    const status = await page.evaluate(() => {
+      const iframe = document.querySelector<HTMLIFrameElement>('#yt-player-mount iframe');
+      return {
+        btnText: document.getElementById('play-music-btn')?.textContent?.trim(),
+        note: document.getElementById('playlist-note')?.textContent?.trim(),
+        hasIframe: !!iframe,
+        iframeSrc: iframe?.getAttribute('src') || null,
+        fallbackHref: document.getElementById('open-yt-music-link')?.getAttribute('href') || null,
+      };
+    });
+
+    await saveReviewScreenshot(page, 'music-unmocked.png', true);
+    expect(status.fallbackHref).toContain('PLUEgsaImtsUk');
     expect(['PLAY MUSIC', 'CONNECTING...', 'PAUSE MUSIC']).toContain(status.btnText);
+    if (status.iframeSrc) {
+      expect(status.iframeSrc).toContain('PLUEgsaImtsUk');
+    }
   });
 });

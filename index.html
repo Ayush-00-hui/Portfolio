@@ -20,13 +20,13 @@
 
     <canvas id="nexus-canvas" aria-hidden="true"></canvas>
 
-    <header class="top-bar" role="banner">
+    <header class="top-bar site-nav" role="banner">
       <a href="#hero" class="brand" aria-label="Ayush Arya Home">
         <span class="brand-text">AYUSH ARYA</span>
       </a>
 
       <nav class="main-nav" aria-label="Primary navigation">
-        <a href="#territory" class="nav-link" data-sec="territory">Work</a>
+        <a href="#selected-work" class="nav-link" data-sec="selected-work">Work</a>
         <a href="#who-i-am" class="nav-link" data-sec="who-i-am">About</a>
         <a href="#after-hours" class="nav-link" data-sec="after-hours">After Hours</a>
         <a href="#contact" class="nav-link" data-sec="contact">Contact</a>
@@ -42,32 +42,63 @@
     <nav class="mobile-drawer" id="mobile-drawer" aria-label="Mobile navigation" hidden>
       <a href="#hero">Home</a>
       <a href="#who-i-am">Who I Am</a>
-      <a href="#territory">Territory Runner</a>
-      <a href="#ulpin">3D ULPIN</a>
-      <a href="#robot">Robotics Concept</a>
+      <a href="#territory">01 · Territory Runner</a>
+      <a href="#ulpin">02 · 3D ULPIN</a>
+      <a href="#robot">03 · Robotics Concept</a>
       <a href="#after-hours">After Hours</a>
       <a href="#experience">Experience</a>
       <a href="#contact">Contact</a>
     </nav>
 
     <main id="main-content">
-      <!-- 01: EDITORIAL HERO (Fullscreen Creeper Intro -> Clean Editorial Reveal) -->
+      <!-- 01: TYPOGRAPHY-LED SPLIT HERO (Fullscreen Creeper Intro -> Split Editorial Reveal) -->
       <section id="hero" class="section section-hero" data-stage="hero" aria-label="Hero">
-        <div class="hero-content">
-          <p class="hero-role">AI/ML Engineering · Software Development · Automation</p>
-          <h1 class="hero-name">AYUSH ARYA.</h1>
-          <p class="hero-lead">Building intelligent systems, spatial apps, and practical software.</p>
+        <div class="hero-split">
+          <div class="hero-content">
+            <div class="hero-eyebrow">
+              <span class="hero-eyebrow-dot" aria-hidden="true"></span>
+              <span>PORTFOLIO EDITION // 2026</span>
+            </div>
+            <p class="hero-role">AI/ML Engineering · Software Development · Automation</p>
+            <h1 class="hero-name">
+              <span class="hero-name-line">AYUSH </span>
+              <span class="hero-name-line">ARYA.</span>
+            </h1>
+            <p class="hero-lead">
+              I turn ideas into intelligent systems, spatial experiences and working software.
+            </p>
 
-          <div class="hero-cta">
-            <a href="#territory" class="btn-solid">Explore My Work</a>
-            <button type="button" class="btn-outline" id="open-resume-btn">View Résumé</button>
-            <a href="#contact" class="btn-outline">Contact</a>
+            <div class="hero-cta">
+              <a href="#territory" class="btn-solid">Explore My Work</a>
+              <button type="button" class="btn-outline" id="open-resume-btn">View Résumé</button>
+              <a href="#contact" class="btn-outline">Contact</a>
+            </div>
           </div>
 
+          <div class="hero-artwork-shell">
+            <div
+              class="stage-viewport hero-artwork-viewport"
+              id="hero-artwork-viewport"
+              aria-label="Generative spatial artwork connecting voxel fragments to GPS contours and architectural planes"
+            ></div>
+            <div class="hero-artwork-caption">
+              <span>FIG 00 // SPATIAL CONVERGENCE</span>
+              <strong>VOXEL → TOPOGRAPHY → ARCHITECTURE</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-bottom-strip">
           <a href="#who-i-am" class="scroll-invite">
             <span class="invite-line" aria-hidden="true"></span>
-            <span>SCROLL TO EXPLORE</span>
+            <span>SCROLL TO DISCOVER</span>
           </a>
+          <nav class="hero-exhibition-strip" aria-label="Selected Work Preview">
+            <span class="hero-exhibition-label">SELECTED WORK //</span>
+            <a href="#territory" class="hero-exhibition-link" data-accent="mineral"><b>01</b> TERRITORY RUNNER</a>
+            <a href="#ulpin" class="hero-exhibition-link" data-accent="ivory"><b>02</b> 3D ULPIN</a>
+            <a href="#robot" class="hero-exhibition-link" data-accent="crimson"><b>03</b> ROBOTICS CONCEPT</a>
+          </nav>
         </div>
       </section>
 
@@ -85,109 +116,202 @@
         </div>
       </section>
 
-      <!-- 03: TERRITORY RUNNER -->
-      <section id="territory" class="section section-product" data-stage="territory" aria-label="Territory Runner">
-        <div class="product-hud">
-          <div class="product-head">
-            <div>
-              <span class="sec-kicker emerald">01 · TERRITORY RUNNER</span>
-              <h2 class="product-title">Run → Complete a loop → Claim territory → Compete.</h2>
-              <p class="product-sub">
-                A GPS-based multiplayer territory conquest app. (Interactive portfolio demonstration)
-              </p>
-            </div>
-            <div class="capture-pill" aria-live="polite">
-              <strong id="terr-stage-label">READY TO RUN</strong>
-              <span id="terr-area">0 m² · Ready</span>
-            </div>
-          </div>
-
-          <div class="product-bar">
-            <div class="btn-row">
-              <button type="button" class="ctrl-btn active" id="terr-start-btn">Start Run</button>
-              <button type="button" class="ctrl-btn" id="terr-view-btn">View: Follow Runner</button>
-              <button type="button" class="ctrl-btn" id="terr-reset-btn">Reset</button>
-              <button type="button" class="ctrl-btn" id="terr-draw-btn">Draw Route</button>
-            </div>
-            <div class="btn-row">
-              <button type="button" class="btn-solid sm" data-open-study="territory-runner">Case Study</button>
-              <a href="https://github.com/Ayush-00-hui/Territory-Runner-Game" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
-            </div>
-          </div>
-
-          <div class="draw-drawer" id="terr-draw-box" hidden>
-            <div class="draw-top">
-              <span>Click 3+ points to draw a custom loop</span>
-              <button type="button" class="pill-btn" id="terr-draw-clear">Clear</button>
-            </div>
-            <canvas id="terr-draw-canvas" width="360" height="160"></canvas>
-          </div>
+      <!-- 03: SELECTED WORK — UNIFIED STICKY EXHIBITION STAGE -->
+      <section
+        id="selected-work"
+        class="section section-exhibition work-exhibition-section"
+        data-stage="selected-work"
+        data-active-project="territory"
+        aria-label="Selected Work Exhibition"
+      >
+        <!-- Desktop deterministic scroll track (provides exact chapter resting stops; hidden on <=900px / reduced motion / plain-view) -->
+        <div class="work-scroll-track" aria-hidden="true">
+          <div class="work-step" data-chapter-step="territory"></div>
+          <div class="work-step" data-chapter-step="ulpin"></div>
+          <div class="work-step" data-chapter-step="robot"></div>
         </div>
 
-        <div class="stage-viewport territory-viewport" id="territory-viewport" aria-label="Territory Runner 3D Simulation"></div>
+        <div class="work-sticky-frame">
+          <div class="work-chrome-bar">
+            <div class="work-chrome-left">
+              <span class="sec-kicker">SELECTED WORK</span>
+              <span class="work-progress-text" id="work-progress-text">01 / 03</span>
+            </div>
+
+            <nav class="work-chapter-nav" aria-label="Selected Work chapters">
+              <button type="button" class="work-tab active" data-chapter-target="territory" aria-current="step">
+                <span class="work-tab-num">01</span>
+                <span class="work-tab-name">Territory Runner</span>
+              </button>
+              <button type="button" class="work-tab" data-chapter-target="ulpin">
+                <span class="work-tab-num">02</span>
+                <span class="work-tab-name">3D ULPIN</span>
+              </button>
+              <button type="button" class="work-tab" data-chapter-target="robot">
+                <span class="work-tab-num">03</span>
+                <span class="work-tab-name">Companion Robot</span>
+              </button>
+            </nav>
+
+            <div class="work-progress-track" aria-hidden="true">
+              <div class="work-progress-fill" id="work-progress-fill"></div>
+            </div>
+          </div>
+
+          <div class="work-stage-grid">
+            <!-- Active Chapter Metadata & Controls (Desktop overlaid in 1 cell; Mobile <=900px stacked vertically) -->
+            <div class="work-chapters-col">
+              <!-- CHAPTER 01: TERRITORY RUNNER -->
+              <article
+                id="territory"
+                class="work-chapter is-active"
+                data-chapter="territory"
+                aria-label="01 Territory Runner"
+              >
+                <div class="chapter-head">
+                  <span class="sec-kicker emerald">01 · TERRITORY RUNNER</span>
+                  <h2 class="product-title">Run. Close the loop. Claim turf.</h2>
+                  <p class="product-sub">
+                    A GPS-based multiplayer territory conquest app turning real-world runs into spatial turf. (Interactive portfolio demonstration)
+                  </p>
+                </div>
+
+                <div class="capture-pill" aria-live="polite">
+                  <strong id="terr-stage-label">READY TO RUN</strong>
+                  <span id="terr-area">0 m² · Ready</span>
+                </div>
+
+                <div class="chapter-controls" data-chapter-controls="territory">
+                  <div class="btn-row">
+                    <button type="button" class="ctrl-btn active" id="terr-start-btn">Start Run</button>
+                    <button type="button" class="ctrl-btn" id="terr-view-btn">View: Overview</button>
+                    <button type="button" class="ctrl-btn" id="terr-reset-btn">Reset</button>
+                    <button type="button" class="ctrl-btn" id="terr-draw-btn">Draw Route</button>
+                  </div>
+
+                  <div class="draw-drawer" id="terr-draw-box" hidden>
+                    <div class="draw-top">
+                      <span>Click 3+ points to draw a custom loop</span>
+                      <button type="button" class="pill-btn" id="terr-draw-clear">Clear</button>
+                    </div>
+                    <canvas id="terr-draw-canvas" width="360" height="140"></canvas>
+                  </div>
+
+                  <div class="chapter-links">
+                    <button type="button" class="btn-solid sm" data-open-study="territory-runner">Case Study</button>
+                    <a href="https://github.com/Ayush-00-hui/Territory-Runner-Game" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
+                  </div>
+                </div>
+
+                <div
+                  class="stage-viewport chapter-mobile-viewport"
+                  id="territory-mobile-viewport"
+                  aria-label="Territory Runner 3D Simulation"
+                ></div>
+              </article>
+
+              <!-- CHAPTER 02: 3D ULPIN -->
+              <article
+                id="ulpin"
+                class="work-chapter"
+                data-chapter="ulpin"
+                aria-label="02 3D ULPIN"
+                hidden
+                inert
+              >
+                <div class="chapter-head">
+                  <span class="sec-kicker amber">02 · 3D ULPIN</span>
+                  <h2 class="product-title">Volumetric Architectural Land Twin</h2>
+                  <p class="product-sub">
+                    Turns flat 2D cadastral land records into layered 3D building twins distinguishing individual floors, volumetric units, and subsurface utilities.
+                  </p>
+                </div>
+
+                <div class="chapter-controls" data-chapter-controls="ulpin">
+                  <div class="slider-inline">
+                    <label for="ulpin-explode">Explode Floors</label>
+                    <input id="ulpin-explode" type="range" min="0" max="1" step="0.05" value="0.2" />
+                  </div>
+
+                  <div class="btn-row">
+                    <button type="button" class="ctrl-btn active" data-ulpin-floor="all">All</button>
+                    <button type="button" class="ctrl-btn" data-ulpin-floor="0">Ground</button>
+                    <button type="button" class="ctrl-btn" data-ulpin-floor="1">Floor 1</button>
+                    <button type="button" class="ctrl-btn" data-ulpin-floor="2">Floor 2</button>
+                    <button type="button" class="ctrl-btn" data-ulpin-floor="3">Penthouse</button>
+                  </div>
+
+                  <div class="btn-row">
+                    <button type="button" class="ctrl-btn" id="ulpin-2d-btn">2D Parcel</button>
+                    <button type="button" class="ctrl-btn active" id="ulpin-ug-btn">Underground</button>
+                    <button type="button" class="ctrl-btn" id="ulpin-rot-btn">Rotate</button>
+                    <button type="button" class="ctrl-btn" id="ulpin-reset-btn">Reset</button>
+                  </div>
+
+                  <div class="chapter-links">
+                    <button type="button" class="btn-solid sm" data-open-study="3d-ulpin">Case Study</button>
+                    <a href="https://github.com/Ayush-00-hui/3D-ULPIN" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
+                  </div>
+                </div>
+
+                <div
+                  class="stage-viewport chapter-mobile-viewport"
+                  id="ulpin-mobile-viewport"
+                  aria-label="3D ULPIN Architectural Twin"
+                ></div>
+              </article>
+
+              <!-- CHAPTER 03: COMPANION ROBOTICS CONCEPT -->
+              <article
+                id="robot"
+                class="work-chapter"
+                data-chapter="robot"
+                aria-label="03 Companion Robotics Concept"
+                hidden
+                inert
+              >
+                <div class="chapter-head">
+                  <span class="status-pill">UPCOMING PROJECT — IN PROGRESS</span>
+                  <h2 class="product-title">Companion Robotics Concept</h2>
+                  <p class="product-sub">
+                    Rotate the dial or poke the robot to test OLED expressions. Eyes follow your pointer; inactivity makes it sleepy.
+                  </p>
+                </div>
+
+                <div class="speech-bubble" id="robot-bubble" aria-live="polite" aria-atomic="true" hidden></div>
+
+                <div class="chapter-controls" data-chapter-controls="robot">
+                  <div class="robot-actions">
+                    <button type="button" class="btn-solid sm" id="robot-poke-btn">Poke Me</button>
+                  </div>
+
+                  <div id="robot-knob-mount" class="emotion-knob-mount"></div>
+                </div>
+
+                <div
+                  class="stage-viewport chapter-mobile-viewport"
+                  id="robot-mobile-viewport"
+                  aria-label="Companion Robot 3D Concept"
+                ></div>
+              </article>
+            </div>
+
+            <!-- Right Column (Desktop >900px): Unified Single WebGL Exhibition Stage -->
+            <div class="work-stage-viewport-wrap">
+              <div
+                class="stage-viewport work-stage-viewport"
+                id="work-stage-viewport"
+                aria-label="Selected Work Interactive 3D Stage"
+              ></div>
+              <div class="work-stage-caption" id="work-stage-caption" aria-live="polite">
+                <span>STAGE 01 // TERRITORY RUNNER</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </section>
 
-      <!-- 04: 3D ULPIN -->
-      <section id="ulpin" class="section section-arch" data-stage="ulpin" aria-label="3D ULPIN">
-        <div class="arch-topbar">
-          <div>
-            <span class="sec-kicker amber">02 · 3D ULPIN</span>
-            <h2 class="product-title">Volumetric Architectural Land Twin</h2>
-            <p class="product-sub">
-              Traditional land records describe property in 2D. A 3D representation distinguishes separate floors, volumetric units, and underground utility layers.
-            </p>
-          </div>
-          <div class="btn-row">
-            <button type="button" class="btn-solid sm" data-open-study="3d-ulpin">Case Study</button>
-            <a href="https://github.com/Ayush-00-hui/3D-ULPIN" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
-          </div>
-        </div>
-
-        <div class="stage-viewport ulpin-viewport" id="ulpin-viewport" aria-label="3D ULPIN Architectural Twin"></div>
-
-        <div class="arch-dock">
-          <div class="slider-inline">
-            <label for="ulpin-explode">Explode Floors</label>
-            <input id="ulpin-explode" type="range" min="0" max="1" step="0.05" value="0.2" />
-          </div>
-          <div class="btn-row">
-            <button type="button" class="ctrl-btn active" data-ulpin-floor="all">All</button>
-            <button type="button" class="ctrl-btn" data-ulpin-floor="0">Ground</button>
-            <button type="button" class="ctrl-btn" data-ulpin-floor="1">Floor 1</button>
-            <button type="button" class="ctrl-btn" data-ulpin-floor="2">Floor 2</button>
-            <button type="button" class="ctrl-btn" data-ulpin-floor="3">Penthouse</button>
-            <button type="button" class="ctrl-btn" id="ulpin-2d-btn">2D Parcel</button>
-            <button type="button" class="ctrl-btn active" id="ulpin-ug-btn">Underground</button>
-            <button type="button" class="ctrl-btn" id="ulpin-rot-btn">Rotate</button>
-            <button type="button" class="ctrl-btn" id="ulpin-reset-btn">Reset</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- 05: UPCOMING ROBOTICS PROJECT -->
-      <section id="robot" class="section section-character" data-stage="robot" aria-label="Upcoming Robotics Project">
-        <div class="robot-grid">
-          <div class="stage-viewport robot-viewport" id="robot-viewport" aria-label="Companion Robot 3D Concept"></div>
-
-          <div class="char-hud">
-            <span class="status-pill">UPCOMING ROBOTICS PROJECT — IN PROGRESS</span>
-            <h2 class="product-title">Companion Robotics Concept</h2>
-            <p class="product-sub">
-              Rotate the dial or poke the robot to test expressions. Eyes follow your pointer; inactivity makes it sleepy.
-            </p>
-
-            <div class="speech-bubble" id="robot-bubble" hidden></div>
-
-            <div class="robot-actions">
-              <button type="button" class="btn-solid sm" id="robot-poke-btn">Poke Me</button>
-            </div>
-
-            <div id="robot-knob-mount" class="emotion-knob-mount"></div>
-          </div>
-        </div>
-      </section>
-
-      <!-- 06: AFTER HOURS — JUST VIBING (CUTE HEADPHONE CATS) -->
+      <!-- 04: AFTER HOURS — JUST VIBING (CUTE HEADPHONE CATS) -->
       <section id="after-hours" class="section-cats" data-stage="after-hours" aria-label="After Hours">
         <div class="cats-wrap">
           <div class="cats-copy">
@@ -219,7 +343,7 @@
         </div>
       </section>
 
-      <!-- 07: EXPERIENCE & SKILLS -->
+      <!-- 05: EXPERIENCE & SKILLS -->
       <section id="experience" class="section-clean" data-stage="experience" aria-label="Experience and Skills">
         <div class="clean-wrap">
           <span class="sec-kicker">EXPERIENCE &amp; SKILLS</span>
@@ -230,7 +354,7 @@
         </div>
       </section>
 
-      <!-- 08: CONTACT -->
+      <!-- 06: CONTACT -->
       <footer id="contact" class="section-clean section-footer" data-stage="contact" aria-label="Contact">
         <div class="clean-wrap">
           <span class="sec-kicker">CONTACT</span>

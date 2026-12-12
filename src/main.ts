@@ -11,12 +11,13 @@ import {
   NavigationController,
   type CaseStudyId,
 } from './core/NavigationController';
-import { ProjectTransitions } from './core/ProjectTransitions';
+import { WorkExhibitionController } from './core/WorkExhibitionController';
 import { PlaylistPlayer } from './services/PlaylistPlayer';
 import { CatVibeCanvas } from './ui/CatVibeCanvas';
 import { EmotionKnob } from './ui/EmotionKnob';
 import { RobotWarningOverlay } from './ui/RobotWarningOverlay';
 import { NexusEngine } from './webgl/NexusEngine';
+import type { WorkChapterId } from './webgl/core/types';
 import type { TerritoryViewMode } from './webgl/scenes/TerritoryRunnerScene';
 import type { RobotExpression } from './webgl/scenes/CompanionRobot';
 
@@ -161,21 +162,6 @@ function init(): void {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const robotWarning = new RobotWarningOverlay(reducedMotion);
 
-  const projectTransitions = new ProjectTransitions({
-    onSectionActivityChange: (stage, active) => {
-      const vpId =
-        stage === 'territory'
-          ? 'territory-viewport'
-          : stage === 'ulpin'
-            ? 'ulpin-viewport'
-            : stage === 'robot'
-              ? 'robot-viewport'
-              : null;
-      const vp = vpId ? document.getElementById(vpId) : null;
-      if (vp) vp.style.pointerEvents = active ? 'auto' : 'none';
-    },
-  });
-
   let emotionKnob: EmotionKnob | null = null;
   let engine: NexusEngine | null = null;
 
@@ -189,9 +175,12 @@ function init(): void {
         onRobotBubble: (msg) => {
           if (!robotBubble) return;
           if (msg) {
+            const isWarning = msg.toUpperCase().includes('STOP IT BROOO');
+            robotBubble.setAttribute('aria-live', isWarning ? 'off' : 'polite');
             robotBubble.textContent = msg;
             robotBubble.hidden = false;
           } else {
+            robotBubble.setAttribute('aria-live', 'polite');
             robotBubble.hidden = true;
           }
         },
@@ -199,7 +188,7 @@ function init(): void {
           emotionKnob?.setValue(exp, false);
         },
         onRobotWarning: () => {
-          robotWarning.trigger();
+          robotWarning.trigger(2000);
         },
       });
     } catch {
@@ -222,7 +211,7 @@ function init(): void {
     });
   }
 
-  // Modal helpers + Deterministic Navigation & Section Lifecycle
+  // Modal helpers + Deterministic Navigation, Section Lifecycle & Sticky Work Exhibition
   const backdrop = document.getElementById('modal-backdrop');
   const titleEl = document.getElementById('modal-title');
   const bodyEl = document.getElementById('modal-body');
@@ -237,43 +226,59 @@ function init(): void {
     if (backdrop) backdrop.hidden = true;
   };
 
-  const lifecycle = new SectionLifecycle('[data-stage]');
-  const nav = new NavigationController(lifecycle, {
+  let nav: NavigationController | null = null;
+  const exhibition = new WorkExhibitionController({
+    engine,
+    onActiveProjectChange: (project) => nav?.setCurrentWorkChapter(project),
+  });
+
+  const lifecycle = new SectionLifecycle('main > [data-stage]');
+  nav = new NavigationController(lifecycle, {
     onStageSync: (stage) => {
       engine?.setActiveStage(stage);
-      projectTransitions.setActiveStage(stage);
+    },
+    onChapterNavigate: (chapter, behavior) => {
+      exhibition.notifyChapterNavigate(chapter, behavior);
     },
     onOpenCaseStudy: (id) => {
-      projectTransitions.notifyDirectNavigation();
       const { title, html } = buildCaseStudyHtml(id);
       openModal(title, html);
     },
     onCloseCaseStudy: hideModal,
     onPlainViewChange: (enabled) => {
       engine?.setPlainView(enabled);
-      projectTransitions.setPlainView(enabled);
       plainBtn?.setAttribute('aria-pressed', String(enabled));
+      exhibition.setPlainView(enabled);
     },
     onDirectHashLoad: (hash) => {
-      projectTransitions.notifyDirectNavigation();
       if (hash && hash !== '#hero') {
         engine?.skipIntro();
         skipBtn?.classList.add('hidden');
       }
     },
   });
+  nav.setCurrentWorkChapter(exhibition.getState().activeProject);
 
-  document.querySelectorAll<HTMLAnchorElement>('.nav-link, .mobile-drawer a, .hero-cta a[href^="#"], .scroll-invite').forEach((link) => {
-    link.addEventListener('click', () => projectTransitions.notifyDirectNavigation());
+  document.querySelectorAll<HTMLButtonElement>('.work-tab[data-chapter-target]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.getAttribute('data-chapter-target') as WorkChapterId | null;
+      if (target) {
+        const hash = `#${target}`;
+        if (window.location.hash !== hash) {
+          history.replaceState(null, '', hash);
+        }
+        nav?.scrollToSection(target, 'smooth');
+      }
+    });
   });
 
-  document.getElementById('modal-close-btn')?.addEventListener('click', () => nav.closeCaseStudy());
+  document.getElementById('modal-close-btn')?.addEventListener('click', () => nav?.closeCaseStudy());
   backdrop?.addEventListener('click', (e) => {
-    if (e.target === backdrop) nav.closeCaseStudy();
+    if (e.target === backdrop) nav?.closeCaseStudy();
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && backdrop && !backdrop.hidden) {
-      nav.closeCaseStudy();
+      nav?.closeCaseStudy();
     }
   });
 
@@ -281,7 +286,7 @@ function init(): void {
     const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-open-study]');
     const id = btn?.getAttribute('data-open-study') as CaseStudyId | null;
     if (id && CASE_STUDIES[id]) {
-      nav.openCaseStudy(id);
+      nav?.openCaseStudy(id);
     }
   });
 
@@ -312,7 +317,7 @@ function init(): void {
   });
   plainBtn?.addEventListener('click', () => {
     const next = !document.body.classList.contains('plain-view');
-    nav.setPlainView(next);
+    nav?.setPlainView(next);
   });
 
   // Territory Runner Controls (driven by TerritorySimulation state)
@@ -346,10 +351,10 @@ function init(): void {
 
   terrStartBtn?.addEventListener('click', () => engine?.startTerritoryDemo());
 
-  const viewModes: TerritoryViewMode[] = ['runner', 'overview', 'topdown', 'phone'];
+  const viewModes: TerritoryViewMode[] = ['overview', 'runner', 'topdown', 'phone'];
   const viewLabels: Record<TerritoryViewMode, string> = {
-    runner: 'View: Follow Runner',
     overview: 'View: Overview',
+    runner: 'View: Follow Runner',
     topdown: 'View: GPS Map',
     phone: 'View: Mobile App',
   };
@@ -427,6 +432,9 @@ function init(): void {
     engine?.pokeRobot();
   });
 
+  exhibition.setEmotionKnob(emotionKnob);
+  exhibition.recompute(true);
+
   // AFTER HOURS — Cute Cats + Official YouTube Music Playlist Player
   const catCanvas = document.getElementById('cat-vibe-canvas') as HTMLCanvasElement | null;
   const catVibe = catCanvas ? new CatVibeCanvas(catCanvas) : null;
@@ -493,6 +501,7 @@ function init(): void {
   drawer?.querySelectorAll('a').forEach((a) =>
     a.addEventListener('click', () => {
       drawer.hidden = true;
+      menuBtn?.setAttribute('aria-expanded', 'false');
     })
   );
 
@@ -510,9 +519,9 @@ function init(): void {
   });
 
   window.addEventListener('beforeunload', () => {
-    nav.dispose();
+    nav?.dispose();
+    exhibition.dispose();
     lifecycle.dispose();
-    projectTransitions.dispose();
     robotWarning.dispose();
     emotionKnob?.dispose();
     playlistPlayer?.dispose();

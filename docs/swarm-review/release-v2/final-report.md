@@ -1,0 +1,25 @@
+# Release v2 Independent QA & Creative Verification Report
+
+## Verdict: APPROVED (All 3 Mandatory Review Cycles Passed — Zero Release-Blocking Defects)
+
+## Review Cycle Summary
+
+### Review Cycle A — Creative Quality & Root-Cause Discovery (`vite preview`)
+Ran the full 23-test suite (`17` passed, `6` failed) and visually inspected screenshots across all 6 viewports. Identified and rejected **8 real defects** back to owners (`#94`):
+1. **`@architecture` (A1–A4)**: Direct `#ulpin`/`#robot` hash loads raced with CSS `scroll-behavior: smooth` (`behavior: 'auto'`) and Chromium's native fragment scroll to `<article>` (`scrollY = 1576`); `.work-tab` clicks didn't update `window.location.hash` before Case Study restore; mobile `.work-chrome-bar` scrolled behind transparent `.top-bar`; `#robot-bubble` stretched full column width; `#terr-view-btn` started with `View: Follow Runner` while `TerritoryRunnerScene` initialized in `overview`.
+2. **`@projects` (P1–P3)**: `TerritoryRunnerScene` dropped to `~2–4 fps` (`216.7 ms/frame`) in SwiftShader causing `Start Run -> COMPLETE` to exceed `35 s`; `View: Mobile App` clipped the bottom smartphone bezel; `UlpinArchitecturalModel` solid floors stayed visible alongside `CompanionRobot` wireframe mid-transition.
+3. **`@characters` (C1)**: `CompanionRobot.setEntranceTransition` coalesced wireframe before ULPIN solids cleared.
+
+### Review Cycle B — Interaction Quality & Fix Verification (`vite preview`)
+Rebuilt production bundle (`npm run build` in `1.08 s`), re-ran all 23 Playwright tests (**`23 / 23` passed** in `3.1 m`), recorded all 5 `.webm` walkthroughs, and visually inspected updated screenshots & frame sequences via `read_file`:
+- **Intro & Split Hero (`@cinematic`, `@creative`, `@assets`)**: Verified `00 // THE UNEXPECTED ENCOUNTER` sunlit voxel diorama (`intro-00.png`), radial voxel debris explosion (`intro-01.png`), clean Split Hero reveal (`intro-complete-split-hero.png`), `#hero-artwork-viewport` topographic GPS contours + architectural planes, `SCROLL TO DISCOVER`, `SELECTED WORK // 01..03`, zero early hero bleed, zero audio autoplay, zero replay, and working `Skip` / `prefers-reduced-motion` / direct `#ulpin` hash bypass.
+- **Sticky Exhibition & Overlay Regression (`@motion`, `@architecture`, `@projects`, `@characters`)**: Verified `0` `TransitionOverlay` canvases, `0` occluded titles or controls across **14 intermediate scroll offsets** and **4 reverse scroll offsets**, clean in-viewport `Territory -> ULPIN` polygon-to-parcel morph (`transition-terr-to-ulpin.png`, `trans-fwd-08.png`, `trans-rev-09.png`), synchronized `ULPIN -> Robot` wireframe handoff (`transition-ulpin-to-robot.png`, `trans-rev-19.png`), strict single-active-chapter `hidden` + `inert` + `disabled` isolation, frosted `.top-bar` header clearing stacked mobile sections (`vp-territory-390x844.png`, `vp-territory-768x1024.png`), transparent stacked `.work-chapter` cards, unclipped upright `View: Mobile App` smartphone framing (`territory-view-phone.png`), Territory run completion (`10,778 m² · 371 m` in `13.9–22 s`), 5-poke `STOP IT BROOO!` warning with compact speech pill + active cooldown (`robot-stop-it-brooo-warning.png`), and live YouTube Music `PLUEgsaImtsUk` embed (`music-unmocked.png`).
+
+### Review Cycle C — Production Quality (`vite dev` & `vite preview` Parity, 6 Viewports, Performance)
+Verified **`23 / 23` passing** on `vite dev` (`3.1 m`) matching `vite preview` (`23 / 23`), `0` uncaught page errors, `0` console errors (excluding external network constraints), `0` horizontal overflow and `0` right-edge `Plain View` header clipping across `1920x1080`, `1440x900`, `1366x768`, `768x1024`, `390x844`, and `360x800`, improved SwiftShader frame rates (`37.2–37.8 fps` Hero, `15.2–18.0 fps` Territory, `10.4–10.9 fps` ULPIN, `16.1–16.9 fps` Robot), and all GLBs within budget (`<= 364 KB`).
+
+## Honest Limitations & Notes
+- **Headless Software WebGL**: All browser metrics were captured under Chromium SwiftShader (`--use-angle=swiftshader`) rather than hardware GPU; real desktop/mobile GPU frame rates are expected to be higher, while SwiftShader frame timing reflects CPU software rasterization.
+- **Audio & Live YouTube Embed**: `music-unmocked.png` verified real YouTube IFrame embedding for playlist `PLUEgsaImtsUk` (`Touchbase` visible inside iframe); actual speaker audio output is not asserted in headless Chromium, and automated state-transition assertions (`PLAYING`/`PAUSED`/`ERROR`) rely on mocked YT callbacks in `tests/music.spec.ts`.
+- **Bundle Chunk Size Warning**: Vite emits a >500 kB chunk warning for the split `three` vendor chunk (`571.29 kB` raw / `145.94 kB` gzipped), which is expected for Three.js + GLTFLoader.
+- **Timed Screenshot Latency**: In the standalone `capture_review_media.mjs` frame capture, Chromium's `page.screenshot()` blocking overhead (~0.5–0.7 s under SwiftShader) stepped `intro-00.png` (`Arrival`) directly into `intro-01.png` (`BLAST` debris + shockwave), while `intro-cinematic.webm` captured the full continuous sequence.

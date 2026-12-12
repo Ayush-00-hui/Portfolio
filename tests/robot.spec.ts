@@ -15,23 +15,41 @@ const EMOTIONS = [
 ];
 
 test.describe('Companion Robot & Rotary EmotionKnob', () => {
-  test('red Poke Me on right side, rotary knob keyboard/click/drag, 10 expressions synced, and 5-poke STOP IT BROOO! sequence', async ({ page }) => {
+  test('red Poke Me contrast & non-overlapping placement, rotary knob keyboard/click/drag, 10 expressions synced, 5-poke warning + cooldown', async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/#robot', { waitUntil: 'domcontentloaded' });
     await skipIntroIfVisible(page);
     await scrollToSection(page, 'robot');
 
-    // Verify Poke Me is red (#DC2626 -> rgb(220, 38, 38)) and on the right side of the robot viewport on desktop
+    // Verify status pill reads UPCOMING PROJECT — IN PROGRESS
+    await expect(page.locator('#robot .status-pill')).toContainText('UPCOMING PROJECT — IN PROGRESS');
+
+    // Verify Poke Me is red (#DC2626 -> rgb(220, 38, 38)), white text, above knob, and does NOT overlap #work-stage-viewport
     const layout = await page.evaluate(() => {
-      const vp = document.getElementById('robot-viewport')?.getBoundingClientRect();
+      const vp = document.getElementById('work-stage-viewport')?.getBoundingClientRect();
       const pokeEl = document.getElementById('robot-poke-btn');
+      const knobEl = document.getElementById('robot-knob-mount');
       const poke = pokeEl?.getBoundingClientRect();
-      const bg = pokeEl ? window.getComputedStyle(pokeEl).backgroundColor : '';
-      if (!vp || !poke) return { ok: false, bg };
-      return { ok: poke.left >= vp.right - 20, bg, vpRight: vp.right, pokeLeft: poke.left };
+      const knob = knobEl?.getBoundingClientRect();
+      const st = pokeEl ? window.getComputedStyle(pokeEl) : null;
+      if (!vp || !poke || !knob || !st) return { ok: false, reason: 'missing elements' };
+      const noOverlapVp = poke.right <= vp.left + 2 || poke.left >= vp.right - 2;
+      const aboveKnob = poke.bottom <= knob.top + 4;
+      return {
+        ok: noOverlapVp && aboveKnob,
+        noOverlapVp,
+        aboveKnob,
+        bg: st.backgroundColor,
+        color: st.color,
+        pokeRect: { left: poke.left, right: poke.right, top: poke.top, bottom: poke.bottom },
+        vpLeft: vp.left,
+      };
     });
-    expect(layout.ok, `Poke Me must be to the right of robot viewport on desktop: ${JSON.stringify(layout)}`).toBe(true);
+    expect(layout.ok, `Poke Me placement invalid: ${JSON.stringify(layout)}`).toBe(true);
     expect(layout.bg).toBe('rgb(220, 38, 38)');
+    expect(layout.color).toBe('rgb(255, 255, 255)');
 
     const slider = page.locator('#robot-knob-mount [role="slider"]');
     await expect(slider).toBeVisible();
@@ -52,7 +70,7 @@ test.describe('Companion Robot & Rotary EmotionKnob', () => {
     }
 
     // Click a detent directly
-    const detents = page.locator('#robot-knob-mount [data-index], #robot-knob-mount .knob-detent');
+    const detents = page.locator('#robot-knob-mount [data-index], #robot-knob-mount .emotion-knob-detent');
     if ((await detents.count()) >= 5) {
       await detents.nth(4).click();
       await expect(slider).toHaveAttribute('aria-valuenow', '4');
@@ -106,13 +124,24 @@ test.describe('Companion Robot & Rotary EmotionKnob', () => {
     const pointerEvents = await warningAlert.evaluate((el) => window.getComputedStyle(el).pointerEvents);
     expect(pointerEvents).toBe('none');
 
+    // Verify solid card background (no bleed-through)
+    const cardAlpha = await warningAlert.locator('.robot-warning-card').evaluate((el) => {
+      const m = window.getComputedStyle(el).backgroundColor.match(/rgba?\([^,]+,[^,]+,[^,]+(?:,\s*([\d.]+))?\)/);
+      return m && m[1] !== undefined ? parseFloat(m[1]) : 1;
+    });
+    expect(cardAlpha).toBeGreaterThanOrEqual(0.95);
+
     await saveReviewScreenshot(page, 'robot-stop-it-brooo-warning.png', true);
+
+    // Cooldown verification: clicking Poke Me while warning is active MUST NOT skip straight to Heyyy!
+    await pokeBtn.click();
+    await expect(bubble).toContainText('STOP IT BROOO!');
 
     // Warning disappears cleanly and counter resets back to neutral (0)
     await expect(warningAlert).toBeHidden({ timeout: 4500 });
     await expect(slider).toHaveAttribute('aria-valuenow', '0', { timeout: 4000 });
 
-    // Next poke after reset starts back at Poke 1 ("Heyyy!")
+    // Next poke after cooldown & reset starts back at Poke 1 ("Heyyy!")
     await pokeBtn.click();
     await expect(bubble).toContainText('Heyyy!');
     await expect(slider).toHaveAttribute('aria-valuenow', '1');
@@ -120,14 +149,10 @@ test.describe('Companion Robot & Rotary EmotionKnob', () => {
 
   test('inactivity transitions robot to Sleepy and syncs EmotionKnob', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/#who-i-am', { waitUntil: 'load' });
+    await page.goto('/#robot', { waitUntil: 'load' });
     await skipIntroIfVisible(page);
-    await page.waitForTimeout(500);
-    await page.evaluate(() => {
-      document.getElementById('robot')?.scrollIntoView({ behavior: 'instant', block: 'center' });
-    });
-    await page.waitForTimeout(400);
-    await expect(page.locator('#robot-viewport')).toBeInViewport({ ratio: 0.5 });
+    await scrollToSection(page, 'robot');
+    await expect(page.locator('#work-stage-viewport')).toBeInViewport({ ratio: 0.4 });
 
     const slider = page.locator('#robot-knob-mount [role="slider"]');
     await page.waitForTimeout(12_000);

@@ -37,10 +37,13 @@ export class CatVibeCanvas {
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D | null;
   private readonly motionQuery: MediaQueryList;
+  private readonly visibilityObserver: IntersectionObserver | null = null;
   private rafId = 0;
   private lastNow = performance.now();
   private state: CatVibeState = 'IDLE';
   private reducedMotion: boolean;
+  private isNearViewport = true;
+  private disposed = false;
 
   private playEnergy = 0;
   private waitBlend = 0;
@@ -89,13 +92,32 @@ export class CatVibeCanvas {
     this.motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
     this.reducedMotion = this.motionQuery.matches;
     this.motionQuery.addEventListener('change', this.onMotionChange);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      this.visibilityObserver = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.target === this.canvas) {
+              this.isNearViewport = entry.isIntersecting;
+              this.syncLoop();
+            }
+          }
+        },
+        { rootMargin: '250px 0px' }
+      );
+      this.visibilityObserver.observe(this.canvas);
+    }
 
     this.setupHiDpi();
-    this.rafId = requestAnimationFrame(this.loop);
+    this.renderFrame(performance.now());
+    this.syncLoop();
   }
 
   public setState(nextState: CatVibeState): void {
     this.state = nextState;
+    this.renderFrame(performance.now());
+    this.syncLoop();
   }
 
   public getState(): CatVibeState {
@@ -103,17 +125,40 @@ export class CatVibeCanvas {
   }
 
   public setPlaying(on: boolean): void {
-    this.state = on ? 'PLAYING' : 'PAUSED';
+    this.setState(on ? 'PLAYING' : 'PAUSED');
   }
 
   public dispose(): void {
-    cancelAnimationFrame(this.rafId);
+    this.disposed = true;
+    if (this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+    this.visibilityObserver?.disconnect();
     this.motionQuery.removeEventListener('change', this.onMotionChange);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
   }
 
   private onMotionChange = (e: MediaQueryListEvent): void => {
     this.reducedMotion = e.matches;
+    this.renderFrame(performance.now());
   };
+
+  private onVisibilityChange = (): void => {
+    this.syncLoop();
+  };
+
+  private syncLoop(): void {
+    if (this.disposed) return;
+    const shouldRun = this.isNearViewport && !document.hidden;
+    if (shouldRun && !this.rafId) {
+      this.lastNow = performance.now();
+      this.rafId = requestAnimationFrame(this.loop);
+    } else if (!shouldRun && this.rafId) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = 0;
+    }
+  }
 
   private setupHiDpi(): void {
     if (!this.ctx) return;
@@ -345,21 +390,29 @@ export class CatVibeCanvas {
       ctx.quadraticCurveTo(3, 17, 7, 14);
       ctx.stroke();
     } else if (this.playEnergy > 0.35) {
-      const singOpen =
-        (0.5 + 0.5 * Math.sin(t * (cat.energetic ? 7.6 : 4.8) + cat.phaseOffset)) *
-        this.playEnergy *
-        (cat.energetic ? 6.5 : 3.8);
-      if (singOpen > 1.8) {
+      if (this.reducedMotion) {
         ctx.fillStyle = '#be123c';
         ctx.beginPath();
-        ctx.ellipse(0, 14.5, cat.energetic ? 5.2 : 3.8, singOpen, 0, 0, Math.PI * 2);
+        ctx.ellipse(0, 14.5, cat.energetic ? 4.8 : 3.6, cat.energetic ? 4.2 : 2.8, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
       } else {
-        ctx.beginPath();
-        ctx.arc(-4, 12, 4, 0, Math.PI);
-        ctx.arc(4, 12, 4, 0, Math.PI);
-        ctx.stroke();
+        const singOpen =
+          (0.5 + 0.5 * Math.sin(t * (cat.energetic ? 7.6 : 4.8) + cat.phaseOffset)) *
+          this.playEnergy *
+          (cat.energetic ? 6.5 : 3.8);
+        if (singOpen > 1.8) {
+          ctx.fillStyle = '#be123c';
+          ctx.beginPath();
+          ctx.ellipse(0, 14.5, cat.energetic ? 5.2 : 3.8, singOpen, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.arc(-4, 12, 4, 0, Math.PI);
+          ctx.arc(4, 12, 4, 0, Math.PI);
+          ctx.stroke();
+        }
       }
     } else {
       ctx.beginPath();
@@ -402,7 +455,13 @@ export class CatVibeCanvas {
   }
 
   private loop = (now: number): void => {
+    this.rafId = 0;
+    if (this.disposed || !this.isNearViewport || document.hidden) return;
+    this.renderFrame(now);
     this.rafId = requestAnimationFrame(this.loop);
+  };
+
+  private renderFrame(now: number): void {
     if (!this.ctx) return;
 
     const dt = Math.min(Math.max((now - this.lastNow) * 0.001, 0.001), 0.05);
@@ -450,5 +509,5 @@ export class CatVibeCanvas {
 
     // Decorative floating notes (fade out cleanly when paused/idle/error)
     this.drawNotes(this.ctx, dt, t);
-  };
+  }
 }

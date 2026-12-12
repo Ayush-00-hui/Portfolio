@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { SceneManager } from './SceneManager';
+import { SceneManager, isWorkChapterId } from './SceneManager';
 import { ViewportRegistry } from './ViewportRegistry';
-import type { StageId } from './types';
+import type { SectionViewportScene, StageId } from './types';
 
 export interface FrameStats {
   renderedStages: StageId[];
@@ -13,7 +13,8 @@ export interface FrameStats {
 /**
  * Single shared WebGL2 renderer that renders each visible SectionViewportScene
  * strictly inside its section-owned DOM container via gl.viewport + gl.scissor.
- * Offscreen scenes are skipped completely; Plain View or hidden tabs pause rendering.
+ * Offscreen, inactive-sticky, or hidden scenes are skipped completely;
+ * Plain View or hidden tabs pause rendering.
  */
 export class SharedRenderer {
   public readonly renderer: THREE.WebGLRenderer;
@@ -132,6 +133,60 @@ export class SharedRenderer {
     this.rafId = requestAnimationFrame(tick);
   }
 
+  private renderSceneInViewport(
+    scene: SectionViewportScene,
+    elapsed: number,
+    dt: number,
+    vw: number,
+    vh: number,
+    preserveColorBuffer: boolean
+  ): boolean {
+    const rect = this.viewportRegistry.measure(scene.id);
+    if (!rect || !rect.visible) {
+      return false;
+    }
+
+    const left = Math.max(0, Math.floor(rect.left));
+    const right = Math.min(vw, Math.ceil(rect.right));
+    const top = Math.max(0, Math.floor(rect.top));
+    const bottom = Math.min(vh, Math.ceil(rect.bottom));
+    const clippedW = right - left;
+    const clippedH = bottom - top;
+
+    if (clippedW < 2 || clippedH < 2) {
+      return false;
+    }
+
+    if (Math.abs(scene.camera.aspect - rect.aspect) > 0.005) {
+      scene.resize(rect.width, rect.height, rect.dpr, rect.aspect);
+    }
+
+    scene.update(elapsed, dt, this.reducedMotion);
+
+    const fullH = rect.height;
+    const fullW = rect.width;
+    const glViewportX = rect.left;
+    const glViewportY = vh - rect.bottom;
+    const glScissorX = left;
+    const glScissorY = vh - bottom;
+
+    this.renderer.setScissorTest(true);
+    this.renderer.setViewport(glViewportX, glViewportY, fullW, fullH);
+    this.renderer.setScissor(glScissorX, glScissorY, clippedW, clippedH);
+
+    const alpha = scene.clearAlpha ?? 1;
+    if (!preserveColorBuffer && scene.clearColor !== undefined && alpha > 0) {
+      this.tmpColor.set(scene.clearColor);
+      this.renderer.setClearColor(this.tmpColor, alpha);
+      this.renderer.clear(true, true, true);
+    } else {
+      this.renderer.clearDepth();
+    }
+
+    this.renderer.render(scene.scene, scene.camera);
+    return true;
+  }
+
   private renderFrame(elapsed: number, dt: number): void {
     const vw = window.innerWidth;
     const vh = window.innerHeight;
@@ -141,80 +196,102 @@ export class SharedRenderer {
 
     const renderedStages: StageId[] = [];
     const skippedStages: StageId[] = [];
+    const allScenes = this.sceneManager.getAll();
 
-    for (const scene of this.sceneManager.getAll()) {
-      const fullscreen = scene.isFullscreenActive?.() ?? false;
-      if (fullscreen) {
-        const aspect = vh > 0 ? vw / vh : 1;
-        if (Math.abs(scene.camera.aspect - aspect) > 0.005) {
-          scene.resize(vw, vh, this.viewportRegistry.getDpr(), aspect);
+    const fullscreenScenes = allScenes.filter((s) => s.isFullscreenActive?.() ?? false);
+    const hasOpaqueFullscreen = fullscreenScenes.some((s) => (s.clearAlpha ?? 1) >= 0.99);
+
+    if (!hasOpaqueFullscreen) {
+      const isSandboxActive = this.sceneManager.getActiveStage() === 'sandbox';
+      const layoutMode = this.sceneManager.getExhibitionLayoutMode();
+      const renderChapters = this.sceneManager.getExhibitionRenderChapters();
+      let stickyExhibitionDrawn = false;
+
+      // Render non-exhibition viewport scenes and stacked exhibition chapters in registration order
+      for (const scene of allScenes) {
+        if (scene.isFullscreenActive?.()) continue;
+        if (scene.id === 'intro') {
+          skippedStages.push(scene.id);
+          continue;
         }
-        scene.update(elapsed, dt, this.reducedMotion);
+        if (isSandboxActive && scene.id !== 'sandbox') {
+          skippedStages.push(scene.id);
+          continue;
+        }
+        if (!isSandboxActive && scene.id === 'sandbox') {
+          skippedStages.push(scene.id);
+          continue;
+        }
 
-        this.renderer.setScissorTest(true);
-        this.renderer.setViewport(0, 0, vw, vh);
-        this.renderer.setScissor(0, 0, vw, vh);
-        if (scene.clearColor !== undefined) {
-          this.tmpColor.set(scene.clearColor);
-          this.renderer.setClearColor(this.tmpColor, scene.clearAlpha ?? 1);
-          this.renderer.clear(true, true, true);
+        if (isWorkChapterId(scene.id) && layoutMode === 'sticky') {
+          // Sticky exhibition chapters render in explicit exhibition order below
+          continue;
+        }
+
+        if (this.renderSceneInViewport(scene, elapsed, dt, vw, vh, false)) {
+          renderedStages.push(scene.id);
         } else {
-          this.renderer.clearDepth();
+          skippedStages.push(scene.id);
         }
-        this.renderer.render(scene.scene, scene.camera);
-        renderedStages.push(scene.id);
-        continue;
       }
 
-      const rect = this.viewportRegistry.measure(scene.id);
-      if (!rect || !rect.visible) {
-        skippedStages.push(scene.id);
-        continue;
+      // Render active sticky exhibition scene(s) inside #work-stage-viewport in explicit order
+      if (!isSandboxActive && layoutMode === 'sticky') {
+        const renderSet = new Set<StageId>(renderChapters);
+        for (const chId of renderChapters) {
+          const chScene = this.sceneManager.get(chId);
+          if (!chScene) continue;
+          const drawn = this.renderSceneInViewport(
+            chScene,
+            elapsed,
+            dt,
+            vw,
+            vh,
+            stickyExhibitionDrawn
+          );
+          if (drawn) {
+            stickyExhibitionDrawn = true;
+            renderedStages.push(chScene.id);
+          } else {
+            skippedStages.push(chScene.id);
+          }
+        }
+        for (const scene of allScenes) {
+          if (isWorkChapterId(scene.id) && !renderSet.has(scene.id)) {
+            skippedStages.push(scene.id);
+          }
+        }
       }
-
-      // Clip scissor rect to canvas bounds
-      const left = Math.max(0, Math.floor(rect.left));
-      const right = Math.min(vw, Math.ceil(rect.right));
-      const top = Math.max(0, Math.floor(rect.top));
-      const bottom = Math.min(vh, Math.ceil(rect.bottom));
-      const clippedW = right - left;
-      const clippedH = bottom - top;
-
-      if (clippedW < 2 || clippedH < 2) {
-        skippedStages.push(scene.id);
-        continue;
+    } else {
+      for (const scene of allScenes) {
+        if (!scene.isFullscreenActive?.()) {
+          skippedStages.push(scene.id);
+        }
       }
+    }
 
-      // Keep scene camera aligned to container's full aspect ratio
-      if (Math.abs(scene.camera.aspect - rect.aspect) > 0.005) {
-        scene.resize(rect.width, rect.height, rect.dpr, rect.aspect);
+    // Fullscreen cinematic scenes (e.g., CreeperHero intro) render last so REVEAL composites over HeroArtwork
+    for (const fs of fullscreenScenes) {
+      const aspect = vh > 0 ? vw / vh : 1;
+      if (Math.abs(fs.camera.aspect - aspect) > 0.005) {
+        fs.resize(vw, vh, this.viewportRegistry.getDpr(), aspect);
       }
-
-      scene.update(elapsed, dt, this.reducedMotion);
-
-      // WebGL viewport/scissor origin is bottom-left in CSS pixels (scaled internally by pixelRatio)
-      const fullH = rect.height;
-      const fullW = rect.width;
-      const glViewportX = rect.left;
-      const glViewportY = vh - rect.bottom;
-
-      const glScissorX = left;
-      const glScissorY = vh - bottom;
+      fs.update(elapsed, dt, this.reducedMotion);
 
       this.renderer.setScissorTest(true);
-      this.renderer.setViewport(glViewportX, glViewportY, fullW, fullH);
-      this.renderer.setScissor(glScissorX, glScissorY, clippedW, clippedH);
+      this.renderer.setViewport(0, 0, vw, vh);
+      this.renderer.setScissor(0, 0, vw, vh);
 
-      if (scene.clearColor !== undefined) {
-        this.tmpColor.set(scene.clearColor);
-        this.renderer.setClearColor(this.tmpColor, scene.clearAlpha ?? 1);
+      const alpha = fs.clearAlpha ?? 1;
+      if (fs.clearColor !== undefined && alpha > 0) {
+        this.tmpColor.set(fs.clearColor);
+        this.renderer.setClearColor(this.tmpColor, alpha);
         this.renderer.clear(true, true, true);
       } else {
         this.renderer.clearDepth();
       }
-
-      this.renderer.render(scene.scene, scene.camera);
-      renderedStages.push(scene.id);
+      this.renderer.render(fs.scene, fs.camera);
+      renderedStages.push(fs.id);
     }
 
     this.renderer.setScissorTest(false);

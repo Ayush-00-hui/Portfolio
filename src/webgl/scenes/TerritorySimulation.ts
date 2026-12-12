@@ -48,6 +48,20 @@ export interface PolygonValidationResult {
   reason?: string;
 }
 
+export interface TerritoryStorySnapshot {
+  storyProgress: number;
+  loopProgress: number;
+  runnerWorldPos: [number, number];
+  runnerHeadingRad: number;
+  runnerSpeedWorld: number;
+  turnRateRadPerSec: number;
+  routeTrail: [number, number][];
+  previewPolygon: [number, number][] | null;
+  polygonExtrude: number;
+  snapToCloseActive: boolean;
+  recommendedPhoneScreen: TerritoryPhoneScreen;
+}
+
 export const METERS_PER_WORLD_UNIT = 35.0;
 export const SNAP_TO_CLOSE_METERS = 30.0;
 export const MIN_CAPTURE_AREA_SQM = 150.0;
@@ -188,7 +202,7 @@ export class TerritorySimulation {
   private totalLoopWorldLength = 0;
 
   private phaseTimer = 0;
-  private readonly runDurationSeconds = 9.5; // ~9.5s demo run at 1x speed
+  private readonly runDurationSeconds = 7.2; // Crisp ~7.2s run + ~2.1s capture/celebrate = ~9.3s total
   private lastSampledProgress = -1;
 
   constructor() {
@@ -343,6 +357,90 @@ export class TerritorySimulation {
     this.emit();
   }
 
+  public getDefaultLoopPolygon(): [number, number][] {
+    return this.sampledLoop.slice(0, -1).map(([x, z]): [number, number] => [x, z]);
+  }
+
+  /**
+   * Computes a non-destructive deterministic preview snapshot for scroll-driven
+   * storytelling (0..1) without mutating READY phase or manual simulation state.
+   */
+  public getStorySnapshot(progress: number): TerritoryStorySnapshot {
+    const p = Math.max(0, Math.min(1, progress));
+    const loopEnd = 0.84;
+    const loopProgress = Math.max(0, Math.min(1, p / loopEnd));
+    const { pos, heading } = this.sampleAtProgress(loopProgress);
+
+    if (p <= 0.01) {
+      return {
+        storyProgress: p,
+        loopProgress: 0,
+        runnerWorldPos: pos,
+        runnerHeadingRad: heading,
+        runnerSpeedWorld: 0,
+        turnRateRadPerSec: 0,
+        routeTrail: [],
+        previewPolygon: null,
+        polygonExtrude: 0,
+        snapToCloseActive: false,
+        recommendedPhoneScreen: 'home',
+      };
+    }
+
+    const targetDist = loopProgress * this.totalLoopWorldLength;
+    const routeTrail: [number, number][] = [];
+    for (let i = 0; i < this.sampledLoop.length; i++) {
+      if (this.cumulativeDistWorld[i] <= targetDist) {
+        routeTrail.push([this.sampledLoop[i][0], this.sampledLoop[i][1]]);
+      } else {
+        break;
+      }
+    }
+    if (loopProgress >= 1) {
+      const first = this.sampledLoop[0];
+      routeTrail.push([first[0], first[1]]);
+    } else {
+      routeTrail.push([pos[0], pos[1]]);
+    }
+
+    const hPrev = this.sampleAtProgress(Math.max(0, loopProgress - 0.015)).heading;
+    const hNext = this.sampleAtProgress(Math.min(1, loopProgress + 0.015)).heading;
+    const dHeading = wrapAngle(hNext - hPrev);
+    const dtSpan = 0.03 * this.runDurationSeconds;
+    const turnRate = loopProgress < 1 ? dHeading / Math.max(1e-4, dtSpan) : 0;
+
+    const baseSpeed = this.totalLoopWorldLength / this.runDurationSeconds;
+    const accelFactor = Math.min(1, loopProgress / 0.06);
+    const runnerSpeedWorld = loopProgress < 1 ? baseSpeed * (0.45 + 0.55 * accelFactor) : 0;
+
+    const startPos = this.sampledLoop[0];
+    const distToStartMeters =
+      Math.hypot(pos[0] - startPos[0], pos[1] - startPos[1]) * METERS_PER_WORLD_UNIT;
+    const snapToCloseActive =
+      loopProgress >= 0.6 && loopProgress < 1 && distToStartMeters <= SNAP_TO_CLOSE_METERS;
+
+    const previewPolygon = p >= loopEnd ? this.getDefaultLoopPolygon() : null;
+    const extrudeRaw = Math.max(0, Math.min(1, (p - loopEnd) / (0.98 - loopEnd)));
+    const polygonExtrude = extrudeRaw * extrudeRaw * (3 - 2 * extrudeRaw);
+
+    const recommendedPhoneScreen: TerritoryPhoneScreen =
+      p >= 0.94 ? 'tools' : p >= loopEnd ? 'map' : 'live';
+
+    return {
+      storyProgress: p,
+      loopProgress,
+      runnerWorldPos: pos,
+      runnerHeadingRad: heading,
+      runnerSpeedWorld,
+      turnRateRadPerSec: turnRate,
+      routeTrail,
+      previewPolygon,
+      polygonExtrude,
+      snapToCloseActive,
+      recommendedPhoneScreen,
+    };
+  }
+
   /**
    * Validates and captures a user-drawn custom polygon in world coordinates.
    */
@@ -430,7 +528,7 @@ export class TerritorySimulation {
 
     if (phase === 'LOOP_CLOSED') {
       this.phaseTimer += dt;
-      if (this.phaseTimer >= 0.35) {
+      if (this.phaseTimer >= 0.28) {
         this.phaseTimer = 0;
         this.state.phase = 'CAPTURED';
         this.state.stageLabel = PHASE_LABELS.CAPTURED;
@@ -442,7 +540,7 @@ export class TerritorySimulation {
 
     if (phase === 'CAPTURED') {
       this.phaseTimer += dt;
-      if (this.phaseTimer >= 0.65) {
+      if (this.phaseTimer >= 0.5) {
         this.phaseTimer = 0;
         this.state.phase = 'CELEBRATING';
         this.state.stageLabel = PHASE_LABELS.CELEBRATING;
@@ -454,7 +552,7 @@ export class TerritorySimulation {
 
     if (phase === 'CELEBRATING') {
       this.phaseTimer += dt;
-      if (this.phaseTimer >= 1.6) {
+      if (this.phaseTimer >= 1.3) {
         this.phaseTimer = 0;
         this.state.phase = 'COMPLETE';
         this.state.stageLabel = PHASE_LABELS.COMPLETE;

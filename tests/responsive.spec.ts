@@ -1,14 +1,15 @@
 import { test, expect } from '@playwright/test';
 import {
+  assertHeaderNotClipped,
   assertNoHorizontalOverflow,
   attachErrorCollectors,
   saveReviewScreenshot,
+  scrollToSection,
   skipIntroIfVisible,
 } from './helpers';
 
 const VIEWPORTS = [
   { name: '1920x1080', width: 1920, height: 1080 },
-  { name: '1536x864', width: 1536, height: 864 },
   { name: '1440x900', width: 1440, height: 900 },
   { name: '1366x768', width: 1366, height: 768 },
   { name: '768x1024', width: 768, height: 1024 },
@@ -18,39 +19,57 @@ const VIEWPORTS = [
 
 const SECTIONS = ['hero', 'who-i-am', 'territory', 'ulpin', 'robot', 'after-hours', 'experience', 'contact'];
 
-test.describe('Responsive layout across 7 viewports', () => {
+test.describe('Responsive layout across all 6 required viewports', () => {
   for (const vp of VIEWPORTS) {
-    test(`zero horizontal overflow and bounded sections at ${vp.name}`, async ({ page }) => {
+    test(`zero overflow, zero header Plain View clipping, bounded viewports & evidence at ${vp.name}`, async ({
+      page,
+    }) => {
       const { consoleErrors, pageErrors } = attachErrorCollectors(page);
       await page.setViewportSize({ width: vp.width, height: vp.height });
       await page.goto('/#who-i-am', { waitUntil: 'domcontentloaded' });
       await skipIntroIfVisible(page);
-      await page.waitForTimeout(400);
+      await page.waitForTimeout(450);
 
       await assertNoHorizontalOverflow(page);
+      await assertHeaderNotClipped(page);
 
+      // Scroll through Hero and save Hero evidence per viewport
+      await scrollToSection(page, 'hero');
+      await page.waitForTimeout(350);
+      await assertNoHorizontalOverflow(page);
+      await assertHeaderNotClipped(page);
+      await saveReviewScreenshot(page, `vp-hero-${vp.name}.png`);
+
+      // Check all sections + capture Selected Work evidence
       for (const id of SECTIONS) {
-        const exists = await page.locator(`#${id}`).count();
-        if (exists > 0) {
-          await page.evaluate((secId) => {
-            document.getElementById(secId)?.scrollIntoView({ behavior: 'instant', block: 'start' });
-          }, id);
-          await page.waitForTimeout(250);
-          await assertNoHorizontalOverflow(page);
+        if (id === 'hero') continue;
+        await scrollToSection(page, id);
+        await page.waitForTimeout(250);
+        await assertNoHorizontalOverflow(page);
+        await assertHeaderNotClipped(page);
+
+        if (id === 'territory') {
+          await saveReviewScreenshot(page, `vp-territory-${vp.name}.png`);
+        } else if (id === 'robot') {
+          await saveReviewScreenshot(page, `vp-robot-${vp.name}.png`);
         }
       }
 
-      if (vp.name === '1440x900' || vp.name === '390x844') {
-        await page.evaluate(() => {
-          document.getElementById('robot')?.scrollIntoView({ behavior: 'instant', block: 'start' });
-        });
-        await page.waitForTimeout(300);
-        await saveReviewScreenshot(page, `responsive-robot-${vp.name}.png`);
+      // On <= 900px viewports verify stacked mobile viewports; on > 900px verify #work-stage-viewport
+      if (vp.width <= 900) {
+        await scrollToSection(page, 'territory');
+        await expect(page.locator('#territory-mobile-viewport')).toBeVisible();
+        await expect(page.locator('#ulpin-mobile-viewport')).toBeVisible();
+        await expect(page.locator('#robot-mobile-viewport')).toBeVisible();
+      } else {
+        await scrollToSection(page, 'territory');
+        await expect(page.locator('#work-stage-viewport')).toBeVisible();
       }
 
       expect(pageErrors, `Uncaught page errors at ${vp.name}`).toEqual([]);
-      // Allow zero console errors (filter out external network errors if offline)
-      const fatalConsole = consoleErrors.filter((e) => !e.includes('youtube.com') && !e.includes('ERR_NAME_NOT_RESOLVED'));
+      const fatalConsole = consoleErrors.filter(
+        (e) => !e.includes('youtube.com') && !e.includes('ERR_NAME_NOT_RESOLVED')
+      );
       expect(fatalConsole, `Console errors at ${vp.name}`).toEqual([]);
     });
   }

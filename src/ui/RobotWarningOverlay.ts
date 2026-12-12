@@ -27,7 +27,7 @@ function injectWarningStyles(): void {
 
     .robot-warning-overlay.is-visible {
       opacity: 1;
-      animation: robot-warning-pulse 1.95s ease-in-out forwards;
+      animation: robot-warning-pulse 2s ease-in-out forwards;
     }
 
     .robot-warning-overlay.reduced-motion.is-visible {
@@ -37,11 +37,21 @@ function injectWarningStyles(): void {
 
     @keyframes robot-warning-pulse {
       0% { opacity: 0; }
-      6% { opacity: 1; }
-      45% { opacity: 0.92; }
-      65% { opacity: 1; }
-      85% { opacity: 0.94; }
+      5% { opacity: 1; }
+      82% { opacity: 1; }
       100% { opacity: 0; }
+    }
+
+    @keyframes robot-card-glow {
+      0% {
+        box-shadow: 0 0 28px rgba(239, 68, 68, 0.35), inset 0 0 20px rgba(220, 38, 38, 0.18);
+      }
+      50% {
+        box-shadow: 0 0 64px rgba(239, 68, 68, 0.65), inset 0 0 32px rgba(220, 38, 38, 0.28);
+      }
+      100% {
+        box-shadow: 0 0 36px rgba(239, 68, 68, 0.42), inset 0 0 22px rgba(220, 38, 38, 0.2);
+      }
     }
 
     .robot-warning-card {
@@ -51,9 +61,7 @@ function injectWarningStyles(): void {
       text-align: center;
       gap: 10px;
       padding: 28px 36px;
-      background: rgba(12, 10, 14, 0.97);
-      backdrop-filter: blur(6px);
-      -webkit-backdrop-filter: blur(6px);
+      background: #0c0a0e;
       border: 2px solid #ef4444;
       box-shadow:
         0 0 44px rgba(239, 68, 68, 0.45),
@@ -61,21 +69,34 @@ function injectWarningStyles(): void {
       max-width: min(520px, 92vw);
     }
 
+    .robot-warning-overlay.is-visible .robot-warning-card {
+      animation: robot-card-glow 2s ease-in-out 1 forwards;
+    }
+
+    .robot-warning-overlay.reduced-motion.is-visible .robot-warning-card {
+      animation: none;
+    }
+
     .robot-warning-triangle {
       width: 56px;
       height: 56px;
       color: #ef4444;
       filter: drop-shadow(0 0 12px rgba(239, 68, 68, 0.65));
-      animation: robot-triangle-bob 0.6s ease-in-out infinite alternate;
+      transform-origin: center;
+    }
+
+    .robot-warning-overlay.is-visible .robot-warning-triangle {
+      animation: robot-triangle-pulse 2s ease-in-out 1 forwards;
     }
 
     .robot-warning-overlay.reduced-motion .robot-warning-triangle {
       animation: none;
     }
 
-    @keyframes robot-triangle-bob {
-      from { transform: scale(1); }
-      to { transform: scale(1.08); }
+    @keyframes robot-triangle-pulse {
+      0% { transform: scale(0.96); }
+      45% { transform: scale(1.08); }
+      100% { transform: scale(1); }
     }
 
     .robot-warning-title {
@@ -122,6 +143,7 @@ export class RobotWarningOverlay {
     }
     this.element.setAttribute('role', 'alert');
     this.element.setAttribute('aria-live', 'assertive');
+    this.element.setAttribute('aria-atomic', 'true');
     this.element.hidden = true;
 
     const card = document.createElement('div');

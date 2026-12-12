@@ -209,11 +209,17 @@ function injectKnobStyles(): void {
       padding: 12px;
     }
 
+    .emotion-knob-inner.is-disabled,
+    .emotion-knob-root.is-disabled .emotion-knob-detent {
+      cursor: not-allowed;
+      opacity: 0.52;
+    }
+
     .emotion-knob-index {
       font-family: var(--font-mono, ui-monospace, monospace);
       font-size: 10px;
       letter-spacing: 0.1em;
-      color: rgba(244, 241, 234, 0.52);
+      color: rgba(244, 241, 234, 0.72);
       line-height: 1;
       margin-bottom: 4px;
     }
@@ -233,7 +239,7 @@ function injectKnobStyles(): void {
       gap: 8px;
       font-family: var(--font-mono, ui-monospace, monospace);
       font-size: 11px;
-      color: rgba(244, 241, 234, 0.68);
+      color: rgba(244, 241, 234, 0.80);
       letter-spacing: 0.04em;
     }
 
@@ -274,6 +280,7 @@ export class EmotionKnob {
   private displayAngle = 0;
   private targetAngle = 0;
   private isDragging = false;
+  private disabled = false;
   private dragPointerId: number | null = null;
   private rafId: number | null = null;
   private wheelAccumulator = 0;
@@ -319,6 +326,7 @@ export class EmotionKnob {
       detent.appendChild(dot);
 
       detent.addEventListener('click', () => {
+        if (this.disabled) return;
         this.selectIndex(idx, true);
         this.sliderEl.focus({ preventScroll: true });
       });
@@ -396,6 +404,28 @@ export class EmotionKnob {
     this.selectIndex(idx, emit);
   }
 
+  /**
+   * Enable or disable user interaction and focusability (e.g., when Chapter 03 is inactive).
+   */
+  public setEnabled(enabled: boolean): void {
+    this.disabled = !enabled;
+    this.element.classList.toggle('is-disabled', this.disabled);
+    this.sliderEl.classList.toggle('is-disabled', this.disabled);
+    this.sliderEl.tabIndex = enabled ? 0 : -1;
+    if (this.disabled) {
+      this.isDragging = false;
+      this.dragPointerId = null;
+      this.sliderEl.classList.remove('is-dragging');
+      this.sliderEl.setAttribute('aria-disabled', 'true');
+    } else {
+      this.sliderEl.removeAttribute('aria-disabled');
+    }
+    for (const btn of this.detentEls) {
+      btn.disabled = this.disabled;
+      btn.tabIndex = -1;
+    }
+  }
+
   private selectIndex(idx: number, emit: boolean, immediate = false): void {
     const clamped = ((idx % DETENT_COUNT) + DETENT_COUNT) % DETENT_COUNT;
     const changed = clamped !== this.currentIndex;
@@ -452,6 +482,7 @@ export class EmotionKnob {
   }
 
   private onPointerDown = (e: PointerEvent): void => {
+    if (this.disabled) return;
     if (e.button !== 0 && e.pointerType === 'mouse') return;
     this.isDragging = true;
     this.dragPointerId = e.pointerId;
@@ -516,6 +547,7 @@ export class EmotionKnob {
   }
 
   private onKeyDown = (e: KeyboardEvent): void => {
+    if (this.disabled) return;
     let next: number | null = null;
     if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
       next = Math.min(DETENT_COUNT - 1, this.currentIndex + 1);
@@ -542,6 +574,7 @@ export class EmotionKnob {
    * is actively focused (or Shift is held), so normal page scrolling is never hijacked.
    */
   private onWheel = (e: WheelEvent): void => {
+    if (this.disabled) return;
     const isFocused = document.activeElement === this.sliderEl;
     if (!isFocused && !e.shiftKey) return;
 
@@ -555,6 +588,14 @@ export class EmotionKnob {
   };
 
   private startAnimation(): void {
+    const reduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduced) {
+      this.displayAngle = this.targetAngle;
+      this.rotorEl.style.transform = `rotate(${this.displayAngle.toFixed(2)}deg)`;
+      return;
+    }
     if (this.rafId !== null) return;
     const step = () => {
       const diff = this.targetAngle - this.displayAngle;

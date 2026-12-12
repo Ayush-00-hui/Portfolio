@@ -2,7 +2,10 @@ import { test, expect } from '@playwright/test';
 import { saveReviewScreenshot, scrollToSection, skipIntroIfVisible } from './helpers';
 
 test.describe('3D ULPIN architectural twin', () => {
-  test('floors, max explode framing, 2D parcel, underground, rotate, and reset sync UI & 3D state', async ({ page }) => {
+  test('floors, max explode framing, 2D parcel, underground, rotate, and reset sync UI & 3D state', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/#ulpin', { waitUntil: 'domcontentloaded' });
     await skipIntroIfVisible(page);
     await scrollToSection(page, 'ulpin');
@@ -18,13 +21,14 @@ test.describe('3D ULPIN architectural twin', () => {
     // Max explode
     await explodeSlider.fill('1');
     await explodeSlider.dispatchEvent('input');
-    await page.waitForTimeout(500);
+    await page.waitForTimeout(550);
     expect(await explodeSlider.inputValue()).toBe('1');
     await saveReviewScreenshot(page, 'ulpin-exploded.png', true);
 
     // Select Floor 1
     await floor1Btn.click();
     await expect(floor1Btn).toHaveClass(/active/);
+    await page.waitForTimeout(300);
 
     // Toggle 2D Parcel
     await btn2d.click();

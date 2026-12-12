@@ -1,0 +1,72 @@
+{
+  "preview": {
+    "capturedAt": "2026-12-12T04:40:43.725Z",
+    "navTiming": {
+      "domContentLoadedMs": 273,
+      "loadEventMs": 1064
+    },
+    "heroTiming": {
+      "frames": 34,
+      "avgFrameMs": 26.88,
+      "maxFrameMs": 50,
+      "fps": 37.2
+    },
+    "territoryTiming": {
+      "frames": 14,
+      "avgFrameMs": 65.63,
+      "maxFrameMs": 118.8,
+      "fps": 15.2
+    },
+    "ulpinTiming": {
+      "frames": 10,
+      "avgFrameMs": 96.33,
+      "maxFrameMs": 129.9,
+      "fps": 10.4
+    },
+    "robotTiming": {
+      "frames": 16,
+      "avgFrameMs": 59.13,
+      "maxFrameMs": 83.4,
+      "fps": 16.9
+    }
+  },
+  "modelSizes": {
+    "companion_robot.glb": 83580,
+    "creeper.glb": 37144,
+    "human_runner.glb": 240176,
+    "smartphone.glb": 32184,
+    "territory_park.glb": 364336,
+    "ulpin_building.glb": 208764
+  },
+  "dev": {
+    "capturedAt": "2026-12-12T04:45:58.616Z",
+    "navTiming": {
+      "domContentLoadedMs": 267,
+      "loadEventMs": 966
+    },
+    "heroTiming": {
+      "frames": 34,
+      "avgFrameMs": 26.48,
+      "maxFrameMs": 50,
+      "fps": 37.8
+    },
+    "territoryTiming": {
+      "frames": 17,
+      "avgFrameMs": 55.63,
+      "maxFrameMs": 83.3,
+      "fps": 18
+    },
+    "ulpinTiming": {
+      "frames": 10,
+      "avgFrameMs": 91.36,
+      "maxFrameMs": 100,
+      "fps": 10.9
+    },
+    "robotTiming": {
+      "frames": 15,
+      "avgFrameMs": 62.06,
+      "maxFrameMs": 100,
+      "fps": 16.1
+    }
+  }
+}

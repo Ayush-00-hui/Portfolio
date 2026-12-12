@@ -1,6 +1,12 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { SectionViewportScene, StageId, ViewportContext } from '../core/types';
+import type {
+  StageId,
+  UlpinExhibitionScene,
+  ViewportContext,
+  WorkChapterId,
+} from '../core/types';
+import { ResourceTracker } from '../core/ResourceTracker';
 
 export interface UlpinState {
   explode: number;
@@ -12,6 +18,20 @@ export interface UlpinState {
 
 export type UlpinStateListener = (state: Readonly<UlpinState>) => void;
 
+interface MaterialEntry {
+  mat: THREE.Material;
+  baseOpacity: number;
+  baseTransparent: boolean;
+  baseDepthWrite: boolean;
+}
+
+interface AnnotationTick {
+  group: THREE.Group;
+  lineMat: THREE.LineBasicMaterial;
+  pipMat: THREE.MeshBasicMaterial;
+  baseX: number;
+}
+
 const DEFAULT_STATE: UlpinState = {
   explode: 0.2,
   selectedFloor: null,
@@ -20,20 +40,30 @@ const DEFAULT_STATE: UlpinState = {
   yaw: 0.45,
 };
 
+const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
+const smoothstep = (edge0: number, edge1: number, x: number): number => {
+  const t = clamp01((x - edge0) / (edge1 - edge0));
+  return t * t * (3 - 2 * t);
+};
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+
 /**
  * 3D ULPIN Architectural Digital Twin
- * Loads the Blender-modeled multi-storey building (matte concrete slabs,
- * structural columns, mullions, clear architectural glass, balconies, rooftop pergola)
- * + 2D cadastral parcel boundary, restrained volumetric units, subsurface conduits,
- * unified state emitter, per-scene lighting, and bounding-box camera framing.
+ * Integrates the Blender-modeled multi-storey building (matte concrete slabs,
+ * structural H-columns, mullions, clear reflective glazing, cantilevered balconies,
+ * rooftop solar & pergola), 2D cadastral parcel boundary, volumetric property units,
+ * subsurface utility conduits, architectural annotations, wireframe construction rig,
+ * and deterministic in-viewport entrance/exit transitions inside #work-stage-viewport.
  */
-export class UlpinArchitecturalModel implements SectionViewportScene {
+export class UlpinArchitecturalModel implements UlpinExhibitionScene {
   public readonly id: StageId = 'ulpin';
   public readonly group = new THREE.Group();
   public readonly scene = new THREE.Scene();
   public readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-  public readonly clearColor = 0x161922;
+  public readonly clearColor = 0x0b0c10;
   public readonly clearAlpha = 0;
+
+  private readonly tracker = new ResourceTracker();
 
   private readonly buildingRoot = new THREE.Group();
   private readonly floorGroups: THREE.Group[] = [
@@ -47,47 +77,100 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
   private readonly undergroundGroup = new THREE.Group();
   private readonly parcelGroup = new THREE.Group();
 
+  // Architectural wireframe construction rig (for ULPIN -> Robot morph)
+  private readonly wireframeRoot = new THREE.Group();
+  private readonly wireFloorGroups: THREE.Group[] = [
+    new THREE.Group(),
+    new THREE.Group(),
+    new THREE.Group(),
+    new THREE.Group(),
+  ];
+  private readonly wireRoofGroup = new THREE.Group();
+  private readonly fallbackWireGroup = new THREE.Group();
+  private readonly wireMatEntries: { mat: THREE.LineBasicMaterial; baseOpacity: number }[] = [];
+  private readonly wireParcelFrameGroup = new THREE.Group();
+
+  // Architectural annotation ticks & cadastral datum lines
+  private readonly annotationGroup = new THREE.Group();
+  private readonly annotationTicks: AnnotationTick[] = [];
+  private readonly parcelDimMats: THREE.LineBasicMaterial[] = [];
+
+  // Material baselines per logical layer for clean reversible fades
+  private readonly floorMatEntries: MaterialEntry[][] = [[], [], [], []];
+  private readonly roofMatEntries: MaterialEntry[] = [];
+  private readonly undergroundMatEntries: MaterialEntry[] = [];
+  private parcelGroundMat!: THREE.MeshStandardMaterial;
+  private parcelGroundMesh!: THREE.Mesh;
+  private parcelBorderMat!: THREE.LineBasicMaterial;
+  private parcelBorderLoop!: THREE.LineLoop;
+  private parcelMarkerMat!: THREE.MeshStandardMaterial;
+  private readonly parcelMarkers: THREE.Mesh[] = [];
+
+  private glbLoaded = false;
+  private maxHorizontalSpan = 7.0;
+  private disposed = false;
+
   private state: UlpinState = { ...DEFAULT_STATE };
   private readonly listeners = new Set<UlpinStateListener>();
 
+  // Story & Transition Drivers
+  private storyProgress = 0;
+  private hasManualOverride = false;
+  private entranceProgress = 1;
+  private exitProgress = 0;
+
   private currentExplode = DEFAULT_STATE.explode;
+  private currentScaleY = 1.0;
+  private currentYaw = DEFAULT_STATE.yaw;
   private currentCamPos = new THREE.Vector3(6.5, 4.8, 7.5);
   private currentLookAt = new THREE.Vector3(0, 1.8, 0);
   private hasFittedOnce = false;
   private containerAspect = 16 / 10;
-
-  private readonly disposableGeos: THREE.BufferGeometry[] = [];
-  private readonly disposableMats: THREE.Material[] = [];
 
   constructor() {
     this.setupLighting();
     this.buildParcelAndGround();
     this.buildPropertyUnits();
     this.buildUndergroundConduits();
+    this.buildAnnotations();
+    this.buildWireframeFallback();
     this.loadBuildingModel();
 
     this.buildingRoot.add(this.roofGroup);
-    this.group.add(this.parcelGroup, this.buildingRoot, this.undergroundGroup);
+    for (let i = 0; i < 4; i++) {
+      this.wireframeRoot.add(this.wireFloorGroups[i]);
+    }
+    this.wireframeRoot.add(this.wireRoofGroup, this.fallbackWireGroup, this.wireParcelFrameGroup);
+    this.wireframeRoot.visible = false;
+
+    this.group.add(
+      this.parcelGroup,
+      this.buildingRoot,
+      this.undergroundGroup,
+      this.annotationGroup,
+      this.wireframeRoot
+    );
     this.scene.add(this.group);
 
+    this.applyTransitionVisuals();
     this.fitCameraToBounds(this.camera, this.containerAspect, true);
   }
 
   public init(ctx: ViewportContext): void {
     this.scene.environment = ctx.envTexture;
-    this.scene.environmentIntensity = 0.45;
+    this.scene.environmentIntensity = 0.55;
   }
 
   public resize(width: number, height: number, _dpr: number, aspect: number): void {
     if (width <= 0 || height <= 0) return;
-    this.containerAspect = aspect;
-    this.camera.aspect = aspect;
+    this.containerAspect = Math.max(0.25, aspect);
+    this.camera.aspect = this.containerAspect;
     this.camera.updateProjectionMatrix();
-    this.fitCameraToBounds(this.camera, aspect, true);
+    this.fitCameraToBounds(this.camera, this.containerAspect, true);
   }
 
   public setActive(_active: boolean): void {
-    // Active state tracked by SceneManager; framing remains responsive
+    // Active state tracked by SceneManager
   }
 
   public setPointer(_nx: number, _ny: number): void {
@@ -95,9 +178,9 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.72);
-    const key = new THREE.DirectionalLight(0xfffbf2, 1.18);
-    key.position.set(6.5, 9.5, 6.5);
+    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x263142, 0.76);
+    const key = new THREE.DirectionalLight(0xfffaf0, 1.24);
+    key.position.set(6.5, 9.8, 6.5);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
     key.shadow.camera.near = 0.5;
@@ -107,12 +190,13 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
     key.shadow.camera.top = 7.8;
     key.shadow.camera.bottom = -4.5;
     key.shadow.bias = -0.0005;
+    key.shadow.normalBias = 0.015;
     key.shadow.radius = 3;
 
-    const fill = new THREE.DirectionalLight(0xdbeafe, 0.42);
+    const fill = new THREE.DirectionalLight(0xdbeafe, 0.48);
     fill.position.set(-6.5, 4.5, 5.0);
 
-    const rim = new THREE.DirectionalLight(0xf1f5f9, 0.30);
+    const rim = new THREE.DirectionalLight(0xf1f5f9, 0.36);
     rim.position.set(0, 5.0, -7.0);
 
     this.scene.add(hemi, key, fill, rim);
@@ -125,58 +209,64 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
       new THREE.Vector3(2.7, 0.02, 2.1),
       new THREE.Vector3(-2.7, 0.02, 2.1),
     ];
-    const pGeo = new THREE.BufferGeometry().setFromPoints(parcelPts);
-    const pMat = new THREE.LineBasicMaterial({ color: 0xd98a3c });
+    const pGeo = this.tracker.trackGeometry(new THREE.BufferGeometry().setFromPoints(parcelPts));
+    this.parcelBorderMat = this.tracker.trackMaterial(
+      new THREE.LineBasicMaterial({ color: 0xd98a3c, transparent: true, opacity: 1 })
+    );
+    this.parcelBorderLoop = new THREE.LineLoop(pGeo, this.parcelBorderMat);
+    this.parcelGroup.add(this.parcelBorderLoop);
 
-    const groundGeo = new THREE.PlaneGeometry(5.8, 4.6);
-    const groundMat = new THREE.MeshStandardMaterial({
-      color: 0x1b1e25,
-      roughness: 0.92,
-      metalness: 0.0,
-      transparent: true,
-      opacity: 0.78,
-      side: THREE.DoubleSide,
-    });
+    const groundGeo = this.tracker.trackGeometry(new THREE.PlaneGeometry(5.8, 4.6));
+    this.parcelGroundMat = this.tracker.trackMaterial(
+      new THREE.MeshStandardMaterial({
+        color: 0x161a23,
+        roughness: 0.92,
+        metalness: 0.04,
+        transparent: true,
+        opacity: 0.84,
+        side: THREE.DoubleSide,
+      })
+    );
+    this.parcelGroundMesh = new THREE.Mesh(groundGeo, this.parcelGroundMat);
+    this.parcelGroundMesh.rotation.x = -Math.PI / 2;
+    this.parcelGroundMesh.receiveShadow = true;
+    this.parcelGroup.add(this.parcelGroundMesh);
 
-    const markerGeo = new THREE.BoxGeometry(0.12, 0.05, 0.12);
-    const markerMat = new THREE.MeshStandardMaterial({
-      color: 0xd98a3c,
-      roughness: 0.6,
-      metalness: 0.2,
-    });
-
-    this.disposableGeos.push(pGeo, groundGeo, markerGeo);
-    this.disposableMats.push(pMat, groundMat, markerMat);
-
-    this.parcelGroup.add(new THREE.LineLoop(pGeo, pMat));
-    const ground = new THREE.Mesh(groundGeo, groundMat);
-    ground.rotation.x = -Math.PI / 2;
-    ground.receiveShadow = true;
-    this.parcelGroup.add(ground);
+    const markerGeo = this.tracker.trackGeometry(new THREE.BoxGeometry(0.13, 0.055, 0.13));
+    this.parcelMarkerMat = this.tracker.trackMaterial(
+      new THREE.MeshStandardMaterial({
+        color: 0xd98a3c,
+        roughness: 0.55,
+        metalness: 0.25,
+        transparent: true,
+        opacity: 1,
+      })
+    );
 
     for (const pt of parcelPts) {
-      const marker = new THREE.Mesh(markerGeo, markerMat);
-      marker.position.set(pt.x, 0.025, pt.z);
+      const marker = new THREE.Mesh(markerGeo, this.parcelMarkerMat);
+      marker.position.set(pt.x, 0.028, pt.z);
+      this.parcelMarkers.push(marker);
       this.parcelGroup.add(marker);
     }
   }
 
   private buildPropertyUnits(): void {
-    const unitGeo = new THREE.BoxGeometry(1.24, 0.54, 1.10);
-    this.disposableGeos.push(unitGeo);
+    const unitGeo = this.tracker.trackGeometry(new THREE.BoxGeometry(1.24, 0.54, 1.10));
 
     for (let f = 0; f < 4; f++) {
       const isPenthouse = f === 3;
-      const uMat = new THREE.MeshStandardMaterial({
-        color: isPenthouse ? 0xd98a3c : 0x10b981,
-        emissive: isPenthouse ? 0x78350f : 0x064e3b,
-        emissiveIntensity: 0.04,
-        roughness: 0.48,
-        metalness: 0.05,
-        transparent: true,
-        opacity: 0.58,
-      });
-      this.disposableMats.push(uMat);
+      const uMat = this.tracker.trackMaterial(
+        new THREE.MeshStandardMaterial({
+          color: isPenthouse ? 0xd98a3c : 0x10b981,
+          emissive: isPenthouse ? 0x78350f : 0x064e3b,
+          emissiveIntensity: 0.05,
+          roughness: 0.48,
+          metalness: 0.05,
+          transparent: true,
+          opacity: 0.56,
+        })
+      );
 
       const unit = new THREE.Mesh(unitGeo, uMat);
       unit.position.set(f % 2 === 0 ? -0.92 : 0.92, 0.44, 0.38);
@@ -187,35 +277,35 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
   }
 
   private buildUndergroundConduits(): void {
-    const pipeGeo = new THREE.CylinderGeometry(0.065, 0.065, 5.1, 14);
+    const pipeGeo = this.tracker.trackGeometry(new THREE.CylinderGeometry(0.065, 0.065, 5.1, 14));
     pipeGeo.rotateZ(Math.PI / 2);
 
-    const riserGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.45, 10);
+    const riserGeo = this.tracker.trackGeometry(new THREE.CylinderGeometry(0.045, 0.045, 0.45, 10));
 
-    const wMat = new THREE.MeshStandardMaterial({
-      color: 0x3b82f6,
-      emissive: 0x1d4ed8,
-      emissiveIntensity: 0.08,
-      roughness: 0.45,
-      metalness: 0.2,
-    });
-    const eMat = new THREE.MeshStandardMaterial({
-      color: 0xd98a3c,
-      emissive: 0x92400e,
-      emissiveIntensity: 0.08,
-      roughness: 0.45,
-      metalness: 0.2,
-    });
-    const fMat = new THREE.MeshStandardMaterial({
-      color: 0x10b981,
-      emissive: 0x047857,
-      emissiveIntensity: 0.08,
-      roughness: 0.45,
-      metalness: 0.2,
-    });
+    const makeConduitMat = (color: number, emissive: number): THREE.MeshStandardMaterial => {
+      const m = this.tracker.trackMaterial(
+        new THREE.MeshStandardMaterial({
+          color,
+          emissive,
+          emissiveIntensity: 0.09,
+          roughness: 0.45,
+          metalness: 0.2,
+          transparent: false,
+          opacity: 1,
+        })
+      );
+      this.undergroundMatEntries.push({
+        mat: m,
+        baseOpacity: 1,
+        baseTransparent: false,
+        baseDepthWrite: true,
+      });
+      return m;
+    };
 
-    this.disposableGeos.push(pipeGeo, riserGeo);
-    this.disposableMats.push(wMat, eMat, fMat);
+    const wMat = makeConduitMat(0x3b82f6, 0x1d4ed8);
+    const eMat = makeConduitMat(0xd98a3c, 0x92400e);
+    const fMat = makeConduitMat(0x10b981, 0x047857);
 
     const specs: Array<{ y: number; z: number; mat: THREE.MeshStandardMaterial; rx: number }> = [
       { y: -0.45, z: -0.8, mat: wMat, rx: -1.1 },
@@ -232,67 +322,409 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
     }
   }
 
+  private buildAnnotations(): void {
+    const tickGeo = this.tracker.trackGeometry(
+      new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0.04, 0),
+        new THREE.Vector3(0.54, 0.04, 0),
+      ])
+    );
+    const pipGeo = this.tracker.trackGeometry(new THREE.SphereGeometry(0.036, 8, 6));
+
+    for (let i = 0; i < 4; i++) {
+      const tickGroup = new THREE.Group();
+      const baseX = 2.02;
+      tickGroup.position.set(baseX, 0.08 + i * 0.95, 1.32);
+
+      const lineMat = this.tracker.trackMaterial(
+        new THREE.LineBasicMaterial({
+          color: i === 3 ? 0xd98a3c : 0xe2dfd7,
+          transparent: true,
+          opacity: 0.68,
+        })
+      );
+      const pipMat = this.tracker.trackMaterial(
+        new THREE.MeshBasicMaterial({
+          color: i === 3 ? 0xd98a3c : 0x10b981,
+          transparent: true,
+          opacity: 0.9,
+        })
+      );
+
+      const line = new THREE.Line(tickGeo, lineMat);
+      const pip = new THREE.Mesh(pipGeo, pipMat);
+      pip.position.set(0.54, 0.04, 0);
+
+      tickGroup.add(line, pip);
+      this.annotationGroup.add(tickGroup);
+      this.annotationTicks.push({ group: tickGroup, lineMat, pipMat, baseX });
+    }
+
+    // Parcel cadastral dimension ticks along front & west border
+    const makeDimLine = (pts: THREE.Vector3[], color: number) => {
+      const geo = this.tracker.trackGeometry(new THREE.BufferGeometry().setFromPoints(pts));
+      const mat = this.tracker.trackMaterial(
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.45 })
+      );
+      this.parcelDimMats.push(mat);
+      this.annotationGroup.add(new THREE.LineSegments(geo, mat));
+    };
+
+    makeDimLine(
+      [
+        new THREE.Vector3(-2.7, 0.03, 2.34),
+        new THREE.Vector3(2.7, 0.03, 2.34),
+        new THREE.Vector3(-2.7, 0.03, 2.24),
+        new THREE.Vector3(-2.7, 0.03, 2.44),
+        new THREE.Vector3(2.7, 0.03, 2.24),
+        new THREE.Vector3(2.7, 0.03, 2.44),
+      ],
+      0xd98a3c
+    );
+
+    makeDimLine(
+      [
+        new THREE.Vector3(-2.96, 0.03, -2.1),
+        new THREE.Vector3(-2.96, 0.03, 2.1),
+        new THREE.Vector3(-3.06, 0.03, -2.1),
+        new THREE.Vector3(-2.86, 0.03, -2.1),
+        new THREE.Vector3(-3.06, 0.03, 2.1),
+        new THREE.Vector3(-2.86, 0.03, 2.1),
+      ],
+      0x94a3b8
+    );
+  }
+
+  private buildWireframeFallback(): void {
+    const addWireBox = (
+      parent: THREE.Group,
+      w: number,
+      h: number,
+      d: number,
+      y: number,
+      color: number,
+      opacity: number
+    ) => {
+      const box = new THREE.BoxGeometry(w, h, d);
+      const edges = this.tracker.trackGeometry(new THREE.EdgesGeometry(box));
+      box.dispose();
+      const mat = this.tracker.trackMaterial(
+        new THREE.LineBasicMaterial({ color, transparent: true, opacity, depthWrite: false })
+      );
+      const segs = new THREE.LineSegments(edges, mat);
+      segs.position.y = y;
+      parent.add(segs);
+      this.wireMatEntries.push({ mat, baseOpacity: opacity });
+    };
+
+    for (let f = 0; f < 4; f++) {
+      addWireBox(this.fallbackWireGroup, 3.84, 0.84, 2.84, 0.08 + f * 1.15 + 0.42, 0xf4f1ea, 0.65);
+    }
+
+    // Outer CAD blueprint datum circle & parcel construction frame
+    const ringPts: THREE.Vector3[] = [];
+    for (let i = 0; i < 64; i++) {
+      const a = (i / 64) * Math.PI * 2;
+      ringPts.push(new THREE.Vector3(Math.cos(a) * 3.1, 0.04, Math.sin(a) * 3.1));
+    }
+    const ringGeo = this.tracker.trackGeometry(new THREE.BufferGeometry().setFromPoints(ringPts));
+    const ringMat = this.tracker.trackMaterial(
+      new THREE.LineBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.45, depthWrite: false })
+    );
+    this.wireParcelFrameGroup.add(new THREE.LineLoop(ringGeo, ringMat));
+    this.wireMatEntries.push({ mat: ringMat, baseOpacity: 0.45 });
+  }
+
+  private buildGlbWireframe(gltfObj: THREE.Object3D, targetWireGroup: THREE.Group): void {
+    gltfObj.updateMatrixWorld(true);
+    const invParent = new THREE.Matrix4().copy(gltfObj.matrixWorld).invert();
+    const relMatrix = new THREE.Matrix4();
+    const pos = new THREE.Vector3();
+    const quat = new THREE.Quaternion();
+    const scale = new THREE.Vector3();
+
+    gltfObj.traverse((child) => {
+      if (!(child instanceof THREE.Mesh) || !child.geometry) return;
+      relMatrix.multiplyMatrices(invParent, child.matrixWorld);
+      relMatrix.decompose(pos, quat, scale);
+
+      const isGlass = child.name.toLowerCase().includes('glass');
+      const isRoof = child.name.toLowerCase().includes('roof');
+      const color = isGlass ? 0x38bdf8 : isRoof ? 0xd98a3c : 0xf4f1ea;
+      const opacity = isGlass ? 0.34 : 0.72;
+
+      const edgesGeo = this.tracker.trackGeometry(new THREE.EdgesGeometry(child.geometry, 14));
+      const edgeMat = this.tracker.trackMaterial(
+        new THREE.LineBasicMaterial({
+          color,
+          transparent: true,
+          opacity,
+          depthWrite: false,
+        })
+      );
+      const segs = new THREE.LineSegments(edgesGeo, edgeMat);
+      segs.position.copy(pos).add(gltfObj.position);
+      segs.quaternion.copy(quat);
+      segs.scale.copy(scale);
+
+      targetWireGroup.add(segs);
+      this.wireMatEntries.push({ mat: edgeMat, baseOpacity: opacity });
+    });
+  }
+
   private loadBuildingModel(): void {
     const loader = new GLTFLoader();
     loader.load('./models/ulpin_building.glb', (gltf) => {
-      const children = [...gltf.scene.children];
+      if (this.disposed) return;
 
+      const children = [...gltf.scene.children];
       for (const obj of children) {
         const name = obj.name;
-        this.refineArchitecturalMaterials(obj);
+        let matEntries: MaterialEntry[] = this.floorMatEntries[0];
+        let targetFloorGroup: THREE.Group = this.floorGroups[0];
+        let targetWireGroup: THREE.Group = this.wireFloorGroups[0];
 
         if (name === 'RoofGroup' || name.startsWith('Roof') || name.startsWith('Pergola')) {
           obj.position.y -= 3.8;
-          this.roofGroup.add(obj);
+          targetFloorGroup = this.roofGroup;
+          targetWireGroup = this.wireRoofGroup;
+          matEntries = this.roofMatEntries;
         } else {
           const floorMatch = name.match(/Floor_(\d+)|_(\d+)/);
-          if (floorMatch) {
-            const idx = Math.min(3, Math.max(0, parseInt(floorMatch[1] ?? floorMatch[2], 10)));
-            obj.position.y -= idx * 0.95;
-            this.floorGroups[idx].add(obj);
-          } else {
-            this.floorGroups[0].add(obj);
-          }
+          const idx = floorMatch
+            ? Math.min(3, Math.max(0, parseInt(floorMatch[1] ?? floorMatch[2], 10)))
+            : 0;
+          obj.position.y -= idx * 0.95;
+          targetFloorGroup = this.floorGroups[idx];
+          targetWireGroup = this.wireFloorGroups[idx];
+          matEntries = this.floorMatEntries[idx];
         }
+
+        this.refineArchitecturalMaterials(obj, matEntries);
+        targetFloorGroup.add(obj);
+        this.buildGlbWireframe(obj, targetWireGroup);
+      }
+
+      this.tracker.trackObject(gltf.scene);
+      this.glbLoaded = true;
+      this.fallbackWireGroup.visible = false;
+
+      // Measure horizontal footprint cleanly across full rotation
+      const spanBox = new THREE.Box3();
+      spanBox.expandByObject(this.parcelGroup);
+      spanBox.expandByObject(this.buildingRoot);
+      const size = new THREE.Vector3();
+      spanBox.getSize(size);
+      if (size.x > 0 && size.z > 0) {
+        this.maxHorizontalSpan = Math.max(6.9, Math.hypot(size.x, size.z));
+      }
+
+      this.applyTransitionVisuals();
+      this.fitCameraToBounds(this.camera, this.containerAspect, true);
+    });
+  }
+
+  private refineArchitecturalMaterials(
+    root: THREE.Object3D,
+    registry: MaterialEntry[]
+  ): void {
+    const matCloneCache = new Map<string, THREE.Material>();
+
+    root.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+
+      const refineOne = (srcMat: THREE.Material): THREE.Material => {
+        let mat = matCloneCache.get(srcMat.uuid);
+        if (!mat) {
+          mat = this.tracker.trackMaterial(srcMat.clone());
+          matCloneCache.set(srcMat.uuid, mat);
+
+          if (mat instanceof THREE.MeshStandardMaterial) {
+            const matName = mat.name.toLowerCase();
+            mat.emissive.setHex(0x000000);
+            mat.emissiveIntensity = 0;
+
+            if (matName.includes('glass')) {
+              mat.transparent = true;
+              mat.opacity = 0.24;
+              mat.roughness = 0.05;
+              mat.metalness = 0.08;
+              mat.depthWrite = false;
+              mat.side = THREE.DoubleSide;
+              mat.envMapIntensity = 0.78;
+            } else if (matName.includes('concrete')) {
+              mat.roughness = 0.90;
+              mat.metalness = 0.02;
+              mat.envMapIntensity = 0.30;
+            } else {
+              mat.envMapIntensity = 0.58;
+            }
+          }
+
+          registry.push({
+            mat,
+            baseOpacity: mat.opacity,
+            baseTransparent: mat.transparent,
+            baseDepthWrite: mat.depthWrite,
+          });
+        }
+
+        const isGlass = mat.name.toLowerCase().includes('glass');
+        child.castShadow = !isGlass;
+        child.receiveShadow = !isGlass;
+        return mat;
+      };
+
+      if (Array.isArray(child.material)) {
+        child.material = child.material.map(refineOne);
+      } else if (child.material) {
+        child.material = refineOne(child.material);
       }
     });
   }
 
-  private refineArchitecturalMaterials(root: THREE.Object3D): void {
-    root.traverse((child) => {
-      if (!(child instanceof THREE.Mesh)) return;
-      const mats = Array.isArray(child.material) ? child.material : [child.material];
-
-      for (const mat of mats) {
-        if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
-
-        const matName = mat.name.toLowerCase();
-        mat.emissive.setHex(0x000000);
-        mat.emissiveIntensity = 0;
-
-        if (matName.includes('glass')) {
-          mat.transparent = true;
-          mat.opacity = 0.22;
-          mat.roughness = 0.06;
-          mat.metalness = 0.05;
-          mat.depthWrite = false;
-          mat.side = THREE.DoubleSide;
-          mat.envMapIntensity = 0.45;
-          child.castShadow = false;
-          child.receiveShadow = false;
-        } else if (matName.includes('concrete')) {
-          mat.roughness = 0.90;
-          mat.metalness = 0.02;
-          mat.envMapIntensity = 0.35;
-          child.castShadow = true;
-          child.receiveShadow = true;
-        } else {
-          mat.envMapIntensity = 0.50;
-          child.castShadow = true;
-          child.receiveShadow = true;
-        }
+  private setLayerOpacity(entries: MaterialEntry[], alpha: number): void {
+    const a = clamp01(alpha);
+    for (const entry of entries) {
+      if (a >= 0.995) {
+        entry.mat.transparent = entry.baseTransparent;
+        entry.mat.opacity = entry.baseOpacity;
+        entry.mat.depthWrite = entry.baseDepthWrite;
+      } else {
+        entry.mat.transparent = true;
+        entry.mat.opacity = entry.baseOpacity * a;
+        entry.mat.depthWrite = a >= 0.55 ? entry.baseDepthWrite : false;
       }
-    });
+    }
+  }
+
+  private applyTransitionVisuals(): void {
+    const ent = this.entranceProgress;
+    const ext = this.exitProgress;
+
+    const effectiveExplode = this.hasManualOverride
+      ? this.currentExplode
+      : clamp01(this.currentExplode + this.storyProgress * 0.42);
+    const floorPitch = 0.95 + effectiveExplode * 0.65;
+
+    // Exit phases (synchronized cleanly with CompanionRobot entrance across 0.36..0.90):
+    // - 0.00..0.24: annotations retract & fade out
+    // - 0.02..0.30: units & underground fade out
+    // - 0.08..0.38: solid concrete/glass fades cleanly out before Robot wireframe appears
+    // - 0.38..0.68: architectural wireframe contracts & fades cleanly out as Robot coalesces
+    const exitSolidFade = 1 - smoothstep(0.08, 0.38, ext);
+    const exitParcelFade = 1 - smoothstep(0.32, 0.62, ext);
+    const exitUgFade = 1 - smoothstep(0.02, 0.28, ext);
+    const exitUnitFade = 1 - smoothstep(0.02, 0.30, ext);
+    const exitAnnotRetract = smoothstep(0.0, 0.24, ext);
+
+    // 1. Parcel footprint & corner markers
+    const entParcelBorder = smoothstep(0.0, 0.34, ent);
+    const entParcelGround = smoothstep(0.12, 0.50, ent);
+    const parcelBorderAlpha = entParcelBorder * exitParcelFade;
+    const parcelGroundAlpha = entParcelGround * exitParcelFade;
+
+    this.parcelBorderLoop.visible = parcelBorderAlpha > 0.01;
+    this.parcelBorderMat.opacity = parcelBorderAlpha;
+    this.parcelGroundMesh.visible = parcelGroundAlpha > 0.01;
+    this.parcelGroundMat.opacity = 0.84 * parcelGroundAlpha;
+    this.parcelMarkerMat.opacity = parcelBorderAlpha;
+    for (const marker of this.parcelMarkers) {
+      marker.visible = parcelBorderAlpha > 0.01;
+    }
+
+    // 2. Underground utility conduits
+    const entUg = smoothstep(0.20, 0.66, ent);
+    const ugAlpha = entUg * exitUgFade;
+    const ugVisible = this.state.showUnderground && ugAlpha > 0.01;
+    this.undergroundGroup.visible = ugVisible;
+    this.undergroundGroup.position.y =
+      -effectiveExplode * 0.45 - (1 - entUg) * 0.32;
+    this.setLayerOpacity(this.undergroundMatEntries, ugAlpha);
+
+    // 3. Floors 0..3 & Roof extrusion from parcel boundary
+    const baseScaleY = this.currentScaleY;
+    this.buildingRoot.scale.y = baseScaleY;
+
+    for (let i = 0; i < 4; i++) {
+      const tStart = 0.20 + i * 0.12;
+      const tEnd = tStart + 0.30;
+      const floorEnt = smoothstep(tStart, tEnd, ent);
+      const restY = 0.08 + i * floorPitch;
+      const startY = 0.02 + i * 0.18;
+
+      const fg = this.floorGroups[i];
+      fg.position.y = lerp(startY, restY, floorEnt);
+      fg.scale.y = Math.max(0.02, floorEnt);
+
+      const floorAlpha = smoothstep(0.0, 0.45, floorEnt) * exitSolidFade;
+      fg.visible = floorAlpha > 0.01;
+      this.setLayerOpacity(this.floorMatEntries[i], floorAlpha);
+
+      // Sync matching wireframe floor height
+      const wfg = this.wireFloorGroups[i];
+      wfg.position.y = fg.position.y;
+      wfg.scale.y = fg.scale.y;
+
+      // Volumetric property units
+      const uMesh = this.unitMeshes[i];
+      const uMat = uMesh.material as THREE.MeshStandardMaterial;
+      const isSel = this.state.selectedFloor === i;
+      const baseUnitOp = this.state.selectedFloor === null ? 0.56 : isSel ? 0.80 : 0.16;
+      const unitEnt = smoothstep(0.60, 0.94, ent);
+      const unitAlpha = unitEnt * exitUnitFade;
+      uMesh.visible = unitAlpha > 0.01;
+      uMat.emissiveIntensity = isSel ? 0.18 : 0.05;
+      uMat.opacity = baseUnitOp * unitAlpha;
+    }
+
+    const roofEnt = smoothstep(0.68, 0.96, ent);
+    const roofRestY = 0.08 + 4 * floorPitch - 0.1;
+    this.roofGroup.position.y = lerp(0.55, roofRestY, roofEnt);
+    this.roofGroup.scale.y = Math.max(0.02, roofEnt);
+    const roofAlpha = smoothstep(0.0, 0.45, roofEnt) * exitSolidFade;
+    this.roofGroup.visible = roofAlpha > 0.01;
+    this.setLayerOpacity(this.roofMatEntries, roofAlpha);
+
+    this.wireRoofGroup.position.y = this.roofGroup.position.y;
+    this.wireRoofGroup.scale.y = this.roofGroup.scale.y;
+
+    // 4. Architectural Annotations (fade in on entrance; retract & fade out first on exit)
+    const annotEnt = smoothstep(0.64, 0.96, ent);
+    const annotAlpha = annotEnt * (1 - exitAnnotRetract);
+    this.annotationGroup.visible = annotAlpha > 0.01 && !this.state.is2D;
+    if (this.annotationGroup.visible) {
+      const retractScale = 1 - exitAnnotRetract * 0.85;
+      for (let i = 0; i < this.annotationTicks.length; i++) {
+        const tick = this.annotationTicks[i];
+        tick.group.position.y = this.floorGroups[i].position.y + 0.35;
+        tick.group.position.x = lerp(tick.baseX, 0.65, exitAnnotRetract);
+        tick.group.scale.x = retractScale;
+        tick.lineMat.opacity = 0.68 * annotAlpha;
+        tick.pipMat.opacity = 0.9 * annotAlpha;
+      }
+      for (const dimMat of this.parcelDimMats) {
+        dimMat.opacity = 0.45 * annotAlpha;
+      }
+    }
+
+    // 5. Wireframe Architectural Construction Lines (active during ULPIN -> Robot exit)
+    const wireIn = smoothstep(0.06, 0.28, ext);
+    const wireOut = 1 - smoothstep(0.38, 0.68, ext);
+    const wireAlpha = ext > 0.005 ? wireIn * wireOut : 0;
+    this.wireframeRoot.visible = wireAlpha > 0.01;
+    if (this.wireframeRoot.visible) {
+      this.fallbackWireGroup.visible = !this.glbLoaded;
+      const contract = smoothstep(0.36, 0.68, ext);
+      this.wireframeRoot.scale.set(
+        lerp(1.0, 0.72, contract),
+        lerp(baseScaleY, 0.78 * baseScaleY, contract),
+        lerp(1.0, 0.72, contract)
+      );
+      for (const entry of this.wireMatEntries) {
+        entry.mat.opacity = entry.baseOpacity * wireAlpha;
+      }
+    }
   }
 
   // --- Unified State & Event Emitter ---
@@ -317,19 +749,25 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
   }
 
   public setExplode(v: number): void {
-    const clamped = Math.max(0, Math.min(1, v));
+    const clamped = clamp01(v);
+    this.hasManualOverride = true;
+    this.storyProgress = 0;
     if (this.state.explode === clamped) return;
     this.state.explode = clamped;
     this.emitState();
   }
 
   public set2DMode(enabled: boolean): void {
+    this.hasManualOverride = true;
+    this.storyProgress = 0;
     if (this.state.is2D === enabled) return;
     this.state.is2D = enabled;
     this.emitState();
   }
 
   public setSelectedFloor(idx: number | null): void {
+    this.hasManualOverride = true;
+    this.storyProgress = 0;
     const normalized = idx === null ? null : Math.max(0, Math.min(3, idx));
     if (this.state.selectedFloor === normalized) return;
     this.state.selectedFloor = normalized;
@@ -337,28 +775,58 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
   }
 
   public setShowUnderground(show: boolean): void {
+    this.hasManualOverride = true;
+    this.storyProgress = 0;
     if (this.state.showUnderground === show) return;
     this.state.showUnderground = show;
-    this.undergroundGroup.visible = show;
+    this.applyTransitionVisuals();
     this.emitState();
   }
 
   public rotateBy(delta: number): void {
+    this.hasManualOverride = true;
+    this.storyProgress = 0;
     this.state.yaw += delta;
     this.emitState();
   }
 
   public reset(): void {
+    this.hasManualOverride = false;
+    this.storyProgress = 0;
     this.state = { ...DEFAULT_STATE };
-    this.undergroundGroup.visible = this.state.showUnderground;
+    this.applyTransitionVisuals();
     this.emitState();
+  }
+
+  // --- In-Viewport Exhibition Hooks (driven by WorkExhibitionController) ---
+
+  public setScrollStoryProgress(progress: number): void {
+    if (this.hasManualOverride) return;
+    this.storyProgress = clamp01(progress);
+    this.applyTransitionVisuals();
+  }
+
+  public setEntranceTransition(t: number): void {
+    this.entranceProgress = clamp01(t);
+    this.applyTransitionVisuals();
+  }
+
+  public setExitToRobotTransition(t: number): void {
+    this.exitProgress = clamp01(t);
+    this.applyTransitionVisuals();
+  }
+
+  public setExitTransition(t: number, nextChapter?: WorkChapterId): void {
+    if (!nextChapter || nextChapter === 'robot') {
+      this.setExitToRobotTransition(t);
+    }
   }
 
   // --- Bounding-Box Camera Framing ---
 
   public setViewportAspect(width: number, height: number): void {
     if (width <= 0 || height <= 0) return;
-    this.containerAspect = width / height;
+    this.containerAspect = Math.max(0.25, width / height);
     this.camera.aspect = this.containerAspect;
     this.camera.updateProjectionMatrix();
   }
@@ -366,7 +834,7 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
   /**
    * Computes camera position & lookAt target so the entire building
    * (including roof pergola, exploded floors, underground layers, and any yaw rotation)
-   * fits cleanly inside the dedicated viewport at any aspect ratio.
+   * fits cleanly inside #work-stage-viewport at any aspect ratio.
    */
   public fitCameraToBounds(
     camera: THREE.PerspectiveCamera,
@@ -374,7 +842,10 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
     immediate = false,
     includeMaxEnvelope = false
   ): { position: THREE.Vector3; target: THREE.Vector3 } {
-    const explodeVal = includeMaxEnvelope ? 1.0 : this.state.explode;
+    const storyBonus = this.hasManualOverride ? 0 : this.storyProgress * 0.42;
+    const explodeVal = includeMaxEnvelope
+      ? 1.0
+      : clamp01(this.state.explode + storyBonus);
     const ugVisible = includeMaxEnvelope ? true : this.state.showUnderground;
     const is2D = includeMaxEnvelope ? false : this.state.is2D;
 
@@ -386,19 +857,20 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
     const totalHeight = Math.max(1.8, maxY - minY);
     const centerY = (minY + maxY) * 0.5;
 
-    // Worst-case horizontal span across 360-degree rotation (parcel 5.8x4.6 + balconies)
-    const maxHorizontalSpan = 6.9;
-
     const vFov = THREE.MathUtils.degToRad(camera.fov);
     const safeAspect = Math.max(0.35, aspect);
     const hFov = 2 * Math.atan(Math.tan(vFov / 2) * safeAspect);
 
     const padding = safeAspect < 0.85 ? 1.24 : 1.18;
     const distV = (totalHeight * 0.5) / Math.tan(vFov / 2);
-    const distH = (maxHorizontalSpan * 0.5) / Math.tan(hFov / 2);
+    const distH = (this.maxHorizontalSpan * 0.5) / Math.tan(hFov / 2);
     const distance = Math.max(distV, distH) * padding + 2.2;
 
-    const elevAngle = is2D ? 0.92 : 0.36;
+    const baseElev = is2D ? 0.92 : 0.36;
+    const elevAngle =
+      this.entranceProgress < 0.99
+        ? lerp(0.56, baseElev, smoothstep(0.0, 0.85, this.entranceProgress))
+        : baseElev;
     const azimuth = 0.72;
 
     const horizDist = Math.cos(elevAngle) * distance;
@@ -423,31 +895,28 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
   }
 
   public update(elapsed: number, dt: number, reducedMotion: boolean): void {
+    const safeDt = Math.min(dt, 0.05);
     const m = reducedMotion ? 0.0 : 1.0;
-    const lerpFactor = Math.min(1, dt * 6);
+    const lerpFactor = 1 - Math.exp(-7.5 * safeDt);
 
     this.currentExplode += (this.state.explode - this.currentExplode) * lerpFactor;
-
     const targetScaleY = this.state.is2D ? 0.02 : 1.0;
-    this.buildingRoot.scale.y += (targetScaleY - this.buildingRoot.scale.y) * lerpFactor;
+    this.currentScaleY += (targetScaleY - this.currentScaleY) * lerpFactor;
+    const targetYaw =
+      this.state.yaw + (this.hasManualOverride ? 0 : this.storyProgress * 0.28);
+    this.currentYaw += (targetYaw - this.currentYaw) * lerpFactor;
 
-    this.group.rotation.y = this.state.yaw + Math.sin(elapsed * 0.2 * m) * 0.14 * m;
-    this.undergroundGroup.visible = this.state.showUnderground;
+    const subtleIdleYaw =
+      this.entranceProgress >= 0.99 && this.exitProgress <= 0.01
+        ? Math.sin(elapsed * 0.2 * m) * 0.12 * m
+        : 0;
+    this.group.rotation.y = this.currentYaw + subtleIdleYaw;
 
-    for (let i = 0; i < 4; i++) {
-      this.floorGroups[i].position.y = 0.08 + i * (0.95 + this.currentExplode * 0.65);
-      const uMat = this.unitMeshes[i].material as THREE.MeshStandardMaterial;
-      const isSel = this.state.selectedFloor === i;
-      uMat.emissiveIntensity = isSel ? 0.18 : 0.04;
-      uMat.opacity = this.state.selectedFloor === null ? 0.58 : isSel ? 0.80 : 0.16;
-    }
-
-    this.roofGroup.position.y = 0.08 + 4 * (0.95 + this.currentExplode * 0.65) - 0.1;
-    this.undergroundGroup.position.y = -this.currentExplode * 0.45;
+    this.applyTransitionVisuals();
 
     // Smoothly frame camera to current bounds
     const desired = this.fitCameraToBounds(this.camera, this.containerAspect, false);
-    const camLerp = Math.min(1, dt * 5);
+    const camLerp = 1 - Math.exp(-6.5 * safeDt);
     this.currentCamPos.lerp(desired.position, camLerp);
     this.currentLookAt.lerp(desired.target, camLerp);
     this.camera.position.copy(this.currentCamPos);
@@ -455,8 +924,8 @@ export class UlpinArchitecturalModel implements SectionViewportScene {
   }
 
   public dispose(): void {
-    for (const g of this.disposableGeos) g.dispose();
-    for (const m of this.disposableMats) m.dispose();
+    this.disposed = true;
+    this.tracker.disposeAll();
     this.listeners.clear();
   }
 }
