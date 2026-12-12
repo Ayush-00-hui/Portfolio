@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { scrollToSection, skipIntroIfVisible } from './helpers';
 
 test.describe('Midnight Studio: Unreal Edition features & interactive labs', () => {
-  test('Reusable Object Inspection, Photo Mode & Terminal diagnostics work cleanly with zero weather/assembly clutter', async ({
+  test('Studio Terminal diagnostics/inspect and Command Palette Photo Mode work cleanly with zero Hero toolbar buttons', async ({
     page,
   }) => {
     const pageErrors: string[] = [];
@@ -12,21 +12,24 @@ test.describe('Midnight Studio: Unreal Edition features & interactive labs', () 
     await skipIntroIfVisible(page);
     await page.waitForTimeout(450);
 
-    // Ensure removed weather buttons and robot explode assembly button do not exist
+    // Ensure removed toolbar, weather buttons, and robot explode assembly button do not exist
+    await expect(page.locator('.hero-studio-toolbar')).toHaveCount(0);
+    await expect(page.locator('[data-inspect]')).toHaveCount(0);
     await expect(page.locator('[data-atmo]')).toHaveCount(0);
+    await expect(page.locator('#hero-photo-btn')).toHaveCount(0);
     await expect(page.locator('#robot-assembly-btn')).toHaveCount(0);
 
-    // 1. Inspect 3D Object (Robot) -> verify spec banner opens, Escape closes cleanly
-    await page.locator('[data-inspect="robot"]').click();
+    // 1. Studio Terminal inspect command + verified telemetry commands
+    await page.locator('#studio-terminal-toggle').click();
+    await expect(page.locator('#studio-terminal-panel')).toBeVisible();
+    await page.locator('#studio-terminal-input').fill('inspect robot');
+    await page.locator('#studio-terminal-form').dispatchEvent('submit');
     const banner = page.locator('#desk-inspect-banner');
     await expect(banner).toBeVisible();
     await expect(page.locator('#desk-inspect-title')).toContainText('Mini Companion Robot');
     await page.keyboard.press('Escape');
     await expect(banner).toBeHidden();
 
-    // 2. Studio Terminal new verified commands (stats + discoveries)
-    await page.locator('#studio-terminal-toggle').click();
-    await expect(page.locator('#studio-terminal-panel')).toBeVisible();
     await page.locator('[data-term-cmd="stats"]').click();
     await expect(page.locator('#studio-terminal-output')).toContainText(/Quality:/i);
     await page.locator('[data-term-cmd="discoveries"]').click();
@@ -34,8 +37,10 @@ test.describe('Midnight Studio: Unreal Edition features & interactive labs', () 
     await page.locator('[data-term-cmd="exit"]').click();
     await expect(page.locator('#studio-terminal-panel')).toBeHidden();
 
-    // 3. Photo Mode hides decorative overlays cleanly & exports local PNG
-    await page.locator('#hero-photo-btn').click();
+    // 2. Photo Mode via Command Palette hides decorative overlays cleanly & exports local PNG
+    await page.locator('#cmd-palette-btn').click();
+    await page.locator('#cmd-palette-input').fill('Photo Mode');
+    await page.locator('#cmd-palette-list .cmd-item', { hasText: /Photo Mode/i }).first().click();
     await expect(page.locator('body')).toHaveClass(/photo-mode/);
     await expect(page.locator('#photo-mode-bar')).toBeVisible();
     const [download] = await Promise.all([

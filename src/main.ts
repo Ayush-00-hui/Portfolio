@@ -25,7 +25,6 @@ import { RobotWarningOverlay } from './ui/RobotWarningOverlay';
 import { VoxelContactBg } from './ui/VoxelContactBg';
 import {
   NexusEngine,
-  type DeskInspectTarget,
   type GraphicsQuality,
 } from './webgl/NexusEngine';
 import type { StageId, WorkChapterId } from './webgl/core/types';
@@ -595,18 +594,13 @@ function init(): void {
     }, 3200);
   });
 
-  // Hero Midnight Room Toolbar: Object Inspection & Photo Mode
-  const inspectBtns = document.querySelectorAll<HTMLButtonElement>('[data-inspect]');
+  // Object Inspection Banner & Photo Mode (accessible via terminal/desk click & Command Palette)
   const inspectBanner = document.getElementById('desk-inspect-banner');
   const inspectKicker = document.getElementById('desk-inspect-kicker');
   const inspectTitle = document.getElementById('desk-inspect-title');
   const inspectDesc = document.getElementById('desk-inspect-desc');
 
   const unsubInspect = engine?.subscribeDeskInspect((spec) => {
-    inspectBtns.forEach((b) => {
-      const active = b.getAttribute('data-inspect') === spec?.id;
-      b.classList.toggle('active', active);
-    });
     if (!inspectBanner) return;
     if (spec) {
       if (inspectKicker) inspectKicker.textContent = spec.category;
@@ -616,15 +610,6 @@ function init(): void {
     } else {
       inspectBanner.hidden = true;
     }
-  });
-
-  inspectBtns.forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const target = btn.getAttribute('data-inspect') as DeskInspectTarget | null;
-      if (!target || !engine) return;
-      const current = engine.getInspectedDeskObject()?.id ?? null;
-      engine.inspectDeskObject(current === target ? null : target);
-    });
   });
   document.getElementById('desk-inspect-close')?.addEventListener('click', () => {
     engine?.inspectDeskObject(null);
@@ -647,9 +632,6 @@ function init(): void {
       photoStageLabel.textContent = `Stage ready (${activeStage.toUpperCase()}) · Overlays cleared`;
     }
   };
-  document.getElementById('hero-photo-btn')?.addEventListener('click', () => {
-    setPhotoMode(!photoModeActive);
-  });
   document.getElementById('photo-exit-btn')?.addEventListener('click', () => setPhotoMode(false));
   document.getElementById('photo-capture-btn')?.addEventListener('click', () => {
     if (!engine) return;

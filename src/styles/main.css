@@ -1705,33 +1705,7 @@ body.plain-view .section { min-height: auto; padding-top: 64px; padding-bottom: 
 
 a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
 
-/* Midnight Studio: Unreal Edition — Studio Toolbar, Inspection, Tour, Photo Mode & Neural Playground */
-.hero-studio-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 8px;
-  border: 1px solid var(--border-subtle);
-  background: rgba(16, 17, 20, 0.84);
-}
-.studio-btn-group {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px;
-}
-.hero-studio-toolbar .pill-btn {
-  padding: 4px 9px;
-  font-size: 11px;
-  min-height: 28px;
-}
-.hero-studio-toolbar .pill-btn.active {
-  border-color: var(--accent-bronze-border);
-  background: var(--bg-charcoal);
-  color: var(--ink-paper);
-}
+/* Midnight Studio: Unreal Edition — Inspection, Tour, Photo Mode & Neural Playground */
 .desk-inspect-banner {
   display: flex;
   flex-wrap: wrap;
@@ -1813,7 +1787,6 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 body.photo-mode .top-bar,
 body.photo-mode .hero-content,
 body.photo-mode .hero-bottom-strip,
-body.photo-mode .hero-studio-toolbar,
 body.photo-mode .desk-inspect-banner,
 body.photo-mode .work-chrome-bar,
 body.photo-mode .work-chapters-col,
@@ -1842,7 +1815,6 @@ body.photo-mode .work-stage-caption {
   opacity: 1;
   transform: translateY(0);
 }
-body.plain-view .hero-studio-toolbar,
 body.plain-view .desk-inspect-banner,
 body.plain-view .studio-floating-bar,
 body.plain-view .discovery-toast {
