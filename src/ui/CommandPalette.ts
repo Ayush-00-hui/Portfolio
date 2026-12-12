@@ -15,6 +15,7 @@ export interface CommandPaletteCallbacks {
   openCaseStudy: (id: 'territory-runner' | '3d-ulpin') => void;
   openResume: () => void;
   openAntiCheatLab: () => void;
+  openTerminal: () => void;
   togglePlainView: () => void;
   cycleGfxQuality: () => void;
   replayIntro: () => void;
@@ -116,6 +117,14 @@ export class CommandPalette {
         subtitle: 'YouTube Music playlist & headphone cat duo',
         keywords: 'music after hours playlist cats youtube',
         run: () => cb.navigateSection('after-hours'),
+      },
+      {
+        id: 'act-terminal',
+        category: 'Action',
+        title: 'Open Studio Terminal',
+        subtitle: 'Interactive read-only command shell on the Builder\'s Desk monitor',
+        keywords: 'terminal shell cli help whoami projects skills contact monitor',
+        run: () => cb.openTerminal(),
       },
       {
         id: 'act-plain',

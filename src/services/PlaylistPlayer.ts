@@ -125,6 +125,7 @@ export class PlaylistPlayer {
   private hasConfiguredShuffle = false;
   private hasPickedInitialRandom = false;
   private pendingCycleReshuffle = false;
+  private readonly playedIndices = new Set<number>();
   private lastPlayingVideoId: string | null = null;
   private consecutiveErrorCount = 0;
   private state: PlaylistPlayerState = 'IDLE';
@@ -516,6 +517,10 @@ export class PlaylistPlayer {
       if (this.track.videoId) {
         this.lastPlayingVideoId = this.track.videoId;
       }
+      const activeIdx = this.player?.getPlaylistIndex?.();
+      if (typeof activeIdx === 'number' && activeIdx >= 0) {
+        this.playedIndices.add(activeIdx);
+      }
       this.startTrackPolling();
       this.setState('PLAYING', 'Playing');
       return;
@@ -544,20 +549,51 @@ export class PlaylistPlayer {
       this.clearStablePlayTimer();
       this.stopTrackPolling();
       if (this.player && this.isReady) {
-        // Reshuffle automatically after a full playlist cycle without repeating immediately
-        this.pendingCycleReshuffle = true;
+        const playlist = this.player.getPlaylist?.();
+        const total = Array.isArray(playlist) ? playlist.length : 0;
+        const curIdx = this.player.getPlaylistIndex?.();
+        if (typeof curIdx === 'number' && curIdx >= 0 && curIdx < total) {
+          this.playedIndices.add(curIdx);
+        }
+
+        const cycleComplete = total <= 1 || this.playedIndices.size >= total;
         try {
-          this.player.setShuffle?.(true);
-          const playlist = this.player.getPlaylist?.();
-          if (Array.isArray(playlist) && playlist.length > 1 && this.player.playVideoAt) {
-            this.player.playVideoAt(this.pickRandomizedIndex(playlist));
+          if (cycleComplete) {
+            // Full playlist cycle complete -> reshuffle once cleanly avoiding immediate repeat
+            this.playedIndices.clear();
+            this.pendingCycleReshuffle = true;
+            this.player.setShuffle?.(true);
+            if (total > 1 && this.player.playVideoAt) {
+              this.player.playVideoAt(this.pickRandomizedIndex(playlist!));
+            } else {
+              this.player.nextVideo?.();
+            }
+            this.setState('WAITING', 'Shuffling next cycle...');
           } else {
-            this.player.nextVideo?.();
+            // Single track finished mid-cycle -> continue current shuffled order without reshuffling
+            this.pendingCycleReshuffle = false;
+            let nextIdx = -1;
+            const candidate = typeof curIdx === 'number' && curIdx >= 0 ? (curIdx + 1) % total : 0;
+            if (!this.playedIndices.has(candidate)) {
+              nextIdx = candidate;
+            } else {
+              for (let i = 0; i < total; i++) {
+                if (!this.playedIndices.has(i)) {
+                  nextIdx = i;
+                  break;
+                }
+              }
+            }
+            if (nextIdx >= 0 && this.player.playVideoAt) {
+              this.player.playVideoAt(nextIdx);
+            } else {
+              this.player.nextVideo?.();
+            }
+            this.setState('WAITING', 'Next shuffled track...');
           }
-          this.setState('WAITING', 'Shuffling next cycle...');
           return;
         } catch {
-          // Fall through cleanly if player refuses cycle restart
+          // Fall through cleanly if player refuses advance
         }
       }
       this.setState('IDLE', '');
@@ -653,23 +689,32 @@ export class PlaylistPlayer {
   }
 
   private refreshTrackMetadata(emitIfChanged: boolean): void {
-    if (this.disposed || !this.player?.getVideoData) return;
+    // Audit note: getVideoData() is an undocumented YT IFrame internal method; fail safely if absent.
+    if (this.disposed || typeof this.player?.getVideoData !== 'function') return;
     let data: YTVideoData | undefined;
     try {
       data = this.player.getVideoData();
     } catch {
       return;
     }
-    if (!data) return;
+    if (!data || typeof data !== 'object') return;
 
     const rawId = typeof data.video_id === 'string' && data.video_id.trim() ? data.video_id.trim() : null;
     const rawTitle = typeof data.title === 'string' && data.title.trim() ? data.title.trim() : null;
-    const rawAuthor = typeof data.author === 'string' && data.author.trim()
-      ? data.author.replace(/\s*-\s*Topic$/i, '').trim()
-      : null;
+    let nextArtist = this.track.artist;
+    if (typeof data.author === 'string' && data.author.trim()) {
+      const trimmedAuthor = data.author.trim();
+      if (/\s*-\s*Topic$/i.test(trimmedAuthor)) {
+        nextArtist = trimmedAuthor.replace(/\s*-\s*Topic$/i, '').trim();
+      } else {
+        // Avoid presenting arbitrary uploader channel names as confirmed artist credits
+        nextArtist = `YouTube · ${trimmedAuthor}`;
+      }
+    } else if (rawTitle) {
+      nextArtist = 'YouTube Music';
+    }
 
     const nextTitle = rawTitle || this.track.title;
-    const nextArtist = rawAuthor || (rawTitle ? 'YouTube Music' : this.track.artist);
     const nextArtwork = rawId ? `https://i.ytimg.com/vi/${encodeURIComponent(rawId)}/hqdefault.jpg` : this.track.artworkUrl;
 
     const changed =

@@ -124,4 +124,47 @@ test.describe('Portfolio V2.0 — Standalone Case Studies, Command Palette, Play
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
+
+  test('Studio Terminal interactive shell runs verified commands & standalone Share Link works', async ({
+    page,
+  }) => {
+    const { consoleErrors, pageErrors } = attachErrorCollectors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/#hero', { waitUntil: 'domcontentloaded' });
+    await skipIntroIfVisible(page);
+    await page.waitForTimeout(450);
+
+    // Open Studio Terminal via discreet toggle button
+    const toggleBtn = page.locator('#studio-terminal-toggle');
+    const panel = page.locator('#studio-terminal-panel');
+    await expect(panel).toBeHidden();
+    await toggleBtn.click();
+    await expect(panel).toBeVisible();
+
+    const input = page.locator('#studio-terminal-input');
+    const output = page.locator('#studio-terminal-output');
+    await input.fill('whoami');
+    await input.press('Enter');
+    await expect(output).toContainText('AYUSH ARYA');
+    await expect(output).toContainText('PIET');
+
+    await input.fill('projects');
+    await input.press('Enter');
+    await expect(output).toContainText('Territory Runner');
+    await expect(output).toContainText('3D ULPIN');
+
+    await input.fill('exit');
+    await input.press('Enter');
+    await expect(panel).toBeHidden();
+
+    // Check standalone project page Share / Copy Link button
+    await page.goto('/projects/territory-runner/', { waitUntil: 'domcontentloaded' });
+    const shareBtn = page.locator('#share-study-btn');
+    await expect(shareBtn).toBeVisible();
+    await shareBtn.click();
+    await expect(shareBtn).toHaveText('Link Copied ✓');
+
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
 });

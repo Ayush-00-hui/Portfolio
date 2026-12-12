@@ -113,8 +113,14 @@ export class IntroController {
       options.initialHash ?? (typeof window !== 'undefined' ? window.location.hash : '')
     ).trim();
     const isDirectSectionHash = hash.length > 1 && hash !== '#hero';
+    let seenInSession = false;
+    try {
+      seenInSession = typeof sessionStorage !== 'undefined' && sessionStorage.getItem('nexus_intro_seen') === '1';
+    } catch {
+      seenInSession = false;
+    }
 
-    if (this.reducedMotion || isDirectSectionHash) {
+    if (this.reducedMotion || isDirectSectionHash || seenInSession) {
       this.completeImmediately(true);
       return;
     }
@@ -458,6 +464,13 @@ export class IntroController {
     this.onStateChange?.(snap, prev);
     this.emit(snap);
     if (next === 'COMPLETE') {
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          sessionStorage.setItem('nexus_intro_seen', '1');
+        }
+      } catch {
+        // Ignore storage restrictions in private modes
+      }
       this.cancelTimers();
       this.removeOverlay();
       this.onComplete?.(this.skipped);

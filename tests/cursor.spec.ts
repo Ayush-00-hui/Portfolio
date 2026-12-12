@@ -144,4 +144,59 @@ test.describe('Minecraft Torch Custom Cursor & Micro-Interactions', () => {
     await expect(touchPage.locator('#cursor-particles-canvas')).toHaveCount(0);
     await touchContext.close();
   });
+
+  test('renders Obsidian Spatial Field at z-index 0 with localized torch illumination and Plain View toggle', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/#hero', { waitUntil: 'domcontentloaded' });
+    await page.locator('#skip-intro-btn').click().catch(() => {});
+    await page.waitForTimeout(350);
+
+    const layerCheck = await page.evaluate(() => {
+      const field = document.getElementById('obsidian-field-canvas') as HTMLCanvasElement | null;
+      const nexus = document.getElementById('nexus-canvas') as HTMLCanvasElement | null;
+      const main = document.querySelector('main');
+      if (!field || !nexus || !main) return null;
+      const fs = getComputedStyle(field);
+      const ns = getComputedStyle(nexus);
+      const ms = getComputedStyle(main);
+      return {
+        fieldZ: Number(fs.zIndex),
+        nexusZ: Number(ns.zIndex),
+        mainZ: Number(ms.zIndex),
+        pointerEvents: fs.pointerEvents,
+        w: field.width,
+        h: field.height,
+      };
+    });
+    expect(layerCheck).not.toBeNull();
+    expect(layerCheck!.pointerEvents).toBe('none');
+    expect(layerCheck!.fieldZ).toBeLessThan(layerCheck!.nexusZ);
+    expect(layerCheck!.nexusZ).toBeLessThan(layerCheck!.mainZ);
+    expect(layerCheck!.w).toBeGreaterThan(300);
+
+    // Move torch across Hero & verify canvas updates locally around cursor
+    await page.mouse.move(420, 420);
+    await page.waitForTimeout(260);
+    const hasLitAmberPixels = await page.evaluate(() => {
+      const field = document.getElementById('obsidian-field-canvas') as HTMLCanvasElement;
+      const ctx = field.getContext('2d');
+      if (!ctx) return false;
+      const data = ctx.getImageData(0, 0, field.width, field.height).data;
+      let warmCount = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i + 3] > 20 && data[i] > data[i + 2] + 18) warmCount++;
+      }
+      return warmCount > 25;
+    });
+    expect(hasLitAmberPixels).toBe(true);
+
+    // Plain View hides Obsidian Spatial Field cleanly
+    const plainBtn = page.locator('#plain-view-btn');
+    await plainBtn.click();
+    await expect(page.locator('#obsidian-field-canvas')).toBeHidden();
+    await plainBtn.click();
+    await expect(page.locator('#obsidian-field-canvas')).toBeVisible();
+  });
 });

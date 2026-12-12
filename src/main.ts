@@ -17,6 +17,7 @@ import { PlaylistPlayer } from './services/PlaylistPlayer';
 import { CatVibeCanvas } from './ui/CatVibeCanvas';
 import { CursorParticles } from './ui/CursorParticles';
 import { EmotionKnob } from './ui/EmotionKnob';
+import { ObsidianSpatialField, type ObsidianEnvironment } from './ui/ObsidianSpatialField';
 import { RobotWarningOverlay } from './ui/RobotWarningOverlay';
 import { VoxelContactBg } from './ui/VoxelContactBg';
 import { NexusEngine } from './webgl/NexusEngine';
@@ -241,6 +242,8 @@ function init(): void {
   const plainBtn = document.getElementById('plain-view-btn');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const cursorParticles = new CursorParticles();
+  const fieldCanvas = document.getElementById('obsidian-field-canvas') as HTMLCanvasElement | null;
+  const obsidianField = fieldCanvas ? new ObsidianSpatialField(fieldCanvas) : null;
   const robotWarning = new RobotWarningOverlay(reducedMotion);
 
   let emotionKnob: EmotionKnob | null = null;
@@ -255,6 +258,7 @@ function init(): void {
           document.documentElement.classList.remove('intro-pending');
           document.body.classList.remove('intro-active');
           document.body.classList.add('intro-revealed');
+          obsidianField?.setIntroSuppressed(false);
           skipBtn?.classList.add('hidden');
         },
         onRobotBubble: (msg) => {
@@ -309,9 +313,11 @@ function init(): void {
     if (!intro.isComplete() && !reducedMotion) {
       document.documentElement.classList.add('intro-pending');
       document.body.classList.add('intro-active');
+      obsidianField?.setIntroSuppressed(true);
     } else {
       document.documentElement.classList.remove('intro-pending');
       document.body.classList.add('intro-revealed');
+      obsidianField?.setIntroSuppressed(false);
       skipBtn?.classList.add('hidden');
     }
     intro.mountOverlay(document.body);
@@ -320,6 +326,7 @@ function init(): void {
         document.documentElement.classList.remove('intro-pending');
         document.body.classList.remove('intro-active');
         document.body.classList.add('intro-revealed');
+        obsidianField?.setIntroSuppressed(false);
         skipBtn?.classList.add('hidden');
       }
     });
@@ -343,17 +350,46 @@ function init(): void {
     if (backdrop) backdrop.hidden = true;
   };
 
+  const mapFieldEnv = (stage: string, chapter: WorkChapterId): ObsidianEnvironment => {
+    if (stage === 'selected-work' || stage === 'territory' || stage === 'ulpin' || stage === 'robot') {
+      return chapter;
+    }
+    if (
+      stage === 'hero' ||
+      stage === 'who-i-am' ||
+      stage === 'after-hours' ||
+      stage === 'experience' ||
+      stage === 'credentials' ||
+      stage === 'contact'
+    ) {
+      return stage;
+    }
+    return 'hero';
+  };
+
   let nav: NavigationController | null = null;
+  let currentTopStage = 'hero';
+  let currentActiveProject: WorkChapterId = 'territory';
+  const syncObsidianEnv = () => {
+    obsidianField?.setEnvironment(mapFieldEnv(currentTopStage, currentActiveProject));
+  };
   const exhibition = new WorkExhibitionController({
     engine,
-    onActiveProjectChange: (project) => nav?.setCurrentWorkChapter(project),
+    onActiveProjectChange: (project) => {
+      currentActiveProject = project;
+      nav?.setCurrentWorkChapter(project);
+      syncObsidianEnv();
+    },
   });
+  currentActiveProject = exhibition.getState().activeProject;
   exhibitionRef = exhibition;
 
   const lifecycle = new SectionLifecycle('main > [data-stage]');
   nav = new NavigationController(lifecycle, {
     onStageSync: (stage) => {
+      currentTopStage = stage;
       engine?.setActiveStage(stage);
+      syncObsidianEnv();
     },
     onChapterNavigate: (chapter, behavior) => {
       exhibition.notifyChapterNavigate(chapter, behavior);
@@ -365,6 +401,7 @@ function init(): void {
     onCloseCaseStudy: hideModal,
     onPlainViewChange: (enabled) => {
       engine?.setPlainView(enabled);
+      obsidianField?.setPlainView(enabled);
       plainBtn?.setAttribute('aria-pressed', String(enabled));
       exhibition.setPlainView(enabled);
     },
@@ -432,16 +469,35 @@ function init(): void {
       ${EXPERIENCE.map((e) => `<p><strong>${e.role}</strong> — ${e.organization} (${e.period})<br/>${e.summary}</p>`).join('')}
       <h4 style="color:var(--amber);margin:14px 0 6px;">Credentials &amp; Achievements</h4>
       ${CREDENTIALS.map((c) => `<p>◆ <strong>${c.title}</strong> — ${c.organization} (${c.achievement ? `${c.achievement}, ` : ''}${c.issuedAt})</p>`).join('')}
-      <div style="display:flex;gap:10px;margin-top:14px;">
-        <a href="${IDENTITY.github}" target="_blank" rel="noopener noreferrer" class="btn-solid sm">GitHub ↗</a>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;">
+        <button type="button" class="btn-solid sm" id="print-resume-btn">Print Résumé</button>
+        <a href="${IDENTITY.github}" target="_blank" rel="noopener noreferrer" class="btn-outline">GitHub ↗</a>
         <a href="${IDENTITY.linkedin}" target="_blank" rel="noopener noreferrer" class="btn-outline">LinkedIn ↗</a>
       </div>
     `
     );
+    document.getElementById('print-resume-btn')?.addEventListener('click', () => {
+      window.print();
+    });
   };
   document.getElementById('open-resume-btn')?.addEventListener('click', openResume);
   document.getElementById('who-resume-btn')?.addEventListener('click', openResume);
   document.getElementById('footer-resume-btn')?.addEventListener('click', openResume);
+
+  // Restore non-sensitive visitor Plain View / Graphics preferences if explicitly saved
+  try {
+    if (localStorage.getItem('nexus_plain_view') === '1') {
+      nav?.setPlainView(true);
+    }
+    const savedGfx = localStorage.getItem('nexus_gfx_quality');
+    if (savedGfx === 'auto' || savedGfx === 'high' || savedGfx === 'low') {
+      engine?.setGraphicsQuality(savedGfx);
+      const gfxEl = document.getElementById('gfx-quality-btn');
+      if (gfxEl) gfxEl.textContent = `Graphics: ${savedGfx.charAt(0).toUpperCase()}${savedGfx.slice(1)}`;
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
 
   // Header & Hero actions
   skipBtn?.addEventListener('click', () => {
@@ -451,6 +507,11 @@ function init(): void {
   plainBtn?.addEventListener('click', () => {
     const next = !document.body.classList.contains('plain-view');
     nav?.setPlainView(next);
+    try {
+      localStorage.setItem('nexus_plain_view', next ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
   });
 
   const gfxBtn = document.getElementById('gfx-quality-btn');
@@ -462,6 +523,11 @@ function init(): void {
     engine.setGraphicsQuality(next);
     const label = next.charAt(0).toUpperCase() + next.slice(1);
     gfxBtn.textContent = `Graphics: ${label}`;
+    try {
+      localStorage.setItem('nexus_gfx_quality', next);
+    } catch {
+      // Ignore storage errors
+    }
   });
 
   // Territory Runner Controls (driven by TerritorySimulation state)
@@ -729,8 +795,15 @@ function init(): void {
   prevMusicBtn?.addEventListener('click', () => playlistPlayer?.previous());
   nextMusicBtn?.addEventListener('click', () => playlistPlayer?.next());
   retryMusicBtn?.addEventListener('click', () => playlistPlayer?.retry());
+  document.getElementById('cat-a11y-cream')?.addEventListener('click', () => catVibe?.triggerCatInteraction(0));
+  document.getElementById('cat-a11y-charcoal')?.addEventListener('click', () => catVibe?.triggerCatInteraction(1));
 
   document.getElementById('replay-intro-btn')?.addEventListener('click', () => {
+    try {
+      sessionStorage.removeItem('nexus_intro_seen');
+    } catch {
+      // Ignore storage failures
+    }
     window.location.href = `${window.location.origin}${window.location.pathname}`;
   });
 
@@ -751,16 +824,114 @@ function init(): void {
   );
 
   const copyBtn = document.getElementById('copy-email-btn');
+  const copyLabel = copyBtn?.querySelector<HTMLElement>('.copy-label');
+  let copyResetTimer: number | null = null;
   copyBtn?.addEventListener('click', async () => {
+    if (copyResetTimer !== null) {
+      window.clearTimeout(copyResetTimer);
+      copyResetTimer = null;
+    }
     try {
       await navigator.clipboard.writeText(IDENTITY.email);
-      copyBtn.textContent = 'Copied ✓';
-      setTimeout(() => {
-        copyBtn.textContent = 'Copy Email';
-      }, 2000);
+      copyBtn.dataset.copied = 'true';
+      copyBtn.classList.add('is-copied');
+      if (copyLabel) copyLabel.textContent = 'Copied';
+      else copyBtn.textContent = 'Copied ✓';
+      copyResetTimer = window.setTimeout(() => {
+        copyBtn.dataset.copied = 'false';
+        copyBtn.classList.remove('is-copied');
+        if (copyLabel) copyLabel.textContent = 'Copy Email';
+        else copyBtn.textContent = 'Copy Email';
+        copyResetTimer = null;
+      }, 2200);
     } catch {
-      copyBtn.textContent = IDENTITY.email;
+      if (copyLabel) copyLabel.textContent = IDENTITY.email;
+      else copyBtn.textContent = IDENTITY.email;
     }
+  });
+
+  const contactLinksEl = document.querySelector<HTMLElement>('#contact .contact-links');
+  if (contactLinksEl && !reducedMotion) {
+    contactLinksEl.addEventListener(
+      'pointermove',
+      (e: PointerEvent) => {
+        if (e.pointerType === 'touch') return;
+        const card = (e.target as HTMLElement | null)?.closest<HTMLElement>('.contact-card');
+        if (!card) return;
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--mx', `${(e.clientX - rect.left).toFixed(1)}px`);
+        card.style.setProperty('--my', `${(e.clientY - rect.top).toFixed(1)}px`);
+      },
+      { passive: true }
+    );
+  }
+
+  // Builder's Desk Interactive Studio Terminal (synchronized with 3D monitor canvas)
+  const termPanel = document.getElementById('studio-terminal-panel');
+  const termToggle = document.getElementById('studio-terminal-toggle');
+  const termClose = document.getElementById('studio-terminal-close');
+  const termOutput = document.getElementById('studio-terminal-output');
+  const termForm = document.getElementById('studio-terminal-form') as HTMLFormElement | null;
+  const termInput = document.getElementById('studio-terminal-input') as HTMLInputElement | null;
+  const heroArtworkShell = document.querySelector<HTMLElement>('.hero-artwork-shell');
+
+  const syncTerminalOutput = () => {
+    if (!termOutput || !engine) return;
+    termOutput.replaceChildren();
+    for (const entry of engine.getTerminalBuffer()) {
+      const line = document.createElement('div');
+      line.className = 'studio-term-line';
+      line.dataset.tone = entry.tone;
+      line.textContent = entry.text;
+      termOutput.appendChild(line);
+    }
+    termOutput.scrollTop = termOutput.scrollHeight;
+  };
+
+  const setTerminalOpen = (open: boolean) => {
+    if (!termPanel) return;
+    if (open && document.body.classList.contains('plain-view')) {
+      nav?.setPlainView(false);
+    }
+    termPanel.hidden = !open;
+    heroArtworkShell?.classList.toggle('is-terminal-open', open);
+    termToggle?.setAttribute('aria-expanded', String(open));
+    engine?.setStudioTerminal(open);
+    if (open) {
+      syncTerminalOutput();
+      termInput?.focus({ preventScroll: true });
+    }
+  };
+
+  const submitTerminalCmd = (raw: string) => {
+    const trimmed = raw.trim();
+    if (!trimmed) return;
+    const res = engine?.runTerminalCommand(trimmed);
+    if (res?.action === 'exit') {
+      setTerminalOpen(false);
+      return;
+    }
+    syncTerminalOutput();
+  };
+
+  termToggle?.addEventListener('click', () => {
+    const next = termPanel ? termPanel.hidden : true;
+    if (next) nav?.scrollToSection('hero', 'smooth');
+    setTerminalOpen(next);
+  });
+  termClose?.addEventListener('click', () => setTerminalOpen(false));
+  termForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!termInput) return;
+    const val = termInput.value;
+    termInput.value = '';
+    submitTerminalCmd(val);
+  });
+  termPanel?.querySelectorAll<HTMLButtonElement>('[data-term-cmd]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const cmd = btn.getAttribute('data-term-cmd') || '';
+      submitTerminalCmd(cmd);
+    });
   });
 
   // Hero Builder's Desk subtle camera focus dolly as visitor scrolls toward Selected Work
@@ -852,9 +1023,18 @@ function init(): void {
         openAntiCheatLab: () => {
           void openAntiCheatLab();
         },
+        openTerminal: () => {
+          nav?.scrollToSection('hero', 'smooth');
+          setTerminalOpen(true);
+        },
         togglePlainView: () => {
           const next = !document.body.classList.contains('plain-view');
           nav?.setPlainView(next);
+          try {
+            localStorage.setItem('nexus_plain_view', next ? '1' : '0');
+          } catch {
+            // Ignore storage errors
+          }
         },
         cycleGfxQuality: () => {
           document.getElementById('gfx-quality-btn')?.click();
@@ -914,6 +1094,7 @@ function init(): void {
     lifecycle.dispose();
     robotWarning.dispose();
     cursorParticles.dispose();
+    obsidianField?.dispose();
     emotionKnob?.dispose();
     playlistPlayer?.dispose();
     catVibe?.dispose();

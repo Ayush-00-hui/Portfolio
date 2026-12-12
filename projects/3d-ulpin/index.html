@@ -10,7 +10,7 @@
     />
     <meta name="author" content="Ayush Arya" />
     <meta name="robots" content="index, follow" />
-    <meta name="theme-color" content="#0b0c10" />
+    <meta name="theme-color" content="#08090B" />
     <link rel="canonical" href="https://www.ayusharya.online/projects/3d-ulpin" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
@@ -58,14 +58,15 @@
     <style>
       :root {
         color-scheme: dark;
-        --bg: #0b0c10;
-        --card: #12141b;
-        --ink: #f3f1eb;
-        --muted: #b3b8c5;
-        --dim: #7f8596;
-        --line: rgba(216, 210, 197, 0.14);
+        --bg: #08090B;
+        --card: #101114;
+        --elevated: #17191C;
+        --ink: #E9E6DF;
+        --muted: #96999F;
+        --dim: #7E8289;
+        --line: #292B30;
         --green: #4ade80;
-        --amber: #d4a259;
+        --amber: #B49A76;
       }
       * { box-sizing: border-box; }
       body {
@@ -108,8 +109,9 @@
         text-decoration: none;
         border: 1px solid var(--line);
       }
-      .btn { background: var(--ink); color: #0b0c10; border-color: var(--ink); font-weight: 600; }
-      .btn-outline { color: var(--ink); background: rgba(255, 255, 255, 0.03); }
+      .btn { background: var(--ink); color: #08090B; border-color: var(--ink); font-weight: 600; cursor: pointer; }
+      .btn-outline { color: var(--ink); background: var(--elevated); cursor: pointer; transition: border-color 0.2s ease, background-color 0.2s ease; }
+      .btn-outline:hover { border-color: var(--amber); }
       @media (hover: hover) and (pointer: fine) {
         html, body { cursor: url('/cursors/torch-0.png') 3 3, auto; }
         a[href], button:not(:disabled), [role="button"] { cursor: url('/cursors/torch-bright-0.png') 3 3, pointer; }
@@ -201,6 +203,7 @@
     <header class="top">
       <a href="/" class="brand">AYUSH ARYA</a>
       <nav class="top-actions" aria-label="Case study navigation">
+        <button type="button" class="btn-outline" id="share-study-btn">Share / Copy Link</button>
         <a href="/#ulpin" class="btn-outline">Interactive 3D Twin ↗</a>
         <a href="https://github.com/Ayush-00-hui/3D-ULPIN" target="_blank" rel="noopener noreferrer" class="btn">GitHub Repository ↗</a>
       </nav>
@@ -259,7 +262,7 @@
         <section aria-labelledby="ulpin-shot-title">
           <span class="kicker" id="ulpin-shot-title">Application Preview</span>
           <figure>
-            <img src="/assets/ulpin/snapshot.png" alt="3D ULPIN volumetric building twin interface snapshot" loading="lazy" />
+            <img src="/assets/ulpin/snapshot.webp" alt="3D ULPIN volumetric building twin interface snapshot" width="1400" height="892" loading="lazy" decoding="async" />
             <figcaption>3D ULPIN volumetric parcel and multi-storey twin snapshot (illustrative sample twin data)</figcaption>
           </figure>
         </section>
@@ -270,5 +273,25 @@
       <span><a href="/projects/territory-runner">← Previous Case Study: Territory Runner</a></span>
       <span><a href="/">Return to Ayush Arya Portfolio →</a></span>
     </footer>
+    <script>
+      (function () {
+        var btn = document.getElementById('share-study-btn');
+        if (!btn) return;
+        btn.addEventListener('click', function () {
+          var url = window.location.href;
+          var done = function () {
+            btn.textContent = 'Link Copied ✓';
+            window.setTimeout(function () {
+              btn.textContent = 'Share / Copy Link';
+            }, 2200);
+          };
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(done).catch(done);
+          } else {
+            done();
+          }
+        });
+      })();
+    </script>
   </body>
 </html>

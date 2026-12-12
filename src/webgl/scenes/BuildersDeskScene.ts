@@ -1,5 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { CREDENTIALS } from '../../data/credentials';
+import { EXPERIENCE, IDENTITY, TECHNICAL_SKILLS } from '../../data/theOtherSideData';
+import { fitCameraToBounds } from '../core/CameraFraming';
 import { ResourceTracker } from '../core/ResourceTracker';
 import type { SectionViewportScene, StageId, ViewportContext, WorkChapterId } from '../core/types';
 
@@ -104,7 +107,7 @@ export class BuildersDeskScene implements SectionViewportScene {
   private steamMesh!: THREE.InstancedMesh;
   private steamMat!: THREE.MeshBasicMaterial;
 
-  // Monitor Dynamic Screen Texture
+  // Monitor Dynamic Screen Texture & Studio Terminal State
   private readonly screenCanvas: HTMLCanvasElement;
   private readonly screenCtx: CanvasRenderingContext2D | null;
   private readonly screenTex: THREE.CanvasTexture;
@@ -113,6 +116,20 @@ export class BuildersDeskScene implements SectionViewportScene {
   private slideTimer = 0;
   private readonly slideDuration = 4.6;
   private lastScreenDraw = -1;
+  private isMonitorHovered = false;
+  private terminalActive = false;
+  private readonly terminalLines: Array<{ text: string; tone: 'prompt' | 'ivory' | 'green' | 'bronze' | 'muted' }> = [
+    { text: 'MIDNIGHT STUDIO // INTERACTIVE SHELL (READ-ONLY)', tone: 'bronze' },
+    { text: 'Type "help" to list verified portfolio commands.', tone: 'muted' },
+  ];
+  private readonly computedBounds = new THREE.Box3(
+    new THREE.Vector3(-1.45, -0.05, -0.82),
+    new THREE.Vector3(1.45, 1.08, 0.72)
+  );
+  private viewportAspect = 1.25;
+  private readonly viewDir = new THREE.Vector3(2.58, 1.98, 3.58).normalize();
+  private readonly fittedBasePos = new THREE.Vector3(2.58, 2.16, 3.58);
+  private readonly fittedBaseLook = new THREE.Vector3(0.05, 0.28, -0.02);
 
   // Mini Companion Robot OLED Face
   private readonly robotOledCanvas: HTMLCanvasElement;
@@ -137,13 +154,10 @@ export class BuildersDeskScene implements SectionViewportScene {
   private scrollMonitorProgress = 0;
   private smoothScrollProgress = 0;
   private reducedMotion = false;
-  private isMobile = false;
   private isActive = true;
   private disposed = false;
   private localElapsed = 0;
 
-  private readonly baseCamPos = new THREE.Vector3(2.58, 2.16, 3.58);
-  private readonly baseLookAt = new THREE.Vector3(0.05, 0.28, -0.02);
   private readonly monitorFocusPos = new THREE.Vector3(0.08, 0.88, 1.28);
   private readonly monitorFocusLook = new THREE.Vector3(-0.08, 0.72, -0.44);
 
@@ -190,7 +204,6 @@ export class BuildersDeskScene implements SectionViewportScene {
 
   public init(ctx: ViewportContext): void {
     this.reducedMotion = ctx.reducedMotion;
-    this.isMobile = ctx.isMobile;
     if (ctx.envTexture) {
       this.scene.environment = ctx.envTexture;
       this.scene.environmentIntensity = 0.55;
@@ -200,9 +213,154 @@ export class BuildersDeskScene implements SectionViewportScene {
 
   public resize(_width: number, _height: number, _dpr: number, aspect: number): void {
     const safeAspect = Math.max(0.25, aspect);
+    this.viewportAspect = safeAspect;
     this.camera.aspect = safeAspect;
-    this.camera.fov = safeAspect < 0.95 ? 40 : 35;
+    this.camera.fov = safeAspect < 0.75 ? 41 : safeAspect < 1.0 ? 38 : 35;
     this.camera.updateProjectionMatrix();
+    this.recomputeFittedPose();
+    this.applyCameraPose(this.localElapsed);
+  }
+
+  private recomputeBoundsAndFit(): void {
+    const box = new THREE.Box3();
+    let hasMesh = false;
+    for (const root of [this.deskHolder, this.miniRobotRoot, this.miniCreeperRoot]) {
+      if (root.children.length > 0) {
+        box.expandByObject(root);
+        hasMesh = true;
+      }
+    }
+    if (hasMesh && !box.isEmpty()) {
+      this.computedBounds.copy(box);
+    }
+    this.recomputeFittedPose();
+  }
+
+  private recomputeFittedPose(): void {
+    const padding = this.viewportAspect < 0.8 ? 1.28 : this.viewportAspect < 1.1 ? 1.2 : 1.12;
+    const tempCam = this.camera.clone();
+    const fit = fitCameraToBounds(tempCam, this.computedBounds, this.viewportAspect, {
+      padding,
+      viewDirection: this.viewDir,
+      targetYOffsetRatio: this.viewportAspect < 0.8 ? 0.04 : 0.02,
+    });
+    this.fittedBasePos.copy(fit.position);
+    this.fittedBaseLook.copy(fit.target);
+  }
+
+  public isTerminalActive(): boolean {
+    return this.terminalActive;
+  }
+
+  public setTerminalMode(enabled: boolean): void {
+    if (this.terminalActive === enabled) return;
+    this.terminalActive = enabled;
+    this.lastScreenDraw = -1;
+    if (enabled) {
+      this.keyWaveTimer = Math.max(this.keyWaveTimer, 0.55);
+    }
+    this.drawMonitorScreen(this.slideTimer / this.slideDuration, this.localElapsed);
+  }
+
+  public getTerminalBuffer(): readonly { text: string; tone: string }[] {
+    return this.terminalLines;
+  }
+
+  public runTerminalCommand(rawInput: string): {
+    outputLines: string[];
+    action?: 'clear' | 'exit';
+  } {
+    const cmd = rawInput.trim().toLowerCase().split(/\s+/)[0] || '';
+    if (!cmd) return { outputLines: [] };
+
+    if (cmd === 'clear') {
+      this.terminalLines.length = 0;
+      this.terminalLines.push(
+        { text: 'MIDNIGHT STUDIO // INTERACTIVE SHELL (READ-ONLY)', tone: 'bronze' },
+        { text: 'Buffer cleared. Type "help" for commands.', tone: 'muted' }
+      );
+      this.terminalActive = true;
+      this.lastScreenDraw = -1;
+      this.keyWaveTimer = 0.45;
+      this.drawMonitorScreen(this.slideTimer / this.slideDuration, this.localElapsed);
+      return { outputLines: [], action: 'clear' };
+    }
+
+    if (cmd === 'exit') {
+      this.setTerminalMode(false);
+      return { outputLines: ['Returning to project monitor slideshow.'], action: 'exit' };
+    }
+
+    this.terminalActive = true;
+    this.terminalLines.push({ text: `> ${cmd}`, tone: 'green' });
+    this.keyWaveTimer = 0.9;
+
+    const pushOut = (lines: string[], tone: 'ivory' | 'bronze' | 'muted' = 'ivory') => {
+      for (const l of lines) this.terminalLines.push({ text: l, tone });
+      while (this.terminalLines.length > 18) this.terminalLines.shift();
+      this.lastScreenDraw = -1;
+      this.drawMonitorScreen(this.slideTimer / this.slideDuration, this.localElapsed);
+      return lines;
+    };
+
+    switch (cmd) {
+      case 'help':
+        return {
+          outputLines: pushOut(
+            [
+              'Commands: help | whoami | projects | skills',
+              '          experience | credentials | contact | clear | exit',
+            ],
+            'bronze'
+          ),
+        };
+      case 'whoami':
+        return {
+          outputLines: pushOut([
+            `${IDENTITY.name} — ${IDENTITY.heroRole}`,
+            `${IDENTITY.whoMeta} · B.Tech CSE (AI & ML) at PIET`,
+            'Building spatial apps, ML systems & automation pipelines.',
+          ]),
+        };
+      case 'projects':
+        return {
+          outputLines: pushOut([
+            '01. Territory Runner — Flutter + Go + PostGIS GPS turf conquest',
+            '02. 3D ULPIN — Volumetric 3D cadastral building twin (Three.js)',
+            '03. Companion Robotics Concept — In Progress (10 OLED states)',
+          ]),
+        };
+      case 'skills':
+        return {
+          outputLines: pushOut(
+            TECHNICAL_SKILLS.slice(0, 4).map((g) => `${g.group}: ${g.items.slice(0, 4).join(', ')}`)
+          ),
+        };
+      case 'experience':
+        return {
+          outputLines: pushOut(
+            EXPERIENCE.map((e) => `${e.period} · ${e.role} @ ${e.organization}`)
+          ),
+        };
+      case 'credentials':
+        return {
+          outputLines: pushOut(
+            CREDENTIALS.map((c) => `${c.title}${c.achievement ? ` (${c.achievement})` : ''} — ${c.organization}`)
+          ),
+        };
+      case 'contact':
+        return {
+          outputLines: pushOut([
+            `Email: ${IDENTITY.email}`,
+            `GitHub: ${IDENTITY.github}`,
+            `LinkedIn: ${IDENTITY.linkedin}`,
+          ]),
+        };
+      default:
+        return {
+          outputLines: pushOut([`Unknown command "${cmd}". Try "help".`], 'muted'),
+        };
+    }
   }
 
   public setActive(active: boolean): void {
@@ -274,10 +432,16 @@ export class BuildersDeskScene implements SectionViewportScene {
   public getHoverTarget(nx: number, ny: number): 'creeper' | 'robot' | 'interactive' | null {
     if (!this.isActive) {
       this.isCreeperHovered = false;
+      this.isMonitorHovered = false;
       return null;
     }
     this.pointerNdc.set(nx, ny);
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+    const hitMon = Boolean(
+      this.monitorHitBox && this.raycaster.intersectObject(this.monitorHitBox, true).length > 0
+    );
+    this.isMonitorHovered = hitMon;
 
     if (
       this.miniCreeperRoot.children.length > 0 &&
@@ -293,9 +457,8 @@ export class BuildersDeskScene implements SectionViewportScene {
     ) {
       return 'robot';
     }
-    const hardware: THREE.Object3D[] = [];
-    if (this.monitorHitBox) hardware.push(this.monitorHitBox);
-    hardware.push(...this.lampMeshes, ...this.keyboardHitMeshes);
+    if (hitMon) return 'interactive';
+    const hardware: THREE.Object3D[] = [...this.lampMeshes, ...this.keyboardHitMeshes];
     return hardware.length > 0 && this.raycaster.intersectObjects(hardware, true).length > 0
       ? 'interactive'
       : null;
@@ -455,6 +618,7 @@ export class BuildersDeskScene implements SectionViewportScene {
 
       this.tracker.trackObject(gltf.scene);
       this.deskHolder.add(gltf.scene);
+      this.recomputeBoundsAndFit();
     });
 
     // 2. Miniature Companion Robot on Desk (left beside monitor & lamp, clear of notebook)
@@ -487,6 +651,7 @@ export class BuildersDeskScene implements SectionViewportScene {
       this.miniRobotRoot.position.set(-1.08, 0.0, -0.02);
       this.miniRobotRoot.rotation.y = 0.46;
       this.miniRobotRoot.scale.setScalar(0.32);
+      this.recomputeBoundsAndFit();
     });
 
     // 3. Miniature Creeper Figurine on Desk (right edge near headphones, clear of ultrawide monitor)
@@ -512,20 +677,76 @@ export class BuildersDeskScene implements SectionViewportScene {
       this.miniCreeperRoot.position.set(0.96, 0.0, 0.10);
       this.miniCreeperRoot.rotation.y = -0.48;
       this.miniCreeperRoot.scale.setScalar(0.24);
+      this.recomputeBoundsAndFit();
     });
   }
 
-  private drawMonitorScreen(slideProgress: number, _t: number): void {
+  private drawMonitorScreen(slideProgress: number, t: number): void {
     const ctx = this.screenCtx;
     if (!ctx) return;
 
-    const slide = this.slides[this.slideIndex];
-    const nextSlide = this.slides[(this.slideIndex + 1) % this.slides.length];
     const W = 1280;
     const H = 540;
 
+    if (this.terminalActive) {
+      ctx.fillStyle = '#08090B';
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.fillStyle = '#101114';
+      ctx.fillRect(0, 0, W, 44);
+      ctx.fillStyle = '#292B30';
+      ctx.fillRect(0, 44, W, 1);
+
+      const dotColors = ['#525760', '#70757f', '#B49A76'];
+      dotColors.forEach((col, i) => {
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(30 + i * 20, 22, 5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      ctx.font = '500 16px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#96999F';
+      ctx.textAlign = 'center';
+      ctx.fillText('ayush@midnight-studio:~ — studio terminal', W * 0.5, 28);
+
+      ctx.fillStyle = '#4ADE80';
+      ctx.textAlign = 'right';
+      ctx.fillText('TYPE COMMAND BELOW OR EXIT →', W - 28, 28);
+
+      ctx.textAlign = 'left';
+      ctx.font = '500 20px "IBM Plex Mono", monospace';
+      const visibleLines = this.terminalLines.slice(-11);
+      let y = 92;
+      for (const entry of visibleLines) {
+        ctx.fillStyle =
+          entry.tone === 'green'
+            ? '#4ADE80'
+            : entry.tone === 'bronze'
+              ? '#B49A76'
+              : entry.tone === 'muted'
+                ? '#96999F'
+                : '#E9E6DF';
+        ctx.fillText(entry.text.slice(0, 86), 44, y);
+        y += 34;
+      }
+
+      const blinkOn = Math.floor(t * 2.2) % 2 === 0;
+      ctx.fillStyle = '#4ADE80';
+      ctx.fillText('$_', 44, Math.min(H - 36, y + 6));
+      if (blinkOn) {
+        ctx.fillStyle = '#E9E6DF';
+        ctx.fillRect(78, Math.min(H - 54, y - 12), 12, 22);
+      }
+
+      this.screenTex.needsUpdate = true;
+      return;
+    }
+
+    const slide = this.slides[this.slideIndex];
+    const nextSlide = this.slides[(this.slideIndex + 1) % this.slides.length];
     // Background deep studio matte screen canvas
-    ctx.fillStyle = '#090a0c';
+    ctx.fillStyle = '#08090B';
     ctx.fillRect(0, 0, W, H);
 
     // Subtle top window chrome bar
@@ -705,18 +926,17 @@ export class BuildersDeskScene implements SectionViewportScene {
   private applyCameraPose(t: number): void {
     const px = this.reducedMotion ? 0 : this.springPos.x;
     const py = this.reducedMotion ? 0 : this.springPos.y;
-    const mobileScale = this.isMobile ? 1.14 : 1;
     const zoom = THREE.MathUtils.smoothstep(this.smoothScrollProgress, 0, 1);
 
     const restPos = new THREE.Vector3(
-      this.baseCamPos.x * mobileScale + px * 0.24,
-      this.baseCamPos.y * mobileScale + py * 0.14 + Math.sin(t * 0.45) * (this.reducedMotion ? 0 : 0.014),
-      this.baseCamPos.z * mobileScale - px * 0.08
+      this.fittedBasePos.x + px * 0.16,
+      this.fittedBasePos.y + py * 0.1 + Math.sin(t * 0.45) * (this.reducedMotion ? 0 : 0.012),
+      this.fittedBasePos.z - px * 0.06
     );
     const restLook = new THREE.Vector3(
-      this.baseLookAt.x + px * 0.04,
-      this.baseLookAt.y,
-      this.baseLookAt.z
+      this.fittedBaseLook.x + px * 0.03,
+      this.fittedBaseLook.y,
+      this.fittedBaseLook.z
     );
 
     this.camera.position.lerpVectors(restPos, this.monitorFocusPos, zoom);
@@ -729,10 +949,12 @@ export class BuildersDeskScene implements SectionViewportScene {
 
     if (!reducedMotion) {
       this.localElapsed += dt;
-      this.slideTimer += dt;
-      if (this.slideTimer >= this.slideDuration) {
-        this.slideTimer = 0;
-        this.slideIndex = (this.slideIndex + 1) % this.slides.length;
+      if (!this.isMonitorHovered && !this.terminalActive) {
+        this.slideTimer += dt;
+        if (this.slideTimer >= this.slideDuration) {
+          this.slideTimer = 0;
+          this.slideIndex = (this.slideIndex + 1) % this.slides.length;
+        }
       }
     }
 

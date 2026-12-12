@@ -11,3 +11,4 @@ docs/swarm-review/release-v2/test-artifacts/
 *.webm
 playwright-report/
 test-results/
+.tmp-*

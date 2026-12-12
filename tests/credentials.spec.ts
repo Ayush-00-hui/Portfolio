@@ -145,13 +145,22 @@ test.describe('Credentials & Achievements Gallery and Lazy Certificate Viewer', 
       expect(newUrls.some((u) => u.includes(item.asset))).toBe(true);
 
       if (i === 0) {
+        await expect(page.locator('#cert-pos-val')).toHaveText('01 / 06');
+        await expect(page.locator('#cert-open-original')).toContainText('Open Display Copy');
         await page.locator('[data-cert-action="zoom-in"]').click();
         await expect(page.locator('#cert-zoom-val')).toHaveText('125%');
         await page.locator('[data-cert-action="zoom-out"]').click();
         await expect(page.locator('#cert-zoom-val')).toHaveText('100%');
-        await page.locator('[data-cert-action="zoom-in"]').click();
+        await page.locator('[data-cert-action="fit-width"]').click();
+        await expect(page.locator('#cert-zoom-val')).toHaveText(/^\d+%$/);
+        await page.locator('[data-cert-action="actual-size"]').click();
+        await expect(page.locator('#cert-zoom-val')).toHaveText(/^\d+%$/);
         await page.locator('[data-cert-action="zoom-reset"]').click();
         await expect(page.locator('#cert-zoom-val')).toHaveText('100%');
+        await page.locator('[data-cert-action="next-cert"]').click();
+        await expect(page.locator('#cert-pos-val')).toHaveText('02 / 06');
+        await page.locator('[data-cert-action="prev-cert"]').click();
+        await expect(page.locator('#cert-pos-val')).toHaveText('01 / 06');
       }
 
       // Close via Escape on odd items, Close button on even items

@@ -378,11 +378,19 @@ export class CatVibeCanvas {
   };
 
   private onVisibilityChange = (): void => {
+    if (document.hidden && this.partyTimer > 0) {
+      this.partyTimer = 0;
+      this.canvas.removeAttribute('data-party');
+    }
     this.syncLoop();
   };
 
   private syncLoop(): void {
     if (this.disposed) return;
+    if (!this.isNearViewport && this.partyTimer > 0) {
+      this.partyTimer = 0;
+      this.canvas.removeAttribute('data-party');
+    }
     const hasActiveBurst =
       this.partyTimer > 0 ||
       this.partyBlend > 0.01 ||
@@ -561,9 +569,11 @@ export class CatVibeCanvas {
         rt.earPerk * 0.09 -
         (rt.mood === 'annoyed' ? 0.18 : 0));
 
+    // Gentle idle chest breathing + energetic groove on play/party
+    const breath = motion * Math.sin(t * 1.9 + cat.phaseOffset) * 0.016;
     ctx.save();
     ctx.translate(this.getCatCenterX(cat) + motion * party * Math.sin(phase * 0.5) * 4.2, cat.cy);
-    ctx.scale(cat.scale, cat.scale);
+    ctx.scale(cat.scale * (1 + breath), cat.scale * (1 - breath * 0.5));
 
     // Soft contact shadow directly under cat & cushion
     ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';

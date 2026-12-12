@@ -288,6 +288,8 @@ export class NexusEngine {
 
   private bindEvents(): void {
     window.addEventListener('resize', this.handleResize);
+    window.addEventListener('orientationchange', this.handleResize);
+    window.visualViewport?.addEventListener('resize', this.handleResize);
     window.addEventListener('pointermove', this.handlePointerMove, { passive: true });
     document
       .getElementById('hero-artwork-viewport')
@@ -488,6 +490,15 @@ export class NexusEngine {
   public setHeroScrollTransition(t: number): void {
     this.buildersDesk.setScrollTransitionProgress(t);
   }
+  public setStudioTerminal(enabled: boolean): void {
+    this.buildersDesk.setTerminalMode(enabled);
+  }
+  public runTerminalCommand(cmd: string): { outputLines: string[]; action?: 'clear' | 'exit' } {
+    return this.buildersDesk.runTerminalCommand(cmd);
+  }
+  public getTerminalBuffer(): readonly { text: string; tone: string }[] {
+    return this.buildersDesk.getTerminalBuffer();
+  }
 
   // Territory Runner API (safe async hydration)
   public startTerritoryDemo(): void {
@@ -605,6 +616,8 @@ export class NexusEngine {
     this.sceneUnsubscribers.length = 0;
 
     window.removeEventListener('resize', this.handleResize);
+    window.removeEventListener('orientationchange', this.handleResize);
+    window.visualViewport?.removeEventListener('resize', this.handleResize);
     window.removeEventListener('pointermove', this.handlePointerMove);
     document
       .getElementById('hero-artwork-viewport')

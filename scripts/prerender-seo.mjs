@@ -2,6 +2,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { build } from 'esbuild';
 
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
 /**
  * Post-build SEO prerenderer: injects verified Experience, Skills, and Credentials HTML
  * generated from `src/data/theOtherSideData.ts` + `src/data/credentials.ts` directly
@@ -40,15 +48,15 @@ async function run() {
       <article class="timeline-item${i === 0 ? ' is-current' : ''}">
         <div class="timeline-card">
           <div class="timeline-meta">
-            <span class="timeline-period">${e.period}</span>
-            <span class="timeline-org">${e.organization} · ${e.location}</span>
+            <span class="timeline-period">${escapeHtml(e.period)}</span>
+            <span class="timeline-org">${escapeHtml(e.organization)} · ${escapeHtml(e.location)}</span>
           </div>
-          <h3 class="timeline-role">${e.role}</h3>
-          <p class="timeline-sum">${e.summary}</p>
+          <h3 class="timeline-role">${escapeHtml(e.role)}</h3>
+          <p class="timeline-sum">${escapeHtml(e.summary)}</p>
           <div class="timeline-foot">
             <div class="timeline-tags">
-              ${e.highlight ? `<span class="exp-hl">${e.highlight}</span>` : ''}
-              ${e.technologies.map((t) => `<span class="tech-tag">${t}</span>`).join('')}
+              ${e.highlight ? `<span class="exp-hl">${escapeHtml(e.highlight)}</span>` : ''}
+              ${e.technologies.map((t) => `<span class="tech-tag">${escapeHtml(t)}</span>`).join('')}
             </div>
           </div>
         </div>
@@ -58,9 +66,9 @@ async function run() {
     const skillsHtml = TECHNICAL_SKILLS.map(
       (s) => `
       <div class="skill-col">
-        <div class="skill-col-head"><h4>${s.group}</h4></div>
-        <p class="skill-items">${s.items.join(' · ')}</p>
-        ${s.projectLink ? `<a href="${s.projectLink.href}" class="skill-link">${s.projectLink.label} →</a>` : ''}
+        <div class="skill-col-head"><h4>${escapeHtml(s.group)}</h4></div>
+        <p class="skill-items">${s.items.map(escapeHtml).join(' · ')}</p>
+        ${s.projectLink ? `<a href="${escapeHtml(s.projectLink.href)}" class="skill-link">${escapeHtml(s.projectLink.label)} →</a>` : ''}
       </div>`
     ).join('');
 
@@ -68,24 +76,24 @@ async function run() {
       (c) => `
       <article class="cred-card">
         <div class="cred-card-top">
-          <span class="cred-cat" data-cat="${c.category}">${c.categoryLabel}</span>
-          ${c.achievement ? `<span class="cred-achievement">${c.achievement}</span>` : ''}
+          <span class="cred-cat" data-cat="${escapeHtml(c.category)}">${escapeHtml(c.categoryLabel)}</span>
+          ${c.achievement ? `<span class="cred-achievement">${escapeHtml(c.achievement)}</span>` : ''}
         </div>
-        <h3 class="cred-title">${c.title}</h3>
-        <div class="cred-org">${c.organization}</div>
+        <h3 class="cred-title">${escapeHtml(c.title)}</h3>
+        <div class="cred-org">${escapeHtml(c.organization)}</div>
         <div class="cred-meta-list">
-          ${c.trainingPeriod ? `<span>Training period: ${c.trainingPeriod}</span>` : ''}
-          <span>${c.dateLabel ?? 'Issued'}: ${c.issuedAt}</span>
-          ${c.expiresAt ? `<span>Valid until: ${c.expiresAt}</span>` : ''}
+          ${c.trainingPeriod ? `<span>Training period: ${escapeHtml(c.trainingPeriod)}</span>` : ''}
+          <span>${escapeHtml(c.dateLabel ?? 'Issued')}: ${escapeHtml(c.issuedAt)}</span>
+          ${c.expiresAt ? `<span>Valid until: ${escapeHtml(c.expiresAt)}</span>` : ''}
         </div>
       </article>`
     ).join('');
 
     let html = fs.readFileSync(distHtmlPath, 'utf8');
     html = html
-      .replace('<div class="exp-timeline" id="exp-list"></div>', `<div class="exp-timeline" id="exp-list">${expHtml}</div>`)
-      .replace('<div class="skills-grid" id="skills-grid"></div>', `<div class="skills-grid" id="skills-grid">${skillsHtml}</div>`)
-      .replace('<div class="cred-grid" id="cred-grid"></div>', `<div class="cred-grid" id="cred-grid">${credsHtml}</div>`);
+      .replace(/<div\s+class="exp-timeline"\s+id="exp-list">\s*<\/div>/, `<div class="exp-timeline" id="exp-list">${expHtml}</div>`)
+      .replace(/<div\s+class="skills-grid"\s+id="skills-grid">\s*<\/div>/, `<div class="skills-grid" id="skills-grid">${skillsHtml}</div>`)
+      .replace(/<div\s+class="cred-grid"\s+id="cred-grid">\s*<\/div>/, `<div class="cred-grid" id="cred-grid">${credsHtml}</div>`);
 
     fs.writeFileSync(distHtmlPath, html, 'utf8');
     console.log('Prerendered SEO content into dist/index.html cleanly.');

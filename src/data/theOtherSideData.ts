@@ -151,9 +151,9 @@ export const CASE_STUDIES: Record<'territory-runner' | '3d-ulpin', CaseStudyData
       'Primary author and architect (343 commits; collaborator: Prateek Singh Bisht, 12 commits)—built the Flutter spatial gameplay, Go server-authoritative geometry engine, and anti-cheat pipeline.',
     technologies: ['Flutter', 'Dart', 'Go', 'PostgreSQL / PostGIS', 'PyTorch', 'LightGBM'],
     screenshots: [
-      { src: './assets/territory/map_screen.png', caption: 'Live GPS territory map & polygon capture' },
-      { src: './assets/territory/live_run.png', caption: 'Active run HUD & loop closure guidance' },
-      { src: './assets/territory/home_screen.png', caption: 'Daily Pulse home & season standings' },
+      { src: './assets/territory/map_screen.webp', caption: 'Live GPS territory map & polygon capture' },
+      { src: './assets/territory/live_run.webp', caption: 'Active run HUD & loop closure guidance' },
+      { src: './assets/territory/home_screen.webp', caption: 'Daily Pulse home & season standings' },
     ],
     repoUrl: 'https://github.com/Ayush-00-hui/Territory-Runner-Game',
   },
@@ -179,7 +179,7 @@ export const CASE_STUDIES: Record<'territory-runner' | '3d-ulpin', CaseStudyData
       'Collaborative geospatial engineering project (with Harsh, Prateek Singh Bisht, and Rishabh) exploring volumetric cadastral representation and interactive 3D inspection.',
     technologies: ['React', 'TypeScript', 'Three.js', 'deck.gl', 'FastAPI', 'PostGIS', 'Gemini Vision'],
     screenshots: [
-      { src: './assets/ulpin/snapshot.png', caption: '3D-ULPIN volumetric twin snapshot' },
+      { src: './assets/ulpin/snapshot.webp', caption: '3D-ULPIN volumetric twin snapshot' },
     ],
     repoUrl: 'https://github.com/Ayush-00-hui/3D-ULPIN',
   },

@@ -20,7 +20,7 @@ const MOCK_YT_SHUFFLE_SCRIPT = `
         const f = document.createElement('iframe');
         f.title = 'Mock YouTube Playlist Player';
         f.style.width = '100%';
-        f.style.height = '180px';
+        f.style.height = '100%';
         container.appendChild(f);
       }
       this.setShuffle = (flag) => {
@@ -110,6 +110,10 @@ test.describe('After Hours Compact Listening Lounge, Auto-Shuffle & Interactive 
     await expect(trackArtist).toHaveText('Studio Session');
     await expect(trackArtImg).toHaveAttribute('src', /dQw4w9WgXcQ/);
     await expect(ytPanel).toBeVisible();
+    const ytBox = await ytPanel.boundingBox();
+    expect(ytBox).not.toBeNull();
+    expect(ytBox!.width).toBeGreaterThanOrEqual(200);
+    expect(ytBox!.height).toBeGreaterThanOrEqual(200);
 
     const shuffleCountAfterStart = await page.evaluate(
       () => (window as any).__ytCalls.filter((c: any) => c.fn === 'setShuffle').length
@@ -141,8 +145,10 @@ test.describe('After Hours Compact Listening Lounge, Auto-Shuffle & Interactive 
     await expect(playBtn).toHaveAttribute('data-state', 'PLAYING');
 
     // Next & Previous follow shuffled playlist queue order [Dawn Velvet Three, Midnight Track One, Late Night Track Two]
+    // Unverified uploader channels (without '- Topic') are qualified honestly as 'YouTube · ...'
     await nextBtn.click();
     await expect(trackTitle).toHaveText('Late Night Track Two', { timeout: 4000 });
+    await expect(trackArtist).toHaveText('YouTube · Lounge Collective');
     await expect(trackArtImg).toHaveAttribute('src', /9bZkp7q19f0/);
 
     await prevBtn.click();
@@ -150,7 +156,18 @@ test.describe('After Hours Compact Listening Lounge, Auto-Shuffle & Interactive 
 
     await saveReviewScreenshot(page, 'music-playing-cats.png', true);
 
-    // Complete playlist cycle (ENDED) reshuffles automatically
+    // Individual track completion (idx 1,2 played so far; idx 0 unplayed) advances WITHOUT premature reshuffle
+    await page.evaluate(() => {
+      (window as any).__mockYtOpts?.events?.onStateChange?.({ data: 0 });
+    });
+    await expect(playBtn).toHaveAttribute('data-state', 'PLAYING', { timeout: 4000 });
+    await expect(trackTitle).toHaveText('Dawn Velvet Three', { timeout: 4000 });
+    const shuffleCountMidCycle = await page.evaluate(
+      () => (window as any).__ytCalls.filter((c: any) => c.fn === 'setShuffle').length
+    );
+    expect(shuffleCountMidCycle).toBe(1);
+
+    // Final track of the shuffled cycle completes (all 3 played) -> triggers full-cycle reshuffle
     await page.evaluate(() => {
       (window as any).__mockYtOpts?.events?.onStateChange?.({ data: 0 });
     });

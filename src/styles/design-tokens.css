@@ -4,30 +4,30 @@
    ========================================================================== */
 
 :root {
-  /* Core Midnight Studio Palette */
-  --bg-void: #090A0C;
-  --bg-secondary: #0D0F11;
-  --bg-elevated: #111316;
-  --bg-charcoal: #1B1E22;
-  --border-subtle: #282B30;
-  --border-strong: #393D45;
+  /* Core Midnight Studio Palette — Director's Cut */
+  --bg-void: #08090B;
+  --bg-secondary: #101114;
+  --bg-elevated: #17191C;
+  --bg-charcoal: #1B1D21;
+  --border-subtle: #292B30;
+  --border-strong: #3A3D45;
 
   /* Mapped Surface Tokens */
   --bg-graphite: var(--bg-void);
   --bg-graphite-elevated: var(--bg-elevated);
-  --bg-graphite-glass: rgba(13, 15, 17, 0.88);
-  --bg-graphite-panel: rgba(17, 19, 22, 0.94);
+  --bg-graphite-glass: rgba(16, 17, 20, 0.9);
+  --bg-graphite-panel: rgba(23, 25, 28, 0.95);
 
   /* Typography Ink Scale */
-  --ink-paper: #E8E6E0;
-  --ink-ivory: #E8E6E0;
-  --ink-muted: #A4A6AA;
-  --ink-dim: #858990;
+  --ink-paper: #E9E6DF;
+  --ink-ivory: #E9E6DF;
+  --ink-muted: #96999F;
+  --ink-dim: #7E8289;
 
   /* Restrained Functional & Studio Accents */
-  --accent-bronze: #B59B75;
-  --accent-bronze-tint: rgba(181, 155, 117, 0.11);
-  --accent-bronze-border: rgba(181, 155, 117, 0.36);
+  --accent-bronze: #B49A76;
+  --accent-bronze-tint: rgba(180, 154, 118, 0.11);
+  --accent-bronze-border: rgba(180, 154, 118, 0.36);
 
   --mineral-green: #4ADE80;
   --mineral-sage: #2E7D52;
@@ -58,15 +58,15 @@
 
   /* Quiet Studio Lighting Falloff (restrained neutral warmth, zero opaque mask over WebGL canvas) */
   --atmo-hero:
-    radial-gradient(64% 58% at 72% 48%, rgba(181, 155, 117, 0.055) 0%, rgba(17, 19, 22, 0.16) 48%, transparent 84%);
+    radial-gradient(64% 58% at 72% 48%, rgba(180, 154, 118, 0.055) 0%, rgba(16, 17, 20, 0.16) 48%, transparent 84%);
   --atmo-territory:
-    radial-gradient(56% 52% at 64% 50%, rgba(46, 125, 82, 0.09) 0%, #090A0C 74%);
+    radial-gradient(56% 52% at 64% 50%, rgba(46, 125, 82, 0.085) 0%, #08090B 74%);
   --atmo-ulpin:
-    radial-gradient(56% 52% at 62% 50%, rgba(181, 155, 117, 0.07) 0%, #090A0C 74%);
+    radial-gradient(56% 52% at 62% 50%, rgba(180, 154, 118, 0.068) 0%, #08090B 74%);
   --atmo-robot:
-    radial-gradient(54% 50% at 60% 50%, rgba(232, 230, 224, 0.055) 0%, #090A0C 76%);
+    radial-gradient(54% 50% at 60% 50%, rgba(233, 230, 223, 0.052) 0%, #08090B 76%);
   --atmo-after-hours:
-    radial-gradient(55% 52% at 68% 45%, rgba(181, 155, 117, 0.06) 0%, transparent 72%);
+    radial-gradient(55% 52% at 68% 45%, rgba(180, 154, 118, 0.06) 0%, transparent 72%);
 
   /* Typography */
   --font-display: 'Syne', -apple-system, BlinkMacSystemFont, sans-serif;
