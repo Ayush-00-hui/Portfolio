@@ -2,13 +2,111 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { CREDENTIALS } from '../../data/credentials';
 import { EXPERIENCE, IDENTITY, TECHNICAL_SKILLS } from '../../data/theOtherSideData';
+import { DiscoveryTracker } from '../../core/DiscoveryTracker';
+import { StudioAudio } from '../../audio/StudioAudio';
 import { fitCameraToBounds } from '../core/CameraFraming';
 import { ResourceTracker } from '../core/ResourceTracker';
 import type { SectionViewportScene, StageId, ViewportContext, WorkChapterId } from '../core/types';
 
+export type DeskInspectTarget =
+  | 'monitor'
+  | 'keyboard'
+  | 'robot'
+  | 'creeper'
+  | 'headphones'
+  | 'notebook'
+  | 'pc';
+
+export interface InspectObjectSpec {
+  id: DeskInspectTarget;
+  label: string;
+  category: string;
+  summary: string;
+  target: [number, number, number];
+  distance: number;
+  baseYaw: number;
+  basePitch: number;
+}
+
+export const DESK_INSPECT_SPECS: Record<DeskInspectTarget, InspectObjectSpec> = {
+  monitor: {
+    id: 'monitor',
+    label: '21:9 Studio Ultrawide',
+    category: 'DISPLAY // INTERACTIVE TERMINAL',
+    summary: 'Cycles verified Territory Runner, 3D ULPIN, and Robotics previews alongside the read-only Studio Terminal.',
+    target: [-0.05, 0.56, -0.44],
+    distance: 1.55,
+    baseYaw: 0.14,
+    basePitch: 0.14,
+  },
+  keyboard: {
+    id: 'keyboard',
+    label: '60% Mechanical Board',
+    category: 'INPUT // ANIMATED KEYCAPS',
+    summary: 'UV-mapped legend atlas with 10 independently actuated switches driven during Studio Terminal typing bursts.',
+    target: [-0.04, 0.04, 0.22],
+    distance: 0.85,
+    baseYaw: 0.22,
+    basePitch: 0.52,
+  },
+  robot: {
+    id: 'robot',
+    label: 'Mini Companion Robot',
+    category: 'ROBOTICS // DESK EDITION',
+    summary: 'Blender-crafted ceramic housing with 256×160 OLED expression surface tied to pointer spring tracking.',
+    target: [-1.08, 0.24, -0.02],
+    distance: 0.78,
+    baseYaw: 0.42,
+    basePitch: 0.26,
+  },
+  creeper: {
+    id: 'creeper',
+    label: 'Creeper Collectible',
+    category: 'VOXEL // DESK PROP',
+    summary: 'Signature Minecraft-inspired figurine with localized pixel-burst click celebration and hover head tilt.',
+    target: [0.96, 0.24, 0.10],
+    distance: 0.78,
+    baseYaw: -0.42,
+    basePitch: 0.24,
+  },
+  headphones: {
+    id: 'headphones',
+    label: 'Over-Ear Studio Cans',
+    category: 'AUDIO // AFTER HOURS SHORTCUT',
+    summary: 'Anodized Y-yokes and acoustic pads resting on brushed aluminum stand — jumps straight to After Hours.',
+    target: [1.04, 0.28, -0.34],
+    distance: 0.92,
+    baseYaw: -0.52,
+    basePitch: 0.28,
+  },
+  notebook: {
+    id: 'notebook',
+    label: 'Field Engineering Notebook',
+    category: 'NOTES // ARCHITECTURE SKETCHES',
+    summary: 'Verified field notes covering Territory Runner loop closure, 3D ULPIN strata validation, and ML kinematics.',
+    target: [-0.92, 0.04, 0.34],
+    distance: 0.84,
+    baseYaw: 0.34,
+    basePitch: 0.54,
+  },
+  pc: {
+    id: 'pc',
+    label: 'SFF Workstation Tower',
+    category: 'COMPUTE // LOCAL RENDER RIG',
+    summary: 'Brushed titanium SFF chassis inspired by the Ryzen 9 8940HX + RTX 5070 Laptop GPU production pipeline.',
+    target: [1.38, 0.22, -0.52],
+    distance: 1.05,
+    baseYaw: -0.58,
+    basePitch: 0.28,
+  },
+};
+
 export interface BuildersDeskOptions {
   reducedMotion?: boolean;
   onSelectProject?: (chapter: WorkChapterId) => void;
+  onOpenResume?: () => void;
+  onJumpToSection?: (sectionId: string) => void;
+  onReadDiagnostics?: () => string[];
 }
 
 interface ProjectSlide {
@@ -98,10 +196,20 @@ export class BuildersDeskScene implements SectionViewportScene {
   private lampSwitchObj: THREE.Object3D | null = null;
   private readonly lampMeshes: THREE.Object3D[] = [];
   private readonly keyboardHitMeshes: THREE.Object3D[] = [];
+  private readonly headphoneHitMeshes: THREE.Object3D[] = [];
+  private readonly notebookHitMeshes: THREE.Object3D[] = [];
+  private readonly pcHitMeshes: THREE.Object3D[] = [];
   private readonly keycapEntries: Array<{ mesh: THREE.Mesh; baseY: number; phaseOffset: number }> = [];
   private isDaylightStudio = false;
   private lampBlend = 0;
   private keyWaveTimer = 0;
+
+  // Reusable Object Inspection Camera State
+  private inspectedTarget: DeskInspectTarget | null = null;
+  private inspectBlend = 0;
+  private inspectOrbitYaw = 0;
+  private inspectOrbitPitch = 0;
+  private readonly inspectListeners = new Set<(spec: InspectObjectSpec | null) => void>();
 
   // Lightweight Procedural Coffee Steam Wisps
   private steamMesh!: THREE.InstancedMesh;
@@ -162,6 +270,9 @@ export class BuildersDeskScene implements SectionViewportScene {
   private readonly monitorFocusLook = new THREE.Vector3(-0.08, 0.72, -0.44);
 
   private readonly onSelectProject?: (chapter: WorkChapterId) => void;
+  private readonly onOpenResume?: () => void;
+  private readonly onJumpToSection?: (sectionId: string) => void;
+  private readonly onReadDiagnostics?: () => string[];
 
   constructor(options: BuildersDeskOptions = {}) {
     this.reducedMotion =
@@ -169,6 +280,9 @@ export class BuildersDeskScene implements SectionViewportScene {
       (typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     this.onSelectProject = options.onSelectProject;
+    this.onOpenResume = options.onOpenResume;
+    this.onJumpToSection = options.onJumpToSection;
+    this.onReadDiagnostics = options.onReadDiagnostics;
 
     this.slides = SLIDES.map((s) => ({ ...s, imageEl: null, imageLoaded: false }));
     this.preloadSlideScreenshots();
@@ -308,8 +422,9 @@ export class BuildersDeskScene implements SectionViewportScene {
         return {
           outputLines: pushOut(
             [
-              'Commands: help | whoami | projects | skills',
-              '          experience | credentials | contact | clear | exit',
+              'Commands: help | whoami | projects | skills | resume',
+              '          experience | credentials | contact | inspect <item>',
+              '          stats | discoveries | clear | exit',
             ],
             'bronze'
           ),
@@ -356,11 +471,83 @@ export class BuildersDeskScene implements SectionViewportScene {
             `LinkedIn: ${IDENTITY.linkedin}`,
           ]),
         };
+      case 'resume':
+        this.onOpenResume?.();
+        return {
+          outputLines: pushOut(['Opening Verified Résumé modal...'], 'bronze'),
+        };
+      case 'inspect': {
+        const arg = rawInput.trim().toLowerCase().split(/\s+/)[1] as DeskInspectTarget | undefined;
+        if (!arg || !(arg in DESK_INSPECT_SPECS)) {
+          return {
+            outputLines: pushOut(
+              ['Usage: inspect monitor|keyboard|robot|creeper|headphones|notebook|pc'],
+              'muted'
+            ),
+          };
+        }
+        this.inspectObject(arg);
+        const spec = DESK_INSPECT_SPECS[arg];
+        return {
+          outputLines: pushOut([`Inspecting: ${spec.label} (${spec.category})`], 'bronze'),
+        };
+      }
+      case 'stats': {
+        const diag = this.onReadDiagnostics?.() ?? ['Renderer diagnostics active in HUD.'];
+        return { outputLines: pushOut(diag, 'bronze') };
+      }
+      case 'discoveries': {
+        const items = DiscoveryTracker.getStatusList();
+        return {
+          outputLines: pushOut(
+            items.map((d) => `[${d.unlocked ? 'UNLOCKED' : 'LOCKED  '}] ${d.title} — ${d.hint}`),
+            'bronze'
+          ),
+        };
+      }
+      case 'coffee':
+        return {
+          outputLines: pushOut(['Brewing dark roast at -1.24x · Keep scrolling.'], 'muted'),
+        };
+      case 'ping':
+        return {
+          outputLines: pushOut(['PONG · MIDNIGHT STUDIO KERNEL READY (READ-ONLY SHELL).'], 'bronze'),
+        };
       default:
         return {
           outputLines: pushOut([`Unknown command "${cmd}". Try "help".`], 'muted'),
         };
     }
+  }
+
+  public inspectObject(target: DeskInspectTarget | null): InspectObjectSpec | null {
+    this.inspectedTarget = target;
+    if (target) {
+      const spec = DESK_INSPECT_SPECS[target];
+      this.inspectOrbitYaw = spec.baseYaw;
+      this.inspectOrbitPitch = spec.basePitch;
+      DiscoveryTracker.unlock('midnight-engineer');
+      StudioAudio.playToggleClick();
+      for (const cb of this.inspectListeners) cb(spec);
+      return spec;
+    }
+    for (const cb of this.inspectListeners) cb(null);
+    return null;
+  }
+
+  public getInspectedObject(): InspectObjectSpec | null {
+    return this.inspectedTarget ? DESK_INSPECT_SPECS[this.inspectedTarget] : null;
+  }
+
+  public orbitInspection(dx: number, dy: number): void {
+    if (!this.inspectedTarget) return;
+    this.inspectOrbitYaw = THREE.MathUtils.clamp(this.inspectOrbitYaw - dx * 0.008, -1.65, 1.65);
+    this.inspectOrbitPitch = THREE.MathUtils.clamp(this.inspectOrbitPitch + dy * 0.006, 0.06, 1.05);
+  }
+
+  public subscribeInspect(cb: (spec: InspectObjectSpec | null) => void): () => void {
+    this.inspectListeners.add(cb);
+    return () => this.inspectListeners.delete(cb);
   }
 
   public setActive(active: boolean): void {
@@ -369,6 +556,9 @@ export class BuildersDeskScene implements SectionViewportScene {
       this.targetPointer.set(0, 0);
       this.isCreeperHovered = false;
       if (this.steamMesh) this.steamMesh.count = 0;
+      if (this.inspectedTarget) {
+        this.inspectObject(null);
+      }
     }
   }
 
@@ -403,21 +593,43 @@ export class BuildersDeskScene implements SectionViewportScene {
 
     if (this.miniCreeperRoot.children.length > 0 && this.raycaster.intersectObject(this.miniCreeperRoot, true).length > 0) {
       this.spawnMiniCreeperBurst();
+      StudioAudio.playVoxelPop();
       return null;
     }
 
     if (this.miniRobotRoot.children.length > 0 && this.raycaster.intersectObject(this.miniRobotRoot, true).length > 0) {
       this.robotExcitedTimer = 1.6;
+      StudioAudio.playRobotChirp(true);
       return null;
     }
 
     if (this.lampMeshes.length > 0 && this.raycaster.intersectObjects(this.lampMeshes, true).length > 0) {
       this.isDaylightStudio = !this.isDaylightStudio;
+      DiscoveryTracker.unlock('torchbearer');
+      StudioAudio.playToggleClick();
       return null;
     }
 
     if (this.keyboardHitMeshes.length > 0 && this.raycaster.intersectObjects(this.keyboardHitMeshes, true).length > 0) {
       this.keyWaveTimer = 1.8;
+      StudioAudio.playKeyTap();
+      return null;
+    }
+
+    if (this.headphoneHitMeshes.length > 0 && this.raycaster.intersectObjects(this.headphoneHitMeshes, true).length > 0) {
+      DiscoveryTracker.unlock('midnight-engineer');
+      StudioAudio.playToggleClick();
+      this.onJumpToSection?.('after-hours');
+      return null;
+    }
+
+    if (this.notebookHitMeshes.length > 0 && this.raycaster.intersectObjects(this.notebookHitMeshes, true).length > 0) {
+      this.inspectObject('notebook');
+      return null;
+    }
+
+    if (this.pcHitMeshes.length > 0 && this.raycaster.intersectObjects(this.pcHitMeshes, true).length > 0) {
+      this.inspectObject('pc');
       return null;
     }
 
@@ -458,7 +670,13 @@ export class BuildersDeskScene implements SectionViewportScene {
       return 'robot';
     }
     if (hitMon) return 'interactive';
-    const hardware: THREE.Object3D[] = [...this.lampMeshes, ...this.keyboardHitMeshes];
+    const hardware: THREE.Object3D[] = [
+      ...this.lampMeshes,
+      ...this.keyboardHitMeshes,
+      ...this.headphoneHitMeshes,
+      ...this.notebookHitMeshes,
+      ...this.pcHitMeshes,
+    ];
     return hardware.length > 0 && this.raycaster.intersectObjects(hardware, true).length > 0
       ? 'interactive'
       : null;
@@ -592,6 +810,15 @@ export class BuildersDeskScene implements SectionViewportScene {
         if (n.includes('keyboard')) {
           this.keyboardHitMeshes.push(obj);
         }
+        if (n.includes('headphone')) {
+          this.headphoneHitMeshes.push(obj);
+        }
+        if (n.includes('notebook') || n.includes('pen')) {
+          this.notebookHitMeshes.push(obj);
+        }
+        if (n.includes('workstationpc')) {
+          this.pcHitMeshes.push(obj);
+        }
         if (n.startsWith('keytype_') && obj instanceof THREE.Mesh) {
           const idxMatch = n.match(/keytype_(\d+)/);
           const idxNum = idxMatch ? Number(idxMatch[1]) : this.keycapEntries.length;
@@ -621,11 +848,14 @@ export class BuildersDeskScene implements SectionViewportScene {
       this.recomputeBoundsAndFit();
     });
 
-    // 2. Miniature Companion Robot on Desk (left beside monitor & lamp, clear of notebook)
+    // 2. Miniature Companion Robot on Desk (left beside monitor & lamp, front visor faces camera cleanly)
     loader.load('./models/companion_robot.glb', (gltf) => {
       if (this.disposed) return;
-      gltf.scene.rotation.y = Math.PI;
       gltf.scene.traverse((child) => {
+        if (child.name.startsWith('Internal_')) {
+          child.visible = false;
+          return;
+        }
         if (!(child instanceof THREE.Mesh)) return;
         child.castShadow = true;
         child.receiveShadow = true;
@@ -939,9 +1169,27 @@ export class BuildersDeskScene implements SectionViewportScene {
       this.fittedBaseLook.z
     );
 
-    this.camera.position.lerpVectors(restPos, this.monitorFocusPos, zoom);
-    const finalLook = new THREE.Vector3().lerpVectors(restLook, this.monitorFocusLook, zoom);
-    this.camera.lookAt(finalLook);
+    const deskPos = new THREE.Vector3().lerpVectors(restPos, this.monitorFocusPos, zoom);
+    const deskLook = new THREE.Vector3().lerpVectors(restLook, this.monitorFocusLook, zoom);
+
+    if (this.inspectBlend > 0.002 && this.inspectedTarget) {
+      const spec = DESK_INSPECT_SPECS[this.inspectedTarget];
+      const inspLook = new THREE.Vector3(...spec.target);
+      const cosP = Math.cos(this.inspectOrbitPitch);
+      const inspPos = new THREE.Vector3(
+        inspLook.x + Math.sin(this.inspectOrbitYaw) * cosP * spec.distance,
+        inspLook.y + Math.sin(this.inspectOrbitPitch) * spec.distance,
+        inspLook.z + Math.cos(this.inspectOrbitYaw) * cosP * spec.distance
+      );
+      const b = THREE.MathUtils.smoothstep(this.inspectBlend, 0, 1);
+      this.camera.position.lerpVectors(deskPos, inspPos, b);
+      const finalLook = new THREE.Vector3().lerpVectors(deskLook, inspLook, b);
+      this.camera.lookAt(finalLook);
+      return;
+    }
+
+    this.camera.position.copy(deskPos);
+    this.camera.lookAt(deskLook);
   }
 
   public update(_elapsed: number, dt: number, reducedMotion: boolean): void {
@@ -949,7 +1197,7 @@ export class BuildersDeskScene implements SectionViewportScene {
 
     if (!reducedMotion) {
       this.localElapsed += dt;
-      if (!this.isMonitorHovered && !this.terminalActive) {
+      if (!this.isMonitorHovered && !this.terminalActive && !this.inspectedTarget) {
         this.slideTimer += dt;
         if (this.slideTimer >= this.slideDuration) {
           this.slideTimer = 0;
@@ -958,12 +1206,16 @@ export class BuildersDeskScene implements SectionViewportScene {
       }
     }
 
-    // Smooth camera scroll dolly toward monitor
+    // Smooth camera scroll dolly toward monitor + reusable Object Inspection lerp
     this.smoothScrollProgress = THREE.MathUtils.lerp(
       this.smoothScrollProgress,
       this.scrollMonitorProgress,
       Math.min(1, dt * 8)
     );
+    const targetInspect = this.inspectedTarget ? 1 : 0;
+    this.inspectBlend = reducedMotion
+      ? targetInspect
+      : THREE.MathUtils.lerp(this.inspectBlend, targetInspect, Math.min(1, dt * 7.5));
 
     // Critically-damped pointer spring
     const ax = (this.targetPointer.x - this.springPos.x) * 48 - this.springVel.x * 11.5;

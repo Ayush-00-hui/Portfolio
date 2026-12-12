@@ -502,6 +502,60 @@ export class CatVibeCanvas {
     ctx.fill();
     ctx.stroke();
 
+    // Small minimal vinyl record player balanced on left margin (rotates smoothly when playing)
+    ctx.save();
+    ctx.translate(76 - 20 * this.partyBlend, 228);
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.beginPath();
+    ctx.ellipse(0, 34, 28, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Dark walnut plinth
+    ctx.fillStyle = '#1B1612';
+    ctx.strokeStyle = '#2E2620';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(-24, -10, 48, 42, 4);
+    ctx.fill();
+    ctx.stroke();
+    // Spinning dark vinyl platter + bronze label
+    ctx.save();
+    ctx.translate(-3, 10);
+    const spin = this.reducedMotion ? 0 : performance.now() * 0.0022 * this.playEnergy;
+    ctx.rotate(spin);
+    ctx.fillStyle = '#090A0C';
+    ctx.strokeStyle = this.playEnergy > 0.2 ? 'rgba(180, 154, 118, 0.5)' : '#282B30';
+    ctx.beginPath();
+    ctx.arc(0, 0, 15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(233, 230, 223, 0.08)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 10, 0.2, 2.2);
+    ctx.stroke();
+    ctx.fillStyle = '#B49A76';
+    ctx.beginPath();
+    ctx.arc(0, 0, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#08090B';
+    ctx.beginPath();
+    ctx.arc(0, 0, 1.3, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // Pivoting bronze tonearm resting onto disc while playing
+    const armAngle = -0.18 + this.playEnergy * 0.26;
+    ctx.save();
+    ctx.translate(16, -2);
+    ctx.rotate(armAngle);
+    ctx.strokeStyle = '#B49A76';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(-4, 16);
+    ctx.lineTo(-8, 20);
+    ctx.stroke();
+    ctx.restore();
+    ctx.restore();
+
     // Small minimal studio turntable speaker accessory tucked cleanly far-right
     ctx.save();
     const speakerPulse = this.partyBlend * Math.max(0, Math.sin(performance.now() * 0.012)) * 1.6;

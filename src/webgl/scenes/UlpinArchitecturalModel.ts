@@ -14,6 +14,7 @@ export interface UlpinState {
   is2D: boolean;
   isXRay: boolean;
   showUnderground: boolean;
+  sectionCut: number | null;
   yaw: number;
 }
 
@@ -39,6 +40,7 @@ const DEFAULT_STATE: UlpinState = {
   is2D: false,
   isXRay: false,
   showUnderground: true,
+  sectionCut: null,
   yaw: 0.45,
 };
 
@@ -92,10 +94,13 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
   private readonly wireMatEntries: { mat: THREE.LineBasicMaterial; baseOpacity: number }[] = [];
   private readonly wireParcelFrameGroup = new THREE.Group();
 
-  // Architectural annotation ticks & cadastral datum lines
+  // Architectural annotation ticks, section-cut plane & cadastral datum lines
   private readonly annotationGroup = new THREE.Group();
   private readonly annotationTicks: AnnotationTick[] = [];
   private readonly parcelDimMats: THREE.LineBasicMaterial[] = [];
+  private readonly sectionPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 10);
+  private sectionCutFrame!: THREE.LineLoop;
+  private clippingApplied = false;
 
   // Material baselines per logical layer for clean reversible fades
   private readonly floorMatEntries: MaterialEntry[][] = [[], [], [], []];
@@ -397,6 +402,21 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
       ],
       0x94a3b8
     );
+
+    // Interactive horizontal section-cut datum perimeter
+    const cutPts = [
+      new THREE.Vector3(-2.25, 0, -1.75),
+      new THREE.Vector3(2.25, 0, -1.75),
+      new THREE.Vector3(2.25, 0, 1.75),
+      new THREE.Vector3(-2.25, 0, 1.75),
+    ];
+    const cutGeo = this.tracker.trackGeometry(new THREE.BufferGeometry().setFromPoints(cutPts));
+    const cutMat = this.tracker.trackMaterial(
+      new THREE.LineBasicMaterial({ color: 0xe29b4d, transparent: true, opacity: 0.92 })
+    );
+    this.sectionCutFrame = new THREE.LineLoop(cutGeo, cutMat);
+    this.sectionCutFrame.visible = false;
+    this.group.add(this.sectionCutFrame);
   }
 
   private buildWireframeFallback(): void {
@@ -683,6 +703,44 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
       uMat.opacity = baseUnitOp * unitAlpha;
     }
 
+    const activeCut =
+      this.state.sectionCut !== null &&
+      this.state.sectionCut > 0.04 &&
+      this.state.sectionCut < 0.98 &&
+      !this.state.is2D &&
+      ext < 0.05;
+    const roofTopY = 0.08 + 4 * floorPitch + 0.55;
+    const cutY = lerp(0.18, roofTopY, this.state.sectionCut ?? 1);
+    this.sectionPlane.set(new THREE.Vector3(0, -1, 0), cutY);
+
+    if (this.sectionCutFrame) {
+      this.sectionCutFrame.visible = activeCut;
+      this.sectionCutFrame.position.y = cutY;
+      this.sectionCutFrame.rotation.y = this.group.rotation.y;
+    }
+
+    if (activeCut !== this.clippingApplied) {
+      this.clippingApplied = activeCut;
+      const planes = activeCut ? [this.sectionPlane] : [];
+      for (const arr of this.floorMatEntries) {
+        for (const e of arr) {
+          e.mat.clippingPlanes = planes;
+          e.mat.clipShadows = activeCut;
+          e.mat.needsUpdate = true;
+        }
+      }
+      for (const e of this.roofMatEntries) {
+        e.mat.clippingPlanes = planes;
+        e.mat.clipShadows = activeCut;
+        e.mat.needsUpdate = true;
+      }
+      for (const u of this.unitMeshes) {
+        const m = u.material as THREE.Material;
+        m.clippingPlanes = planes;
+        m.needsUpdate = true;
+      }
+    }
+
     const roofEnt = smoothstep(0.68, 0.96, ent);
     const roofRestY = 0.08 + 4 * floorPitch - 0.1;
     this.roofGroup.position.y = lerp(0.55, roofRestY, roofEnt);
@@ -836,6 +894,16 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     this.hasManualOverride = true;
     this.storyProgress = 0;
     this.state.yaw += delta;
+    this.emitState();
+  }
+
+  public setSectionCut(ratio: number | null): void {
+    this.hasManualOverride = true;
+    this.storyProgress = 0;
+    const next = ratio === null || ratio >= 0.98 ? null : clamp01(ratio);
+    if (this.state.sectionCut === next) return;
+    this.state.sectionCut = next;
+    this.applyTransitionVisuals();
     this.emitState();
   }
 

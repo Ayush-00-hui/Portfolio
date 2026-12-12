@@ -6,13 +6,18 @@ import {
   ViewportRegistry,
   type FrameStats,
   type GraphicsQuality,
+  type RendererDiagnostics,
   type StageId,
   type WorkChapterId,
   type WorkExhibitionLayoutMode,
   type WorkExhibitionRenderTarget,
 } from './core';
 import { CreeperHero } from './scenes/CreeperHero';
-import { BuildersDeskScene } from './scenes/BuildersDeskScene';
+import {
+  BuildersDeskScene,
+  type DeskInspectTarget,
+  type InspectObjectSpec,
+} from './scenes/BuildersDeskScene';
 import type {
   TerritoryDemoInfo,
   TerritoryRunnerScene,
@@ -24,7 +29,12 @@ import type { CompanionRobot, RobotExpression } from './scenes/CompanionRobot';
 import type { IntroController } from '../core/IntroController';
 
 export type ActiveStageId = StageId;
-export type { GraphicsQuality };
+export type {
+  DeskInspectTarget,
+  GraphicsQuality,
+  InspectObjectSpec,
+  RendererDiagnostics,
+};
 
 export interface NexusEngineCallbacks {
   onIntroComplete?: (skipped: boolean) => void;
@@ -34,6 +44,8 @@ export interface NexusEngineCallbacks {
   onRobotExpressionChange?: (exp: RobotExpression) => void;
   onRobotWarning?: () => void;
   onDeskSelectProject?: (chapter: WorkChapterId) => void;
+  onOpenResume?: () => void;
+  onJumpToSection?: (sectionId: string) => void;
   onSceneHydrated?: (stage: StageId) => void;
 }
 
@@ -80,6 +92,10 @@ export class NexusEngine {
   private idlePrefetchTimer: number | null = null;
 
   private pendingRobotExpression: RobotExpression | null = null;
+  private heroDragging = false;
+  private heroDragMoved = false;
+  private heroLastX = 0;
+  private heroLastY = 0;
 
   constructor(canvas: HTMLCanvasElement, callbacks: NexusEngineCallbacks = {}) {
     this.callbacks = callbacks;
@@ -110,6 +126,16 @@ export class NexusEngine {
     this.buildersDesk = new BuildersDeskScene({
       reducedMotion: this.reducedMotion,
       onSelectProject: callbacks.onDeskSelectProject,
+      onOpenResume: callbacks.onOpenResume,
+      onJumpToSection: callbacks.onJumpToSection,
+      onReadDiagnostics: () => {
+        const d = this.sharedRenderer.getDiagnostics();
+        return [
+          `Quality: ${d.quality.toUpperCase()} (effective: ${d.effectiveTier.toUpperCase()}, DPR: ${d.dpr.toFixed(2)})`,
+          `Measured: ${d.fps} FPS · Render: ${d.renderMs}ms · Draws: ${d.drawCalls} · Tris: ${d.triangles.toLocaleString()}`,
+          `Memory: ${d.memoryGeometries} geometries · ${d.memoryTextures} textures`,
+        ];
+      },
     });
 
     this.sceneManager.register(this.buildersDesk);
@@ -291,9 +317,10 @@ export class NexusEngine {
     window.addEventListener('orientationchange', this.handleResize);
     window.visualViewport?.addEventListener('resize', this.handleResize);
     window.addEventListener('pointermove', this.handlePointerMove, { passive: true });
-    document
-      .getElementById('hero-artwork-viewport')
-      ?.addEventListener('click', this.handleHeroDeskClick);
+    const heroVpEl = document.getElementById('hero-artwork-viewport');
+    heroVpEl?.addEventListener('click', this.handleHeroDeskClick);
+    heroVpEl?.addEventListener('pointerdown', this.handleHeroPointerDown);
+    window.addEventListener('pointerup', this.handleHeroPointerUp);
     document
       .getElementById('work-stage-viewport')
       ?.addEventListener('click', this.handleWorkViewportClick);
@@ -321,7 +348,23 @@ export class NexusEngine {
     this.ulpinScene.handleClick(nx, ny);
   };
 
+  private handleHeroPointerDown = (e: PointerEvent): void => {
+    if (!this.buildersDesk.getInspectedObject()) return;
+    this.heroDragging = true;
+    this.heroDragMoved = false;
+    this.heroLastX = e.clientX;
+    this.heroLastY = e.clientY;
+  };
+
+  private handleHeroPointerUp = (): void => {
+    this.heroDragging = false;
+  };
+
   private handleHeroDeskClick = (e: MouseEvent): void => {
+    if (this.heroDragMoved) {
+      this.heroDragMoved = false;
+      return;
+    }
     const rect = this.viewportRegistry.measure('hero');
     if (!rect || !rect.visible || rect.width <= 0 || rect.height <= 0) return;
     const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -334,6 +377,14 @@ export class NexusEngine {
   };
 
   private handlePointerMove = (e: PointerEvent): void => {
+    if (this.heroDragging && this.buildersDesk.getInspectedObject()) {
+      const dx = e.clientX - this.heroLastX;
+      const dy = e.clientY - this.heroLastY;
+      this.heroLastX = e.clientX;
+      this.heroLastY = e.clientY;
+      if (Math.hypot(dx, dy) > 1.5) this.heroDragMoved = true;
+      this.buildersDesk.orbitInspection(dx, dy);
+    }
     if (!this.creeper.intro.isComplete()) {
       const ix = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
       const iy = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
@@ -480,6 +531,14 @@ export class NexusEngine {
     return this.sharedRenderer.getLastFrameStats();
   }
 
+  public getDiagnostics(): RendererDiagnostics {
+    return this.sharedRenderer.getDiagnostics();
+  }
+
+  public captureStageSnapshotPng(stageId: StageId): string | null {
+    return this.sharedRenderer.captureStageSnapshotPng(stageId);
+  }
+
   // Hero / Creeper Intro & Builder's Desk API
   public getIntroController(): IntroController {
     return this.creeper.intro;
@@ -498,6 +557,15 @@ export class NexusEngine {
   }
   public getTerminalBuffer(): readonly { text: string; tone: string }[] {
     return this.buildersDesk.getTerminalBuffer();
+  }
+  public inspectDeskObject(target: DeskInspectTarget | null): InspectObjectSpec | null {
+    return this.buildersDesk.inspectObject(target);
+  }
+  public getInspectedDeskObject(): InspectObjectSpec | null {
+    return this.buildersDesk.getInspectedObject();
+  }
+  public subscribeDeskInspect(cb: (spec: InspectObjectSpec | null) => void): () => void {
+    return this.buildersDesk.subscribeInspect(cb);
   }
 
   // Territory Runner API (safe async hydration)
@@ -566,6 +634,9 @@ export class NexusEngine {
   public rotateUlpin(d: number): void {
     void this.ensureUlpin().then((s) => s.rotateBy(d));
   }
+  public setUlpinSectionCut(ratio: number | null): void {
+    void this.ensureUlpin().then((s) => s.setSectionCut(ratio));
+  }
   public resetUlpin(): void {
     this.ulpinScene?.reset();
   }
@@ -619,9 +690,10 @@ export class NexusEngine {
     window.removeEventListener('orientationchange', this.handleResize);
     window.visualViewport?.removeEventListener('resize', this.handleResize);
     window.removeEventListener('pointermove', this.handlePointerMove);
-    document
-      .getElementById('hero-artwork-viewport')
-      ?.removeEventListener('click', this.handleHeroDeskClick);
+    const heroVpEl = document.getElementById('hero-artwork-viewport');
+    heroVpEl?.removeEventListener('click', this.handleHeroDeskClick);
+    heroVpEl?.removeEventListener('pointerdown', this.handleHeroPointerDown);
+    window.removeEventListener('pointerup', this.handleHeroPointerUp);
     document
       .getElementById('work-stage-viewport')
       ?.removeEventListener('click', this.handleWorkViewportClick);

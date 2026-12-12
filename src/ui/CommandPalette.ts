@@ -15,9 +15,13 @@ export interface CommandPaletteCallbacks {
   openCaseStudy: (id: 'territory-runner' | '3d-ulpin') => void;
   openResume: () => void;
   openAntiCheatLab: () => void;
+  openNeuralPlayground: () => void;
+  startDirectorTour: () => void;
+  enterPhotoMode: () => void;
   openTerminal: () => void;
   togglePlainView: () => void;
   cycleGfxQuality: () => void;
+  toggleAudio: () => void;
   replayIntro: () => void;
 }
 
@@ -69,6 +73,14 @@ export class CommandPalette {
         subtitle: 'Evaluated LightGBM trajectory inference vs rule baseline on synthetic splits',
         keywords: 'ml machine learning anti cheat lightgbm pytorch trajectory kinematic',
         run: () => cb.openAntiCheatLab(),
+      },
+      {
+        id: 'ml-neural-playground',
+        category: 'ML Lab',
+        title: 'Interactive 2D Neural Network Playground',
+        subtitle: 'Train a real MLP on XOR, Clusters, or Rings with live weights & BCE loss',
+        keywords: 'neural network mlp playground xor backpropagation decision boundary',
+        run: () => cb.openNeuralPlayground(),
       },
       {
         id: 'proj-ulpin',
@@ -137,10 +149,34 @@ export class CommandPalette {
       {
         id: 'act-gfx',
         category: 'Setting',
-        title: 'Cycle 3D Graphics Quality (Auto / High / Low)',
+        title: 'Cycle 3D Graphics Quality (Auto / Medium / High / Ultra / Low)',
         subtitle: 'Adjust pixel ratio scaling and shadow quality tier',
-        keywords: 'graphics quality performance dpr shadows auto high low',
+        keywords: 'graphics quality performance dpr shadows auto medium high ultra low',
         run: () => cb.cycleGfxQuality(),
+      },
+      {
+        id: 'act-director',
+        category: 'Experience',
+        title: 'Start Guided Director Tour',
+        subtitle: 'Optional sequenced tour through Hero, 3D Projects, Music, and Contact',
+        keywords: 'director tour walkthrough showcase guide camera',
+        run: () => cb.startDirectorTour(),
+      },
+      {
+        id: 'act-photo',
+        category: 'Action',
+        title: 'Enter Photo Mode (Capture 3D Scene PNG)',
+        subtitle: 'Temporarily hide overlays and export a crisp local PNG snapshot',
+        keywords: 'photo mode screenshot capture png camera studio',
+        run: () => cb.enterPhotoMode(),
+      },
+      {
+        id: 'act-audio',
+        category: 'Setting',
+        title: 'Toggle Studio Procedural Interaction Audio',
+        subtitle: 'Soft Web Audio mechanical clicks and chimes (Default Off)',
+        keywords: 'audio sound effects sfx mechanical clicks mute toggle',
+        run: () => cb.toggleAudio(),
       },
       {
         id: 'act-replay',

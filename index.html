@@ -203,6 +203,23 @@
               id="hero-artwork-viewport"
               aria-label="The Builder's Desk interactive 3D workspace showing project previews"
             ></div>
+            <div class="hero-studio-toolbar" aria-label="Object inspection and photo capture">
+              <div class="studio-btn-group" role="group" aria-label="Inspect 3D object">
+                <button type="button" class="pill-btn" data-inspect="monitor" title="Inspect 3D Monitor">Monitor</button>
+                <button type="button" class="pill-btn" data-inspect="keyboard" title="Inspect Mechanical Keyboard">Board</button>
+                <button type="button" class="pill-btn" data-inspect="robot" title="Inspect Mini Robot">Robot</button>
+                <button type="button" class="pill-btn" data-inspect="creeper" title="Inspect Creeper Prop">Creeper</button>
+              </div>
+              <button type="button" class="pill-btn" id="hero-photo-btn" title="Enter Photo Mode for 3D Capture">Photo</button>
+            </div>
+            <div class="desk-inspect-banner" id="desk-inspect-banner" hidden>
+              <div>
+                <span class="sec-kicker" id="desk-inspect-kicker">INSPECT</span>
+                <strong id="desk-inspect-title">Object</strong>
+                <p id="desk-inspect-desc">Drag canvas to orbit object cleanly.</p>
+              </div>
+              <button type="button" class="pill-btn" id="desk-inspect-close">Exit Inspect (Esc)</button>
+            </div>
             <div class="studio-terminal-panel" id="studio-terminal-panel" hidden>
               <div class="studio-terminal-head">
                 <span class="studio-terminal-title">STUDIO TERMINAL // READ-ONLY</span>
@@ -213,7 +230,8 @@
                 <button type="button" class="studio-chip" data-term-cmd="help">help</button>
                 <button type="button" class="studio-chip" data-term-cmd="whoami">whoami</button>
                 <button type="button" class="studio-chip" data-term-cmd="projects">projects</button>
-                <button type="button" class="studio-chip" data-term-cmd="skills">skills</button>
+                <button type="button" class="studio-chip" data-term-cmd="stats">stats</button>
+                <button type="button" class="studio-chip" data-term-cmd="discoveries">badges</button>
                 <button type="button" class="studio-chip" data-term-cmd="clear">clear</button>
                 <button type="button" class="studio-chip" data-term-cmd="exit">exit</button>
               </div>
@@ -264,7 +282,10 @@
           </p>
           <div class="compact-meta">
             <span>Delhi, India / AI &amp; ML / Class of 2028</span>
-            <button type="button" class="text-btn" id="who-resume-btn">View Résumé →</button>
+            <div class="compact-meta-actions">
+              <button type="button" class="text-btn" id="open-neural-lab-btn">2D Neural Playground →</button>
+              <button type="button" class="text-btn" id="who-resume-btn">View Résumé →</button>
+            </div>
           </div>
         </div>
       </section>
@@ -332,6 +353,10 @@
                 <div class="capture-pill" aria-live="polite">
                   <strong id="terr-stage-label">READY TO RUN</strong>
                   <span id="terr-area">0 m² · Ready</span>
+                </div>
+                <div class="terr-pipeline-strip" id="terr-pipeline-strip" aria-live="polite">
+                  <span>GPS Trace → Loop Snap → Polygon Area</span>
+                  <strong id="terr-pipeline-metrics">0 m · Gap 0 m</strong>
                 </div>
 
                 <div class="chapter-controls" data-chapter-controls="territory">
@@ -405,6 +430,10 @@
                   <div class="slider-inline">
                     <label for="ulpin-explode">Explode Floors</label>
                     <input id="ulpin-explode" type="range" min="0" max="1" step="0.05" value="0.2" />
+                  </div>
+                  <div class="slider-inline">
+                    <label for="ulpin-cut">Section Cut</label>
+                    <input id="ulpin-cut" type="range" min="0.05" max="1" step="0.05" value="1" />
                   </div>
 
                   <div class="btn-row">
@@ -711,7 +740,9 @@
           <div class="footer-colophon">
             <span>© 2026 AYUSH ARYA</span>
             <div class="footer-utility-pills">
-              <button type="button" class="pill-btn" id="gfx-quality-btn" title="Cycle 3D Graphics Quality (Auto / High / Low)">Graphics: Auto</button>
+              <button type="button" class="pill-btn" id="gfx-quality-btn" title="Cycle 3D Graphics Quality (Auto / Medium / High / Ultra / Low)">Graphics: Auto</button>
+              <button type="button" class="pill-btn" id="studio-sound-btn" aria-pressed="false" title="Toggle subtle procedural UI soundscape (Default Off)">Audio: Off</button>
+              <button type="button" class="pill-btn" id="director-start-btn" title="Launch optional guided tour across portfolio highlights">Director Tour</button>
               <button type="button" class="pill-btn" id="replay-intro-btn" title="Replay opening Creeper cinematic">Replay Intro</button>
             </div>
             <span class="farewell-tag">
@@ -731,7 +762,32 @@
       </footer>
     </main>
 
-    <!-- Case Study / Résumé Modal -->
+    <!-- Optional Guided Director Mode Banner, Photo Mode Strip & Local Discovery Toast -->
+    <aside class="studio-floating-bar" id="director-banner" aria-label="Director Mode Tour" hidden>
+      <div class="studio-bar-meta">
+        <span class="sec-kicker" id="director-step-label">01 / MIDNIGHT ROOM</span>
+        <span class="studio-bar-caption" id="director-caption">Guided portfolio exhibition</span>
+      </div>
+      <div class="studio-bar-actions">
+        <button type="button" class="btn-solid sm" id="director-next-btn">Next →</button>
+        <button type="button" class="pill-btn" id="director-exit-btn">Exit Tour (Esc)</button>
+      </div>
+    </aside>
+
+    <aside class="studio-floating-bar" id="photo-mode-bar" aria-label="Photo Mode Controls" hidden>
+      <div class="studio-bar-meta">
+        <span class="sec-kicker">PHOTO MODE</span>
+        <span class="studio-bar-caption" id="photo-mode-stage">HUD overlays cleared for 3D capture</span>
+      </div>
+      <div class="studio-bar-actions">
+        <button type="button" class="btn-solid sm" id="photo-capture-btn">Capture PNG</button>
+        <button type="button" class="pill-btn" id="photo-exit-btn">Exit Photo Mode (Esc)</button>
+      </div>
+    </aside>
+
+    <div class="discovery-toast" id="discovery-toast" role="status" aria-live="polite" hidden></div>
+
+    <!-- Case Study / Résumé / ML Lab Modal -->
     <div class="modal-backdrop" id="modal-backdrop" hidden>
       <div class="modal-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div class="modal-head">

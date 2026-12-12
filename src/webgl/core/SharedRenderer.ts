@@ -3,7 +3,7 @@ import { SceneManager, isWorkChapterId } from './SceneManager';
 import { ViewportRegistry } from './ViewportRegistry';
 import type { SectionViewportScene, StageId } from './types';
 
-export type GraphicsQuality = 'auto' | 'high' | 'low';
+export type GraphicsQuality = 'auto' | 'low' | 'medium' | 'high' | 'ultra';
 
 export interface FrameStats {
   renderedStages: StageId[];
@@ -12,6 +12,15 @@ export interface FrameStats {
   triangles: number;
   dpr: number;
   renderMs: number;
+}
+
+export interface RendererDiagnostics extends FrameStats {
+  quality: GraphicsQuality;
+  effectiveTier: Exclude<GraphicsQuality, 'auto'>;
+  adaptiveScale: number;
+  fps: number;
+  memoryGeometries: number;
+  memoryTextures: number;
 }
 
 /**
@@ -37,6 +46,8 @@ export class SharedRenderer {
   private graphicsQuality: GraphicsQuality = 'auto';
   private adaptiveScale = 1.0;
   private emaRenderMs = 4.0;
+  private emaFrameDtMs = 16.67;
+  private lastQualityShiftAt = 0;
   private slowFrameCount = 0;
   private fastFrameCount = 0;
   private contextLost = false;
@@ -72,6 +83,7 @@ export class SharedRenderer {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.localClippingEnabled = true;
     this.renderer.autoClear = false;
 
     this.syncRendererSize();
@@ -123,14 +135,20 @@ export class SharedRenderer {
 
   public setGraphicsQuality(quality: GraphicsQuality): void {
     this.graphicsQuality = quality;
-    if (quality === 'high') {
+    if (quality === 'ultra' || quality === 'high') {
       this.adaptiveScale = 1.0;
       this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    } else if (quality === 'medium') {
+      this.adaptiveScale = 0.9;
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.BasicShadowMap;
     } else if (quality === 'low') {
       this.adaptiveScale = 1.0;
       this.renderer.shadowMap.enabled = false;
     } else {
       this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     }
     this.syncRendererSize();
   }
@@ -139,10 +157,25 @@ export class SharedRenderer {
     return this.graphicsQuality;
   }
 
+  public getEffectiveTier(): Exclude<GraphicsQuality, 'auto'> {
+    if (this.graphicsQuality !== 'auto') return this.graphicsQuality;
+    if (this.adaptiveScale >= 0.96) return 'high';
+    if (this.adaptiveScale >= 0.8) return 'medium';
+    return 'low';
+  }
+
   public syncRendererSize(): void {
     this.isMobile = window.innerWidth < 768;
     const baseMaxDpr =
-      this.graphicsQuality === 'low' ? 1.0 : this.isMobile ? 1.5 : 2.0;
+      this.graphicsQuality === 'low'
+        ? 1.0
+        : this.graphicsQuality === 'medium'
+          ? 1.35
+          : this.graphicsQuality === 'ultra'
+            ? (this.isMobile ? 1.75 : 2.25)
+            : this.isMobile
+              ? 1.5
+              : 2.0;
     const scaledMax = Math.max(0.75, baseMaxDpr * this.adaptiveScale);
     this.viewportRegistry.setMaxDpr(scaledMax);
     const dpr = this.viewportRegistry.getDpr();
@@ -153,6 +186,57 @@ export class SharedRenderer {
 
   public getLastFrameStats(): FrameStats {
     return this.lastStats;
+  }
+
+  public getDiagnostics(): RendererDiagnostics {
+    const fps = this.emaFrameDtMs > 0 ? Math.min(240, Math.max(1, Math.round(1000 / this.emaFrameDtMs))) : 0;
+    return {
+      ...this.lastStats,
+      quality: this.graphicsQuality,
+      effectiveTier: this.getEffectiveTier(),
+      adaptiveScale: Number(this.adaptiveScale.toFixed(2)),
+      fps,
+      memoryGeometries: this.renderer.info.memory.geometries,
+      memoryTextures: this.renderer.info.memory.textures,
+    };
+  }
+
+  /**
+   * Explicit render-and-capture pipeline for Photo Mode.
+   * Crops cleanly around `stageId`'s active viewport without permanently leaving
+   * `preserveDrawingBuffer: true` enabled.
+   */
+  public captureStageSnapshotPng(stageId: StageId): string | null {
+    if (this.contextLost) return null;
+    const targetScene = this.sceneManager.get(stageId);
+    const rect = this.viewportRegistry.measure(stageId);
+    if (!targetScene || !rect || !rect.visible || rect.width < 4 || rect.height < 4) {
+      return null;
+    }
+
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const dpr = this.viewportRegistry.getDpr();
+
+    // Perform an explicit fresh render right before reading the canvas
+    this.renderFrame(this.elapsed, 0.016);
+
+    const sx = Math.max(0, Math.round(rect.left * dpr));
+    const sy = Math.max(0, Math.round(rect.top * dpr));
+    const sw = Math.min(this.canvas.width - sx, Math.round(rect.width * dpr));
+    const sh = Math.min(this.canvas.height - sy, Math.round(rect.height * dpr));
+    if (sw < 4 || sh < 4 || vw < 4 || vh < 4) return null;
+
+    const out = document.createElement('canvas');
+    out.width = sw;
+    out.height = sh;
+    const ctx = out.getContext('2d');
+    if (!ctx) return null;
+
+    ctx.fillStyle = '#08090B';
+    ctx.fillRect(0, 0, sw, sh);
+    ctx.drawImage(this.canvas, sx, sy, sw, sh, 0, 0, sw, sh);
+    return out.toDataURL('image/png');
   }
 
   private clearFullCanvas(): void {
@@ -173,36 +257,41 @@ export class SharedRenderer {
 
       const rawDt = (now - this.lastTime) / 1000;
       this.lastTime = now;
+      const clampedMs = Math.min(120, Math.max(4, rawDt * 1000));
+      this.emaFrameDtMs = this.emaFrameDtMs * 0.88 + clampedMs * 0.12;
       const dt = Math.min(0.05, Math.max(0.001, rawDt));
       this.elapsed += dt;
 
       const t0 = performance.now();
       this.renderFrame(this.elapsed, dt);
       const renderMs = performance.now() - t0;
-      this.updateAdaptiveQuality(renderMs);
+      this.updateAdaptiveQuality(renderMs, now);
       this.onFrameCallback?.(this.elapsed, dt);
     };
     this.rafId = requestAnimationFrame(tick);
   }
 
-  private updateAdaptiveQuality(renderMs: number): void {
+  private updateAdaptiveQuality(renderMs: number, now: number): void {
     this.emaRenderMs = this.emaRenderMs * 0.9 + Math.min(60, renderMs) * 0.1;
     if (this.graphicsQuality !== 'auto') return;
 
+    const cooldownReady = now - this.lastQualityShiftAt >= 1800;
     if (renderMs > 18) {
       this.slowFrameCount++;
       this.fastFrameCount = 0;
-      if (this.slowFrameCount >= 28 && this.adaptiveScale > 0.72) {
+      if (cooldownReady && this.slowFrameCount >= 24 && this.adaptiveScale > 0.7) {
         this.adaptiveScale = Math.max(0.7, Number((this.adaptiveScale - 0.15).toFixed(2)));
         this.slowFrameCount = 0;
+        this.lastQualityShiftAt = now;
         this.syncRendererSize();
       }
-    } else if (renderMs < 8) {
+    } else if (renderMs < 8.5) {
       this.fastFrameCount++;
       this.slowFrameCount = 0;
-      if (this.fastFrameCount >= 180 && this.adaptiveScale < 1.0) {
+      if (cooldownReady && this.fastFrameCount >= 160 && this.adaptiveScale < 1.0) {
         this.adaptiveScale = Math.min(1.0, Number((this.adaptiveScale + 0.15).toFixed(2)));
         this.fastFrameCount = 0;
+        this.lastQualityShiftAt = now;
         this.syncRendererSize();
       }
     } else {

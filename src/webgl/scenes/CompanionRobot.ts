@@ -155,9 +155,14 @@ export class CompanionRobot implements RobotExhibitionScene {
     const loader = new GLTFLoader();
     loader.load('./models/companion_robot.glb', (gltf) => {
       if (this.disposed) return;
-      gltf.scene.rotation.y = Math.PI;
+      // glTF exports Blender (-Y front, +Z up) cleanly to Three.js (+Z front, +Y up)
       gltf.scene.traverse((child) => {
         if (!(child instanceof THREE.Mesh)) return;
+        if (child.name.startsWith('Internal_')) {
+          child.visible = false;
+          return;
+        }
+
         child.castShadow = true;
         child.receiveShadow = true;
         const mats = Array.isArray(child.material) ? child.material : [child.material];

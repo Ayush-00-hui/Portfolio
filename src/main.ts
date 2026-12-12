@@ -13,6 +13,9 @@ import {
   type CaseStudyId,
 } from './core/NavigationController';
 import { WorkExhibitionController } from './core/WorkExhibitionController';
+import { DirectorController } from './core/DirectorController';
+import { DiscoveryTracker } from './core/DiscoveryTracker';
+import { StudioAudio } from './audio/StudioAudio';
 import { PlaylistPlayer } from './services/PlaylistPlayer';
 import { CatVibeCanvas } from './ui/CatVibeCanvas';
 import { CursorParticles } from './ui/CursorParticles';
@@ -20,8 +23,12 @@ import { EmotionKnob } from './ui/EmotionKnob';
 import { ObsidianSpatialField, type ObsidianEnvironment } from './ui/ObsidianSpatialField';
 import { RobotWarningOverlay } from './ui/RobotWarningOverlay';
 import { VoxelContactBg } from './ui/VoxelContactBg';
-import { NexusEngine } from './webgl/NexusEngine';
-import type { WorkChapterId } from './webgl/core/types';
+import {
+  NexusEngine,
+  type DeskInspectTarget,
+  type GraphicsQuality,
+} from './webgl/NexusEngine';
+import type { StageId, WorkChapterId } from './webgl/core/types';
 import type { TerritoryViewMode } from './webgl/scenes/TerritoryRunnerScene';
 import type { RobotExpression } from './webgl/scenes/CompanionRobot';
 
@@ -286,6 +293,7 @@ function init(): void {
           emotionKnob?.setValue(exp, false);
         },
         onRobotWarning: () => {
+          DiscoveryTracker.unlock('robot-annoyer');
           robotWarning.trigger(2000);
         },
         onDeskSelectProject: (chapter) => {
@@ -294,6 +302,12 @@ function init(): void {
             history.pushState(null, '', hash);
           }
           nav?.scrollToSection(chapter, 'smooth');
+        },
+        onOpenResume: () => {
+          document.getElementById('open-resume-btn')?.click();
+        },
+        onJumpToSection: (sectionId) => {
+          nav?.scrollToSection(sectionId, 'smooth');
         },
         onSceneHydrated: () => {
           exhibitionRef?.syncLazySceneHydration();
@@ -339,14 +353,19 @@ function init(): void {
   const backdrop = document.getElementById('modal-backdrop');
   const titleEl = document.getElementById('modal-title');
   const bodyEl = document.getElementById('modal-body');
+  let activeModalCleanup: (() => void) | null = null;
 
   const openModal = (title: string, html: string) => {
     if (!backdrop || !titleEl || !bodyEl) return;
+    activeModalCleanup?.();
+    activeModalCleanup = null;
     titleEl.textContent = title;
     bodyEl.innerHTML = html;
     backdrop.hidden = false;
   };
   const hideModal = () => {
+    activeModalCleanup?.();
+    activeModalCleanup = null;
     if (backdrop) backdrop.hidden = true;
   };
 
@@ -515,14 +534,28 @@ function init(): void {
   });
 
   const gfxBtn = document.getElementById('gfx-quality-btn');
-  const gfxOrder: Array<'auto' | 'high' | 'low'> = ['auto', 'high', 'low'];
+  const gfxOrder: GraphicsQuality[] = ['auto', 'medium', 'high', 'ultra', 'low'];
+  const updateGfxLabel = (q: GraphicsQuality) => {
+    if (!gfxBtn) return;
+    const label = q.charAt(0).toUpperCase() + q.slice(1);
+    gfxBtn.textContent = `Graphics: ${label}`;
+  };
+  try {
+    const savedGfx = localStorage.getItem('nexus_gfx_quality') as GraphicsQuality | null;
+    if (savedGfx && gfxOrder.includes(savedGfx) && engine) {
+      engine.setGraphicsQuality(savedGfx);
+      updateGfxLabel(savedGfx);
+    }
+  } catch {
+    // Ignore storage read errors
+  }
   gfxBtn?.addEventListener('click', () => {
     if (!engine) return;
     const cur = engine.getGraphicsQuality();
     const next = gfxOrder[(gfxOrder.indexOf(cur) + 1) % gfxOrder.length];
     engine.setGraphicsQuality(next);
-    const label = next.charAt(0).toUpperCase() + next.slice(1);
-    gfxBtn.textContent = `Graphics: ${label}`;
+    updateGfxLabel(next);
+    StudioAudio.playToggleClick();
     try {
       localStorage.setItem('nexus_gfx_quality', next);
     } catch {
@@ -530,9 +563,134 @@ function init(): void {
     }
   });
 
+  // Optional Procedural Sound Toggle (Default OFF)
+  const soundBtn = document.getElementById('studio-sound-btn');
+  const syncSoundBtn = () => {
+    if (!soundBtn) return;
+    const on = StudioAudio.isEnabled();
+    soundBtn.setAttribute('aria-pressed', String(on));
+    soundBtn.textContent = on ? 'Audio: On' : 'Audio: Off';
+  };
+  syncSoundBtn();
+  soundBtn?.addEventListener('click', () => {
+    StudioAudio.setEnabled(!StudioAudio.isEnabled());
+    syncSoundBtn();
+  });
+
+  // Restrained Local Discovery Toast Subscriber
+  const toastEl = document.getElementById('discovery-toast');
+  let toastTimer: number | null = null;
+  const unsubDiscovery = DiscoveryTracker.subscribe((meta) => {
+    if (!toastEl || document.body.classList.contains('plain-view')) return;
+    if (toastTimer !== null) window.clearTimeout(toastTimer);
+    toastEl.textContent = `DISCOVERY UNLOCKED // ${meta.title}`;
+    toastEl.hidden = false;
+    toastEl.classList.add('is-visible');
+    toastTimer = window.setTimeout(() => {
+      toastEl.classList.remove('is-visible');
+      toastTimer = window.setTimeout(() => {
+        toastEl.hidden = true;
+        toastTimer = null;
+      }, 280);
+    }, 3200);
+  });
+
+  // Hero Midnight Room Toolbar: Object Inspection & Photo Mode
+  const inspectBtns = document.querySelectorAll<HTMLButtonElement>('[data-inspect]');
+  const inspectBanner = document.getElementById('desk-inspect-banner');
+  const inspectKicker = document.getElementById('desk-inspect-kicker');
+  const inspectTitle = document.getElementById('desk-inspect-title');
+  const inspectDesc = document.getElementById('desk-inspect-desc');
+
+  const unsubInspect = engine?.subscribeDeskInspect((spec) => {
+    inspectBtns.forEach((b) => {
+      const active = b.getAttribute('data-inspect') === spec?.id;
+      b.classList.toggle('active', active);
+    });
+    if (!inspectBanner) return;
+    if (spec) {
+      if (inspectKicker) inspectKicker.textContent = spec.category;
+      if (inspectTitle) inspectTitle.textContent = spec.label;
+      if (inspectDesc) inspectDesc.textContent = `${spec.summary} · Drag preview to orbit.`;
+      inspectBanner.hidden = false;
+    } else {
+      inspectBanner.hidden = true;
+    }
+  });
+
+  inspectBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = btn.getAttribute('data-inspect') as DeskInspectTarget | null;
+      if (!target || !engine) return;
+      const current = engine.getInspectedDeskObject()?.id ?? null;
+      engine.inspectDeskObject(current === target ? null : target);
+    });
+  });
+  document.getElementById('desk-inspect-close')?.addEventListener('click', () => {
+    engine?.inspectDeskObject(null);
+  });
+
+  // Photo Mode (explicit render-and-capture PNG without continuous preserveDrawingBuffer)
+  const photoBar = document.getElementById('photo-mode-bar');
+  const photoStageLabel = document.getElementById('photo-mode-stage');
+  let photoModeActive = false;
+  const setPhotoMode = (enabled: boolean) => {
+    if (enabled && document.body.classList.contains('plain-view')) {
+      nav?.setPlainView(false);
+    }
+    photoModeActive = enabled;
+    document.body.classList.toggle('photo-mode', enabled);
+    if (photoBar) photoBar.hidden = !enabled;
+    if (enabled && photoStageLabel) {
+      const activeStage: StageId =
+        currentTopStage === 'selected-work' ? currentActiveProject : (currentTopStage as StageId);
+      photoStageLabel.textContent = `Stage ready (${activeStage.toUpperCase()}) · Overlays cleared`;
+    }
+  };
+  document.getElementById('hero-photo-btn')?.addEventListener('click', () => {
+    setPhotoMode(!photoModeActive);
+  });
+  document.getElementById('photo-exit-btn')?.addEventListener('click', () => setPhotoMode(false));
+  document.getElementById('photo-capture-btn')?.addEventListener('click', () => {
+    if (!engine) return;
+    const captureStage: StageId =
+      currentTopStage === 'selected-work'
+        ? currentActiveProject
+        : currentTopStage === 'hero'
+          ? 'hero'
+          : currentActiveProject;
+    const dataUrl = engine.captureStageSnapshotPng(captureStage);
+    if (!dataUrl) {
+      if (photoStageLabel) photoStageLabel.textContent = 'Scroll a 3D viewport into view to capture.';
+      return;
+    }
+    StudioAudio.playConfirm();
+    const link = document.createElement('a');
+    link.href = dataUrl;
+    link.download = `ayush-midnight-studio-${captureStage}.png`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    if (photoStageLabel) photoStageLabel.textContent = `Saved ayush-midnight-studio-${captureStage}.png ✓`;
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      if (photoModeActive) setPhotoMode(false);
+      else if (engine?.getInspectedDeskObject()) engine.inspectDeskObject(null);
+    }
+  });
+
+  // Guided Director Mode Tour (user-initiated only, Esc to exit)
+  const director = new DirectorController(nav);
+  document.getElementById('director-start-btn')?.addEventListener('click', () => {
+    StudioAudio.playToggleClick();
+    director.start();
+  });
+
   // Territory Runner Controls (driven by TerritorySimulation state)
   const terrLabelEl = document.getElementById('terr-stage-label');
   const terrAreaEl = document.getElementById('terr-area');
+  const terrPipelineMetrics = document.getElementById('terr-pipeline-metrics');
   const terrStartBtn = document.getElementById('terr-start-btn');
   const terrPlayBtn = document.getElementById('terr-play-btn');
   const terrPlayPad = document.getElementById('terr-play-pad');
@@ -584,6 +742,13 @@ function init(): void {
       } else {
         terrAreaEl.textContent = '0 m² · Ready';
       }
+    }
+    if (terrPipelineMetrics) {
+      const snapLabel = state.snapToCloseActive ? ' · SNAP READY' : state.areaSqM > 0 ? ' · CLOSED LOOP' : '';
+      terrPipelineMetrics.textContent = `${state.distanceMeters.toFixed(0)} m · Gap ${state.distanceToStartMeters.toFixed(0)} m${snapLabel}`;
+    }
+    if (state.phase === 'COMPLETE' && state.areaSqM > 0) {
+      DiscoveryTracker.unlock('territory-explorer');
     }
     if (terrStartBtn) {
       terrStartBtn.textContent =
@@ -640,6 +805,7 @@ function init(): void {
 
   // 3D ULPIN Controls (synchronized via single UlpinState emitter)
   const explodeInput = document.getElementById('ulpin-explode') as HTMLInputElement | null;
+  const cutInput = document.getElementById('ulpin-cut') as HTMLInputElement | null;
   const ulpin2dBtn = document.getElementById('ulpin-2d-btn');
   const ulpinUgBtn = document.getElementById('ulpin-ug-btn');
   const ulpinXrayBtn = document.getElementById('ulpin-xray-btn');
@@ -654,6 +820,7 @@ function init(): void {
 
   engine?.subscribeUlpin((st) => {
     if (explodeInput) explodeInput.value = String(st.explode);
+    if (cutInput) cutInput.value = String(st.sectionCut ?? 1);
     ulpin2dBtn?.classList.toggle('active', st.is2D);
     ulpinUgBtn?.classList.toggle('active', st.showUnderground);
     ulpinXrayBtn?.classList.toggle('active', st.isXRay);
@@ -674,6 +841,10 @@ function init(): void {
 
   explodeInput?.addEventListener('input', () => {
     engine?.setUlpinExplode(parseFloat(explodeInput.value));
+  });
+  cutInput?.addEventListener('input', () => {
+    const val = parseFloat(cutInput.value);
+    engine?.setUlpinSectionCut(val >= 0.98 ? null : val);
   });
   ulpinFloorBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -711,6 +882,7 @@ function init(): void {
     });
   }
   document.getElementById('robot-poke-btn')?.addEventListener('click', () => {
+    StudioAudio.playRobotChirp(false);
     engine?.pokeRobot();
   });
 
@@ -738,6 +910,9 @@ function init(): void {
   const playlistPlayer = ytMount ? new PlaylistPlayer(ytMount) : null;
   if (playlistPlayer) {
     playlistPlayer.subscribe((snap) => {
+      if (snap.state === 'PLAYING') {
+        DiscoveryTracker.unlock('after-hours-regular');
+      }
       catVibe?.setState(snap.state);
       if (snap.trackSeq !== lastTrackSeq) {
         lastTrackSeq = snap.trackSeq;
@@ -998,12 +1173,23 @@ function init(): void {
 
   let paletteInstance: import('./ui/CommandPalette').CommandPalette | null = null;
   const openAntiCheatLab = async () => {
+    DiscoveryTracker.unlock('territory-explorer');
     openModal('TERRITORY RUNNER · GPS ANTI-CHEAT ML LAB', '<p style="color:var(--ink-muted)">Loading evaluated trajectory model...</p>');
     const mod = await import('./ml/antiCheatLab');
     if (titleEl) titleEl.textContent = 'TERRITORY RUNNER · GPS ANTI-CHEAT ML LAB';
     if (bodyEl) {
       bodyEl.innerHTML = mod.buildAntiCheatLabHtml();
       mod.mountAntiCheatLab(bodyEl);
+    }
+  };
+
+  const openNeuralPlayground = async () => {
+    DiscoveryTracker.unlock('territory-explorer');
+    openModal('INTERACTIVE ML LAB · 2D NEURAL PLAYGROUND', '<p style="color:var(--ink-muted)">Initializing pure-TS neural network...</p>');
+    const mod = await import('./ml/neuralPlayground');
+    if (titleEl) titleEl.textContent = 'INTERACTIVE ML LAB · 2D NEURAL PLAYGROUND';
+    if (bodyEl) {
+      activeModalCleanup = mod.mountNeuralPlayground(bodyEl);
     }
   };
 
@@ -1023,9 +1209,19 @@ function init(): void {
         openAntiCheatLab: () => {
           void openAntiCheatLab();
         },
+        openNeuralPlayground: () => {
+          void openNeuralPlayground();
+        },
+        startDirectorTour: () => {
+          director.start();
+        },
+        enterPhotoMode: () => {
+          setPhotoMode(true);
+        },
         openTerminal: () => {
           nav?.scrollToSection('hero', 'smooth');
           setTerminalOpen(true);
+          DiscoveryTracker.unlock('midnight-engineer');
         },
         togglePlainView: () => {
           const next = !document.body.classList.contains('plain-view');
@@ -1038,6 +1234,9 @@ function init(): void {
         },
         cycleGfxQuality: () => {
           document.getElementById('gfx-quality-btn')?.click();
+        },
+        toggleAudio: () => {
+          document.getElementById('studio-sound-btn')?.click();
         },
         replayIntro: () => {
           document.getElementById('replay-intro-btn')?.click();
@@ -1062,6 +1261,10 @@ function init(): void {
     menuBtn?.setAttribute('aria-expanded', 'false');
     void openCommandPalette(menuBtn);
   });
+  document.getElementById('open-neural-lab-btn')?.addEventListener('click', () => {
+    void openNeuralPlayground();
+  });
+
   document.addEventListener('click', (e) => {
     const labBtn = (e.target as HTMLElement).closest('#open-anticheat-lab-btn');
     if (labBtn) {
@@ -1085,6 +1288,11 @@ function init(): void {
     window.removeEventListener('keydown', onPaletteShortcut);
     window.removeEventListener('hashchange', onHashIntroSkip);
     paletteInstance?.dispose();
+    director.dispose();
+    unsubDiscovery();
+    unsubInspect?.();
+    activeModalCleanup?.();
+    if (toastTimer !== null) window.clearTimeout(toastTimer);
     contactBg?.dispose();
     if (certViewerLoaded) {
       import('./ui/CertificateViewer').then((m) => m.disposeCertificateViewer()).catch(() => {});
