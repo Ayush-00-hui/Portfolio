@@ -40,6 +40,7 @@ export interface TerritorySimulationState {
   turnRateRadPerSec: number;
   recommendedPhoneScreen: TerritoryPhoneScreen;
   errorMessage: string | null;
+  manualPlayActive: boolean;
 }
 
 export interface PolygonValidationResult {
@@ -204,6 +205,8 @@ export class TerritorySimulation {
   private phaseTimer = 0;
   private readonly runDurationSeconds = 7.2; // Crisp ~7.2s run + ~2.1s capture/celebrate = ~9.3s total
   private lastSampledProgress = -1;
+  private manualTrailDist = 0;
+  private manualEmitTimer = 0;
 
   constructor() {
     this.buildSampledLoop(DEFAULT_PARK_LOOP_WAYPOINTS);
@@ -298,6 +301,7 @@ export class TerritorySimulation {
       turnRateRadPerSec: 0,
       recommendedPhoneScreen: PHASE_PHONE_SCREEN.READY,
       errorMessage: null,
+      manualPlayActive: false,
     };
   }
 
@@ -346,6 +350,7 @@ export class TerritorySimulation {
       turnRateRadPerSec: 0,
       recommendedPhoneScreen: PHASE_PHONE_SCREEN.RUNNING,
       errorMessage: null,
+      manualPlayActive: false,
     };
     this.emit();
   }
@@ -470,8 +475,131 @@ export class TerritorySimulation {
     return res;
   }
 
+  public startManualPlay(): void {
+    const startPt = this.sampledLoop[0] ?? [0.35, 0.25];
+    const startH = Math.atan2(1, 0);
+    this.phaseTimer = 0;
+    this.manualTrailDist = 0;
+    this.manualEmitTimer = 0;
+    this.state = {
+      phase: 'RUNNING',
+      stageLabel: 'PLAY DEMO · WASD / ARROWS',
+      progress: 0,
+      distanceMeters: 0,
+      areaSqM: 0,
+      elapsedRunSeconds: 0,
+      paceMinPerKm: 0,
+      distanceToStartMeters: 0,
+      snapToCloseActive: false,
+      capturedPolygon: null,
+      routeTrail: [[startPt[0], startPt[1]]],
+      runnerWorldPos: [startPt[0], startPt[1]],
+      runnerHeadingRad: startH,
+      runnerSpeedWorld: 0,
+      turnRateRadPerSec: 0,
+      recommendedPhoneScreen: 'live',
+      errorMessage: null,
+      manualPlayActive: true,
+    };
+    this.emit();
+  }
+
+  public stopManualPlay(): void {
+    if (this.state.manualPlayActive) {
+      this.reset();
+    }
+  }
+
+  public isManualPlayActive(): boolean {
+    return this.state.manualPlayActive;
+  }
+
+  public stepManualMove(ix: number, iz: number, dt: number): void {
+    if (
+      !this.state.manualPlayActive ||
+      (this.state.phase !== 'RUNNING' && this.state.phase !== 'APPROACHING_START')
+    ) {
+      return;
+    }
+    const mag = Math.hypot(ix, iz);
+    if (mag < 0.05) {
+      if (this.state.runnerSpeedWorld !== 0 || this.state.turnRateRadPerSec !== 0) {
+        this.state.runnerSpeedWorld = 0;
+        this.state.turnRateRadPerSec = 0;
+      }
+      return;
+    }
+    const nx = ix / mag;
+    const nz = iz / mag;
+    const speedWorld = 1.95;
+    const [curX, curZ] = this.state.runnerWorldPos;
+    const nextX = Math.max(-4.1, Math.min(4.1, curX + nx * speedWorld * dt));
+    const nextZ = Math.max(-4.1, Math.min(4.1, curZ + nz * speedWorld * dt));
+    const moved = Math.hypot(nextX - curX, nextZ - curZ);
+
+    const prevH = this.state.runnerHeadingRad;
+    const targetH = Math.atan2(nx, nz);
+    const dH = wrapAngle(targetH - prevH);
+    const nextH = prevH + dH * Math.min(1, dt * 10);
+
+    this.state.runnerWorldPos = [nextX, nextZ];
+    this.state.runnerHeadingRad = nextH;
+    this.state.runnerSpeedWorld = speedWorld;
+    this.state.turnRateRadPerSec = dH / Math.max(1e-3, dt);
+    this.state.elapsedRunSeconds += dt;
+    this.manualTrailDist += moved;
+    this.state.distanceMeters = Math.round(this.manualTrailDist * METERS_PER_WORLD_UNIT);
+
+    const lastPt = this.state.routeTrail[this.state.routeTrail.length - 1];
+    if (!lastPt || Math.hypot(nextX - lastPt[0], nextZ - lastPt[1]) >= 0.24) {
+      this.state.routeTrail.push([nextX, nextZ]);
+    }
+
+    const startPt = this.state.routeTrail[0] ?? [0.35, 0.25];
+    const distToStartMeters = Math.hypot(nextX - startPt[0], nextZ - startPt[1]) * METERS_PER_WORLD_UNIT;
+    this.state.distanceToStartMeters = Math.round(distToStartMeters);
+
+    if (this.state.distanceMeters >= MIN_LOOP_DISTANCE_METERS && this.state.routeTrail.length >= 6) {
+      this.state.snapToCloseActive = distToStartMeters <= SNAP_TO_CLOSE_METERS * 1.15;
+      if (this.state.snapToCloseActive) {
+        this.state.stageLabel = 'RETURN TO RING TO CLAIM!';
+      }
+      if (distToStartMeters <= SNAP_TO_CLOSE_METERS * 0.65) {
+        const closedCoords = [...this.state.routeTrail];
+        const validation = validateClosedRoute(closedCoords);
+        this.state.manualPlayActive = false;
+        this.state.runnerSpeedWorld = 0;
+        this.state.turnRateRadPerSec = 0;
+        this.state.snapToCloseActive = false;
+        if (validation.valid) {
+          this.phaseTimer = 0;
+          this.state.phase = 'LOOP_CLOSED';
+          this.state.stageLabel = PHASE_LABELS.LOOP_CLOSED;
+          this.state.areaSqM = validation.areaSqM;
+          this.state.capturedPolygon = closedCoords;
+          this.state.routeTrail.push([startPt[0], startPt[1]]);
+          this.state.recommendedPhoneScreen = PHASE_PHONE_SCREEN.LOOP_CLOSED;
+          this.state.errorMessage = null;
+        } else {
+          this.state.phase = 'COMPLETE';
+          this.state.stageLabel = 'ROUTE TOO NARROW';
+          this.state.errorMessage = validation.reason ?? 'Loop area too small to capture.';
+        }
+        this.emit();
+        return;
+      }
+    }
+
+    this.manualEmitTimer += dt;
+    if (this.manualEmitTimer >= 0.14) {
+      this.manualEmitTimer = 0;
+      this.emit();
+    }
+  }
+
   public step(dt: number): void {
     if (dt <= 0) return;
+    if (this.state.manualPlayActive) return;
 
     const phase = this.state.phase;
     if (phase === 'READY' || phase === 'COMPLETE') {

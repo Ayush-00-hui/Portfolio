@@ -6,6 +6,7 @@ import type { SectionViewportScene, StageId, ViewportContext, WorkChapterId } fr
 export interface BuildersDeskOptions {
   reducedMotion?: boolean;
   onSelectProject?: (chapter: WorkChapterId) => void;
+  onUnlockSandbox?: () => void;
 }
 
 interface ProjectSlide {
@@ -38,7 +39,7 @@ const SLIDES: Omit<ProjectSlide, 'imageEl' | 'imageLoaded'>[] = [
     subtitle: 'Run · Close the loop · Claim turf',
     accentHex: '#4ade80',
     accentColor: 0x4ade80,
-    imageUrl: './assets/territory/map_screen.png',
+    imageUrl: './assets/territory/tex_map.webp',
   },
   {
     id: 'ulpin',
@@ -47,7 +48,7 @@ const SLIDES: Omit<ProjectSlide, 'imageEl' | 'imageLoaded'>[] = [
     subtitle: '2D Parcel -> Multi-storey strata & utilities',
     accentHex: '#d4a259',
     accentColor: 0xd4a259,
-    imageUrl: './assets/ulpin/snapshot.png',
+    imageUrl: './assets/ulpin/tex_snapshot.webp',
   },
   {
     id: 'robot',
@@ -85,6 +86,19 @@ export class BuildersDeskScene implements SectionViewportScene {
   private keyboardRgbMat: THREE.MeshStandardMaterial | null = null;
   private headphoneGroup: THREE.Object3D | null = null;
   private screenGlowLight!: THREE.PointLight;
+  private hemiLight!: THREE.HemisphereLight;
+  private warmKeyLight!: THREE.DirectionalLight;
+  private coolRimLight!: THREE.DirectionalLight;
+  private lampPoolLight!: THREE.PointLight;
+  private lampBulbMat: THREE.MeshStandardMaterial | null = null;
+  private readonly lampMeshes: THREE.Object3D[] = [];
+  private readonly keyboardHitMeshes: THREE.Object3D[] = [];
+  private readonly keycapEntries: Array<{ mesh: THREE.Mesh; baseY: number; phaseOffset: number }> = [];
+  private isDaylightStudio = false;
+  private lampBlend = 0;
+  private keyWaveTimer = 0;
+  private creeperClickCount = 0;
+  private creeperLastClickAt = 0;
 
   // Monitor Dynamic Screen Texture
   private readonly screenCanvas: HTMLCanvasElement;
@@ -131,6 +145,7 @@ export class BuildersDeskScene implements SectionViewportScene {
   private readonly monitorFocusLook = new THREE.Vector3(-0.08, 0.72, -0.44);
 
   private readonly onSelectProject?: (chapter: WorkChapterId) => void;
+  private readonly onUnlockSandbox?: () => void;
 
   constructor(options: BuildersDeskOptions = {}) {
     this.reducedMotion =
@@ -138,6 +153,7 @@ export class BuildersDeskScene implements SectionViewportScene {
       (typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     this.onSelectProject = options.onSelectProject;
+    this.onUnlockSandbox = options.onUnlockSandbox;
 
     this.slides = SLIDES.map((s) => ({ ...s, imageEl: null, imageLoaded: false }));
     this.preloadSlideScreenshots();
@@ -226,6 +242,17 @@ export class BuildersDeskScene implements SectionViewportScene {
 
     if (this.miniCreeperRoot.children.length > 0 && this.raycaster.intersectObject(this.miniCreeperRoot, true).length > 0) {
       this.spawnMiniCreeperBurst();
+      const now = performance.now();
+      if (now - this.creeperLastClickAt <= 2600) {
+        this.creeperClickCount += 1;
+      } else {
+        this.creeperClickCount = 1;
+      }
+      this.creeperLastClickAt = now;
+      if (this.creeperClickCount >= 3) {
+        this.creeperClickCount = 0;
+        this.onUnlockSandbox?.();
+      }
       return null;
     }
 
@@ -234,10 +261,20 @@ export class BuildersDeskScene implements SectionViewportScene {
       return null;
     }
 
+    if (this.lampMeshes.length > 0 && this.raycaster.intersectObjects(this.lampMeshes, true).length > 0) {
+      this.isDaylightStudio = !this.isDaylightStudio;
+      return null;
+    }
+
+    if (this.keyboardHitMeshes.length > 0 && this.raycaster.intersectObjects(this.keyboardHitMeshes, true).length > 0) {
+      this.keyWaveTimer = 1.8;
+      return null;
+    }
+
     return null;
   }
 
-  /** Returns true when cursor hovers clickable monitor or desk figurines. */
+  /** Returns true when cursor hovers clickable monitor, lamp, keyboard, or desk figurines. */
   public checkHover(nx: number, ny: number): boolean {
     if (!this.isActive) return false;
     this.pointerNdc.set(nx, ny);
@@ -246,6 +283,7 @@ export class BuildersDeskScene implements SectionViewportScene {
     if (this.monitorHitBox) targets.push(this.monitorHitBox);
     if (this.miniCreeperRoot.children.length) targets.push(this.miniCreeperRoot);
     if (this.miniRobotRoot.children.length) targets.push(this.miniRobotRoot);
+    targets.push(...this.lampMeshes, ...this.keyboardHitMeshes);
     this.isHoveringInteractive =
       targets.length > 0 && this.raycaster.intersectObjects(targets, true).length > 0;
     return this.isHoveringInteractive;
@@ -267,31 +305,31 @@ export class BuildersDeskScene implements SectionViewportScene {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight(0xf8f6f0, 0x161922, 0.85);
-    const warmDeskKey = new THREE.DirectionalLight(0xffe9c8, 1.55);
-    warmDeskKey.position.set(-2.4, 3.8, 2.2);
-    warmDeskKey.castShadow = true;
-    warmDeskKey.shadow.mapSize.set(512, 512);
-    warmDeskKey.shadow.camera.near = 0.5;
-    warmDeskKey.shadow.camera.far = 12;
-    warmDeskKey.shadow.camera.left = -2.4;
-    warmDeskKey.shadow.camera.right = 2.4;
-    warmDeskKey.shadow.camera.top = 2.4;
-    warmDeskKey.shadow.camera.bottom = -2.0;
-    warmDeskKey.shadow.bias = -0.0005;
+    this.hemiLight = new THREE.HemisphereLight(0xf8f6f0, 0x161922, 0.85);
+    this.warmKeyLight = new THREE.DirectionalLight(0xffe9c8, 1.55);
+    this.warmKeyLight.position.set(-2.4, 3.8, 2.2);
+    this.warmKeyLight.castShadow = true;
+    this.warmKeyLight.shadow.mapSize.set(512, 512);
+    this.warmKeyLight.shadow.camera.near = 0.5;
+    this.warmKeyLight.shadow.camera.far = 12;
+    this.warmKeyLight.shadow.camera.left = -2.4;
+    this.warmKeyLight.shadow.camera.right = 2.4;
+    this.warmKeyLight.shadow.camera.top = 2.4;
+    this.warmKeyLight.shadow.camera.bottom = -2.0;
+    this.warmKeyLight.shadow.bias = -0.0005;
 
-    const coolRim = new THREE.DirectionalLight(0x93c5fd, 0.72);
-    coolRim.position.set(3.2, 2.2, -2.6);
+    this.coolRimLight = new THREE.DirectionalLight(0x93c5fd, 0.72);
+    this.coolRimLight.position.set(3.2, 2.2, -2.6);
 
     // Subtle desk lamp warm pool on left-front mat & mug
-    const lampPool = new THREE.PointLight(0xffcf88, 1.15, 3.2, 1.8);
-    lampPool.position.set(-0.98, 0.70, -0.36);
+    this.lampPoolLight = new THREE.PointLight(0xffcf88, 1.15, 3.2, 1.8);
+    this.lampPoolLight.position.set(-0.98, 0.70, -0.36);
 
     // Soft monitor screen bounce light onto mechanical keyboard
     this.screenGlowLight = new THREE.PointLight(0x4ade80, 0.52, 2.6, 1.6);
     this.screenGlowLight.position.set(-0.08, 0.65, -0.18);
 
-    this.scene.add(hemi, warmDeskKey, coolRim, lampPool, this.screenGlowLight);
+    this.scene.add(this.hemiLight, this.warmKeyLight, this.coolRimLight, this.lampPoolLight, this.screenGlowLight);
   }
 
   private buildMiniBurstInstanced(): void {
@@ -347,10 +385,28 @@ export class BuildersDeskScene implements SectionViewportScene {
         obj.castShadow = !n.includes('deskmat');
         obj.receiveShadow = true;
 
+        if (n.startsWith('lamp')) {
+          this.lampMeshes.push(obj);
+        }
+        if (n.includes('keyboard')) {
+          this.keyboardHitMeshes.push(obj);
+        }
+        if (n.startsWith('key') && !n.includes('keyboard') && obj instanceof THREE.Mesh) {
+          this.keycapEntries.push({
+            mesh: obj,
+            baseY: obj.position.y,
+            phaseOffset: obj.position.x * 2.4 + obj.position.z * 1.7,
+          });
+        }
+
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of mats) {
-          if (m instanceof THREE.MeshStandardMaterial && m.name.includes('KeyboardRGB')) {
-            this.keyboardRgbMat = m;
+          if (m instanceof THREE.MeshStandardMaterial) {
+            if (m.name.includes('KeyboardRGB')) {
+              this.keyboardRgbMat = m;
+            } else if (m.name.includes('LampBulb')) {
+              this.lampBulbMat = m;
+            }
           }
         }
       });
@@ -436,7 +492,7 @@ export class BuildersDeskScene implements SectionViewportScene {
     ctx.font = '600 17px "IBM Plex Mono", monospace';
     ctx.fillStyle = '#9ca3af';
     ctx.textAlign = 'center';
-    ctx.fillText(`ayusharya.dev // ${slide.id}`, W * 0.5, 29);
+    ctx.fillText(`www.ayusharya.online // ${slide.id}`, W * 0.5, 29);
 
     ctx.fillStyle = slide.accentHex;
     ctx.textAlign = 'right';
@@ -648,13 +704,46 @@ export class BuildersDeskScene implements SectionViewportScene {
 
     this.applyCameraPose(this.localElapsed);
 
-    // Mechanical keyboard calm RGB color breathe + subtle lamp/screen illumination sync
+    // Mechanical keyboard calm RGB color breathe + subtle typing keycap wave + lamp/screen sync
     const slide = this.slides[this.slideIndex];
+    if (this.keyWaveTimer > 0) {
+      this.keyWaveTimer = Math.max(0, this.keyWaveTimer - dt);
+    }
+    const isTyping = this.keyWaveTimer > 0 || (!reducedMotion && Math.sin(this.localElapsed * 0.45) > 0.72);
     if (this.keyboardRgbMat && !reducedMotion) {
       const hue = (0.42 + Math.sin(this.localElapsed * 0.35) * 0.09 + 1) % 1;
       this.keyboardRgbMat.color.setHSL(hue, 0.7, 0.56);
       this.keyboardRgbMat.emissive.setHSL(hue, 0.72, 0.52);
-      this.keyboardRgbMat.emissiveIntensity = 1.15 + Math.sin(this.localElapsed * 1.4) * 0.25;
+      const pulseBoost = this.keyWaveTimer > 0 ? 0.55 : 0;
+      this.keyboardRgbMat.emissiveIntensity = 1.15 + Math.sin(this.localElapsed * 1.4) * 0.25 + pulseBoost;
+    }
+    if (this.keycapEntries.length > 0 && !reducedMotion) {
+      for (const k of this.keycapEntries) {
+        if (isTyping) {
+          const w = Math.max(0, Math.sin(this.localElapsed * 11.5 + k.phaseOffset));
+          k.mesh.position.y = k.baseY - w * w * 0.0045;
+        } else {
+          k.mesh.position.y = THREE.MathUtils.lerp(k.mesh.position.y, k.baseY, Math.min(1, dt * 12));
+        }
+      }
+    }
+
+    // Smooth Night-Studio <-> Daylight-Studio desk lamp transition
+    const targetLampBlend = this.isDaylightStudio ? 1 : 0;
+    this.lampBlend = THREE.MathUtils.lerp(this.lampBlend, targetLampBlend, Math.min(1, dt * 5));
+    if (this.hemiLight && this.warmKeyLight && this.lampPoolLight && this.coolRimLight) {
+      this.hemiLight.intensity = THREE.MathUtils.lerp(0.85, 1.38, this.lampBlend);
+      this.warmKeyLight.intensity = THREE.MathUtils.lerp(1.55, 1.95, this.lampBlend);
+      this.warmKeyLight.color.setRGB(
+        THREE.MathUtils.lerp(1.0, 0.96, this.lampBlend),
+        THREE.MathUtils.lerp(0.914, 0.97, this.lampBlend),
+        THREE.MathUtils.lerp(0.784, 1.0, this.lampBlend)
+      );
+      this.coolRimLight.intensity = THREE.MathUtils.lerp(0.72, 1.12, this.lampBlend);
+      this.lampPoolLight.intensity = THREE.MathUtils.lerp(1.15, 0.18, this.lampBlend);
+      if (this.lampBulbMat) {
+        this.lampBulbMat.emissiveIntensity = THREE.MathUtils.lerp(2.6, 0.35, this.lampBlend);
+      }
     }
 
     if (this.screenGlowLight) {

@@ -1123,15 +1123,19 @@ export class WorkExhibitionController {
       engine.setExhibitionRenderTarget(target);
     }
 
-    const territory = engine.territory as unknown as Partial<TerritoryExhibitionScene> & {
-      setExitTransition?: (t: number, next?: WorkChapterId) => void;
-    };
-    const ulpin = engine.ulpin as unknown as Partial<UlpinExhibitionScene> & {
-      setExitTransition?: (t: number, next?: WorkChapterId) => void;
-    };
-    const robot = engine.robot as unknown as Partial<RobotExhibitionScene>;
+    const territory = engine.territory as unknown as
+      | (Partial<TerritoryExhibitionScene> & {
+          setExitTransition?: (t: number, next?: WorkChapterId) => void;
+        })
+      | null;
+    const ulpin = engine.ulpin as unknown as
+      | (Partial<UlpinExhibitionScene> & {
+          setExitTransition?: (t: number, next?: WorkChapterId) => void;
+        })
+      | null;
+    const robot = engine.robot as unknown as Partial<RobotExhibitionScene> | null;
 
-    if (Math.abs(computed.terrTransition - this.lastTerrTransition) > 0.0005) {
+    if (territory && Math.abs(computed.terrTransition - this.lastTerrTransition) > 0.0005) {
       this.lastTerrTransition = computed.terrTransition;
       if (typeof territory.setTransitionToUlpin === 'function') {
         territory.setTransitionToUlpin(computed.terrTransition);
@@ -1141,6 +1145,7 @@ export class WorkExhibitionController {
     }
 
     if (
+      territory &&
       layoutMode === 'sticky' &&
       (computed.activeProject === 'territory' ||
         computed.transitionKind === 'territory-to-ulpin') &&
@@ -1151,12 +1156,12 @@ export class WorkExhibitionController {
       territory.setScrollStoryProgress?.(computed.terrStory);
     }
 
-    if (Math.abs(computed.ulpinEntrance - this.lastUlpinEntrance) > 0.0005) {
+    if (ulpin && Math.abs(computed.ulpinEntrance - this.lastUlpinEntrance) > 0.0005) {
       this.lastUlpinEntrance = computed.ulpinEntrance;
       ulpin.setEntranceTransition?.(computed.ulpinEntrance);
     }
 
-    if (Math.abs(computed.ulpinExit - this.lastUlpinExit) > 0.0005) {
+    if (ulpin && Math.abs(computed.ulpinExit - this.lastUlpinExit) > 0.0005) {
       this.lastUlpinExit = computed.ulpinExit;
       if (typeof ulpin.setExitToRobotTransition === 'function') {
         ulpin.setExitToRobotTransition(computed.ulpinExit);
@@ -1166,6 +1171,7 @@ export class WorkExhibitionController {
     }
 
     if (
+      ulpin &&
       layoutMode === 'sticky' &&
       (computed.activeProject === 'ulpin' || computed.transitionKind === 'ulpin-to-robot') &&
       !this.manualChapters.has('ulpin') &&
@@ -1175,10 +1181,15 @@ export class WorkExhibitionController {
       ulpin.setScrollStoryProgress?.(computed.ulpinStory);
     }
 
-    if (Math.abs(computed.robotEntrance - this.lastRobotEntrance) > 0.0005) {
+    if (robot && Math.abs(computed.robotEntrance - this.lastRobotEntrance) > 0.0005) {
       this.lastRobotEntrance = computed.robotEntrance;
       robot.setEntranceTransition?.(computed.robotEntrance);
     }
+  }
+
+  public syncLazySceneHydration(): void {
+    this.resetHookCaches();
+    this.recompute(false);
   }
 
   private emitState(): void {

@@ -3,11 +3,15 @@ import { SceneManager, isWorkChapterId } from './SceneManager';
 import { ViewportRegistry } from './ViewportRegistry';
 import type { SectionViewportScene, StageId } from './types';
 
+export type GraphicsQuality = 'auto' | 'high' | 'low';
+
 export interface FrameStats {
   renderedStages: StageId[];
   skippedStages: StageId[];
   drawCalls: number;
   triangles: number;
+  dpr: number;
+  renderMs: number;
 }
 
 /**
@@ -30,11 +34,19 @@ export class SharedRenderer {
   private elapsed = 0;
   private reducedMotion: boolean;
   private isMobile: boolean;
+  private graphicsQuality: GraphicsQuality = 'auto';
+  private adaptiveScale = 1.0;
+  private emaRenderMs = 4.0;
+  private slowFrameCount = 0;
+  private fastFrameCount = 0;
+  private contextLost = false;
   private lastStats: FrameStats = {
     renderedStages: [],
     skippedStages: [],
     drawCalls: 0,
     triangles: 0,
+    dpr: 1,
+    renderMs: 0,
   };
   private onFrameCallback?: (elapsed: number, dt: number) => void;
 
@@ -64,6 +76,9 @@ export class SharedRenderer {
 
     this.syncRendererSize();
 
+    this.canvas.addEventListener('webglcontextlost', this.handleContextLost, false);
+    this.canvas.addEventListener('webglcontextrestored', this.handleContextRestored, false);
+
     this.viewportRegistry.onResize((id, rect) => {
       const scene = this.sceneManager.get(id);
       if (scene) {
@@ -92,10 +107,44 @@ export class SharedRenderer {
     }
   }
 
+  private handleContextLost = (e: Event): void => {
+    e.preventDefault();
+    this.contextLost = true;
+    this.setPaused(true);
+    document.body.classList.add('webgl-fallback');
+  };
+
+  private handleContextRestored = (): void => {
+    this.contextLost = false;
+    document.body.classList.remove('webgl-fallback');
+    this.setPaused(false);
+    this.syncRendererSize();
+  };
+
+  public setGraphicsQuality(quality: GraphicsQuality): void {
+    this.graphicsQuality = quality;
+    if (quality === 'high') {
+      this.adaptiveScale = 1.0;
+      this.renderer.shadowMap.enabled = true;
+    } else if (quality === 'low') {
+      this.adaptiveScale = 1.0;
+      this.renderer.shadowMap.enabled = false;
+    } else {
+      this.renderer.shadowMap.enabled = true;
+    }
+    this.syncRendererSize();
+  }
+
+  public getGraphicsQuality(): GraphicsQuality {
+    return this.graphicsQuality;
+  }
+
   public syncRendererSize(): void {
     this.isMobile = window.innerWidth < 768;
-    const maxDpr = this.isMobile ? 1.5 : 2.0;
-    this.viewportRegistry.setMaxDpr(maxDpr);
+    const baseMaxDpr =
+      this.graphicsQuality === 'low' ? 1.0 : this.isMobile ? 1.5 : 2.0;
+    const scaledMax = Math.max(0.75, baseMaxDpr * this.adaptiveScale);
+    this.viewportRegistry.setMaxDpr(scaledMax);
     const dpr = this.viewportRegistry.getDpr();
     this.renderer.setPixelRatio(dpr);
     this.renderer.setSize(window.innerWidth, window.innerHeight, false);
@@ -120,17 +169,45 @@ export class SharedRenderer {
     this.lastTime = performance.now();
     const tick = (now: number) => {
       this.rafId = requestAnimationFrame(tick);
-      if (this.isPaused || this.isPlainView) return;
+      if (this.isPaused || this.isPlainView || this.contextLost) return;
 
       const rawDt = (now - this.lastTime) / 1000;
       this.lastTime = now;
       const dt = Math.min(0.05, Math.max(0.001, rawDt));
       this.elapsed += dt;
 
+      const t0 = performance.now();
       this.renderFrame(this.elapsed, dt);
+      const renderMs = performance.now() - t0;
+      this.updateAdaptiveQuality(renderMs);
       this.onFrameCallback?.(this.elapsed, dt);
     };
     this.rafId = requestAnimationFrame(tick);
+  }
+
+  private updateAdaptiveQuality(renderMs: number): void {
+    this.emaRenderMs = this.emaRenderMs * 0.9 + Math.min(60, renderMs) * 0.1;
+    if (this.graphicsQuality !== 'auto') return;
+
+    if (renderMs > 18) {
+      this.slowFrameCount++;
+      this.fastFrameCount = 0;
+      if (this.slowFrameCount >= 28 && this.adaptiveScale > 0.72) {
+        this.adaptiveScale = Math.max(0.7, Number((this.adaptiveScale - 0.15).toFixed(2)));
+        this.slowFrameCount = 0;
+        this.syncRendererSize();
+      }
+    } else if (renderMs < 8) {
+      this.fastFrameCount++;
+      this.slowFrameCount = 0;
+      if (this.fastFrameCount >= 180 && this.adaptiveScale < 1.0) {
+        this.adaptiveScale = Math.min(1.0, Number((this.adaptiveScale + 0.15).toFixed(2)));
+        this.fastFrameCount = 0;
+        this.syncRendererSize();
+      }
+    } else {
+      this.slowFrameCount = Math.max(0, this.slowFrameCount - 1);
+    }
   }
 
   private renderSceneInViewport(
@@ -301,6 +378,8 @@ export class SharedRenderer {
       skippedStages,
       drawCalls: this.renderer.info.render.calls,
       triangles: this.renderer.info.render.triangles,
+      dpr: this.viewportRegistry.getDpr(),
+      renderMs: Number(this.emaRenderMs.toFixed(2)),
     };
   }
 
@@ -309,6 +388,8 @@ export class SharedRenderer {
       cancelAnimationFrame(this.rafId);
       this.rafId = 0;
     }
+    this.canvas.removeEventListener('webglcontextlost', this.handleContextLost, false);
+    this.canvas.removeEventListener('webglcontextrestored', this.handleContextRestored, false);
     this.renderer.dispose();
   }
 }

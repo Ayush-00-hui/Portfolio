@@ -1,6 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="10" fill="#0b0c10"/>
-  <rect x="2" y="2" width="60" height="60" rx="8" fill="none" stroke="#d8d2c5" stroke-opacity="0.32" stroke-width="2"/>
-  <rect x="10" y="10" width="6" height="6" fill="#4ade80"/>
-  <text x="32" y="40" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-weight="800" font-size="26" letter-spacing="-1" fill="#f3f1eb">AA</text>
+  <rect width="64" height="64" rx="12" fill="#0b0c10"/>
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="none" stroke="#d8d2c5" stroke-opacity="0.24" stroke-width="1.5"/>
+  <!-- Architectural A + studio voxel mark (no generic text) -->
+  <path d="M18 48 L29 16 L35 16 L46 48 L39.5 48 L32 25 L24.5 48 Z" fill="#f3f1eb"/>
+  <rect x="27" y="36" width="10" height="4.5" fill="#d4a259"/>
+  <rect x="46" y="14" width="6" height="6" fill="#4ade80"/>
 </svg>

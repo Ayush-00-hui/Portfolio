@@ -1,0 +1,343 @@
+import { CASE_STUDIES, EXPERIENCE, IDENTITY, TECHNICAL_SKILLS } from '../data/theOtherSideData';
+import { CREDENTIALS } from '../data/credentials';
+
+export interface PaletteItem {
+  id: string;
+  category: string;
+  title: string;
+  subtitle: string;
+  keywords: string;
+  run: () => void;
+}
+
+export interface CommandPaletteCallbacks {
+  navigateSection: (sectionId: string) => void;
+  openCaseStudy: (id: 'territory-runner' | '3d-ulpin') => void;
+  openResume: () => void;
+  openAntiCheatLab: () => void;
+  openSandbox: () => void;
+  togglePlainView: () => void;
+  cycleGfxQuality: () => void;
+  replayIntro: () => void;
+}
+
+/**
+ * Lightweight local search & quick-action palette (Ctrl+K / Cmd+K).
+ * Built strictly from verified portfolio metadata; lazy-imported on demand.
+ */
+export class CommandPalette {
+  private readonly items: PaletteItem[];
+  private backdrop: HTMLDivElement | null = null;
+  private dialog: HTMLDivElement | null = null;
+  private input: HTMLInputElement | null = null;
+  private listEl: HTMLDivElement | null = null;
+  private filtered: PaletteItem[] = [];
+  private activeIdx = 0;
+  private isOpen = false;
+  private previousFocus: HTMLElement | null = null;
+
+  constructor(cb: CommandPaletteCallbacks) {
+    this.items = [
+      {
+        id: 'sec-hero',
+        category: 'Section',
+        title: "Home · The Builder's Desk",
+        subtitle: IDENTITY.heroRole,
+        keywords: 'hero home studio workspace ayush arya',
+        run: () => cb.navigateSection('hero'),
+      },
+      {
+        id: 'proj-territory',
+        category: 'Project',
+        title: 'Territory Runner (3D Simulation)',
+        subtitle: CASE_STUDIES['territory-runner'].oneLiner,
+        keywords: 'territory runner flutter go postgis gps territory conquest',
+        run: () => cb.navigateSection('territory'),
+      },
+      {
+        id: 'proj-territory-study',
+        category: 'Case Study',
+        title: 'Territory Runner · Architecture & Case Study',
+        subtitle: 'Read problem statement, Go + PostGIS backend, and anti-cheat stack',
+        keywords: 'territory runner case study architecture postgis lightgbm',
+        run: () => cb.openCaseStudy('territory-runner'),
+      },
+      {
+        id: 'ml-anticheat',
+        category: 'ML Lab',
+        title: 'GPS Anti-Cheat ML Intelligence Lab',
+        subtitle: 'Evaluated LightGBM trajectory inference vs rule baseline on synthetic splits',
+        keywords: 'ml machine learning anti cheat lightgbm pytorch trajectory kinematic',
+        run: () => cb.openAntiCheatLab(),
+      },
+      {
+        id: 'proj-ulpin',
+        category: 'Project',
+        title: '3D ULPIN Architectural Digital Twin',
+        subtitle: CASE_STUDIES['3d-ulpin'].oneLiner,
+        keywords: '3d ulpin geospatial threejs fastapi postgis cadastral volumetric',
+        run: () => cb.navigateSection('ulpin'),
+      },
+      {
+        id: 'proj-ulpin-study',
+        category: 'Case Study',
+        title: '3D ULPIN · Architecture & Case Study',
+        subtitle: 'Inspect volumetric parcel validation and Gemini Vision structural workflow',
+        keywords: 'ulpin case study architecture fastapi gemini',
+        run: () => cb.openCaseStudy('3d-ulpin'),
+      },
+      {
+        id: 'proj-robot',
+        category: 'Project',
+        title: 'Companion Robotics Concept (In Progress)',
+        subtitle: 'Interactive OLED companion robot & rotary emotion wheel',
+        keywords: 'robot companion robotics oled wheel poke',
+        run: () => cb.navigateSection('robot'),
+      },
+      {
+        id: 'act-resume',
+        category: 'Action',
+        title: 'View Résumé Summary',
+        subtitle: 'Experience timeline, education at PIET, and credentials summary',
+        keywords: 'resume cv experience education piet',
+        run: () => cb.openResume(),
+      },
+      {
+        id: 'act-contact',
+        category: 'Section',
+        title: 'Contact & Social Links',
+        subtitle: `${IDENTITY.email} · GitHub · LinkedIn · Discord`,
+        keywords: 'contact email github linkedin discord hire',
+        run: () => cb.navigateSection('contact'),
+      },
+      {
+        id: 'act-afterhours',
+        category: 'Section',
+        title: 'After Hours · Music & Animated Cats',
+        subtitle: 'YouTube Music playlist & headphone cat duo',
+        keywords: 'music after hours playlist cats youtube',
+        run: () => cb.navigateSection('after-hours'),
+      },
+      {
+        id: 'act-sandbox',
+        category: 'Easter Egg',
+        title: 'Open Miniature Voxel Glass Case',
+        subtitle: 'Unlocked by 3 clicks on the Creeper figurine or opened directly here',
+        keywords: 'voxel creeper minecraft sandbox glass case',
+        run: () => cb.openSandbox(),
+      },
+      {
+        id: 'act-plain',
+        category: 'Setting',
+        title: 'Toggle Plain View',
+        subtitle: 'Switch between 3D spatial viewports and lightweight reading mode',
+        keywords: 'plain view accessibility lightweight pause webgl',
+        run: () => cb.togglePlainView(),
+      },
+      {
+        id: 'act-gfx',
+        category: 'Setting',
+        title: 'Cycle 3D Graphics Quality (Auto / High / Low)',
+        subtitle: 'Adjust pixel ratio scaling and shadow quality tier',
+        keywords: 'graphics quality performance dpr shadows auto high low',
+        run: () => cb.cycleGfxQuality(),
+      },
+      {
+        id: 'act-replay',
+        category: 'Action',
+        title: 'Replay Opening Creeper Cinematic',
+        subtitle: 'Restart the page to watch the opening voxel encounter again',
+        keywords: 'replay intro creeper blast animation',
+        run: () => cb.replayIntro(),
+      },
+      ...EXPERIENCE.map((e) => ({
+        id: e.id,
+        category: 'Experience',
+        title: `${e.role} · ${e.organization}`,
+        subtitle: `${e.period} · ${e.location}`,
+        keywords: `${e.role} ${e.organization} ${e.technologies.join(' ')} experience`,
+        run: () => cb.navigateSection('experience'),
+      })),
+      ...TECHNICAL_SKILLS.map((s) => ({
+        id: `skill-${s.group}`,
+        category: 'Skills',
+        title: s.group,
+        subtitle: s.items.join(' · '),
+        keywords: `${s.group} ${s.items.join(' ')} skills tech`,
+        run: () => cb.navigateSection('experience'),
+      })),
+      ...CREDENTIALS.map((c) => ({
+        id: c.id,
+        category: 'Credential',
+        title: c.title,
+        subtitle: `${c.organization} · ${c.achievement ? `${c.achievement} · ` : ''}${c.issuedAt}`,
+        keywords: `${c.title} ${c.organization} ${c.categoryLabel} ${c.achievement ?? ''} certificate`,
+        run: () => cb.navigateSection('credentials'),
+      })),
+    ];
+  }
+
+  public open(triggerEl?: HTMLElement | null): void {
+    this.ensureDom();
+    this.previousFocus = triggerEl ?? (document.activeElement as HTMLElement | null);
+    this.isOpen = true;
+    this.activeIdx = 0;
+    if (this.input) this.input.value = '';
+    this.updateResults('');
+    if (this.backdrop) {
+      this.backdrop.hidden = false;
+      requestAnimationFrame(() => this.backdrop?.classList.add('is-open'));
+    }
+    this.input?.focus({ preventScroll: true });
+  }
+
+  public close(restoreFocus = true): void {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.backdrop?.classList.remove('is-open');
+    if (this.backdrop) this.backdrop.hidden = true;
+    if (restoreFocus) {
+      this.previousFocus?.focus({ preventScroll: true });
+      this.previousFocus = null;
+    }
+  }
+
+  public toggle(triggerEl?: HTMLElement | null): void {
+    if (this.isOpen) this.close();
+    else this.open(triggerEl);
+  }
+
+  private scoreItem(item: PaletteItem, q: string): number {
+    if (!q) return 1;
+    const t = item.title.toLowerCase();
+    const k = `${item.category} ${item.subtitle} ${item.keywords}`.toLowerCase();
+    const tokens = q.split(/\s+/).filter(Boolean);
+    let score = 0;
+    for (const tok of tokens) {
+      if (t.startsWith(tok)) score += 6;
+      else if (t.includes(tok)) score += 4;
+      else if (k.includes(tok)) score += 2;
+      else return 0;
+    }
+    return score;
+  }
+
+  private updateResults(rawQuery: string): void {
+    if (!this.listEl) return;
+    const q = rawQuery.trim().toLowerCase();
+    this.filtered = this.items
+      .map((item) => ({ item, score: this.scoreItem(item, q) }))
+      .filter((x) => x.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 12)
+      .map((x) => x.item);
+
+    this.activeIdx = 0;
+
+    if (this.filtered.length === 0) {
+      this.listEl.innerHTML = `<div class="cmd-empty">No verified portfolio record matches "${escapeHtml(rawQuery)}".</div>`;
+      return;
+    }
+
+    this.listEl.innerHTML = this.filtered
+      .map(
+        (item, i) => `
+      <button type="button" class="cmd-item${i === 0 ? ' is-selected' : ''}" role="option" aria-selected="${i === 0}" data-cmd-idx="${i}">
+        <span class="cmd-item-cat">${escapeHtml(item.category)}</span>
+        <span class="cmd-item-body">
+          <strong>${escapeHtml(item.title)}</strong>
+          <small>${escapeHtml(item.subtitle)}</small>
+        </span>
+      </button>`
+      )
+      .join('');
+  }
+
+  private moveSelection(delta: number): void {
+    if (!this.listEl || this.filtered.length === 0) return;
+    this.activeIdx = (this.activeIdx + delta + this.filtered.length) % this.filtered.length;
+    const nodes = this.listEl.querySelectorAll<HTMLElement>('.cmd-item');
+    nodes.forEach((n, i) => {
+      n.classList.toggle('is-selected', i === this.activeIdx);
+      n.setAttribute('aria-selected', String(i === this.activeIdx));
+      if (i === this.activeIdx) n.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  private executeSelected(): void {
+    const item = this.filtered[this.activeIdx];
+    if (!item) return;
+    this.close(false);
+    item.run();
+  }
+
+  private ensureDom(): void {
+    if (this.backdrop) return;
+    const backdrop = document.createElement('div');
+    backdrop.id = 'cmd-palette-backdrop';
+    backdrop.className = 'cmd-palette-backdrop';
+    backdrop.hidden = true;
+    backdrop.innerHTML = `
+      <div class="cmd-palette-dialog" role="dialog" aria-modal="true" aria-label="Portfolio Command Palette">
+        <div class="cmd-palette-head">
+          <input type="search" id="cmd-palette-input" class="cmd-palette-input" placeholder="Search projects, skills, experience, credentials, or actions..." autocomplete="off" aria-label="Search portfolio" />
+          <button type="button" class="pill-btn" id="cmd-palette-close">Esc</button>
+        </div>
+        <div class="cmd-palette-list" id="cmd-palette-list" role="listbox"></div>
+      </div>
+    `;
+
+    backdrop.addEventListener('click', (e) => {
+      if (e.target === backdrop) {
+        this.close();
+        return;
+      }
+      const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-cmd-idx]');
+      if (btn) {
+        const idx = Number(btn.getAttribute('data-cmd-idx'));
+        if (!Number.isNaN(idx)) {
+          this.activeIdx = idx;
+          this.executeSelected();
+        }
+      }
+    });
+
+    document.body.appendChild(backdrop);
+    this.backdrop = backdrop;
+    this.dialog = backdrop.querySelector('.cmd-palette-dialog');
+    this.input = backdrop.querySelector('#cmd-palette-input');
+    this.listEl = backdrop.querySelector('#cmd-palette-list');
+
+    backdrop.querySelector('#cmd-palette-close')?.addEventListener('click', () => this.close());
+    this.input?.addEventListener('input', () => this.updateResults(this.input?.value ?? ''));
+    this.dialog?.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        this.close();
+      } else if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        this.moveSelection(1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        this.moveSelection(-1);
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        this.executeSelected();
+      }
+    });
+  }
+
+  public dispose(): void {
+    this.close(false);
+    this.backdrop?.remove();
+    this.backdrop = null;
+  }
+}
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}

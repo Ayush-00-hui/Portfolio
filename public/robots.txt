@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /certificates/
 
-Sitemap: https://ayusharya.online/sitemap.xml
+Sitemap: https://www.ayusharya.online/sitemap.xml

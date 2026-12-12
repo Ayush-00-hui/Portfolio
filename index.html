@@ -3,51 +3,83 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Ayush Arya — AI/ML Engineering &amp; Applied Software</title>
+    <title>Ayush Arya | AI/ML &amp; Software Engineering Portfolio</title>
     <meta
       name="description"
-      content="Ayush Arya — AI/ML Engineering, Software Development, and Automation. Featuring Territory Runner, 3D ULPIN, and Companion Robotics Concept."
+      content="Ayush Arya is a B.Tech CSE (AI &amp; ML) student at PIET, building spatial applications, intelligent systems and automation software. Explore Territory Runner, 3D ULPIN and robotics."
     />
     <meta name="author" content="Ayush Arya" />
     <meta name="robots" content="index, follow" />
     <meta name="theme-color" content="#0b0c10" />
-    <link rel="canonical" href="https://ayusharya.online/" />
+    <link rel="canonical" href="https://www.ayusharya.online/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
-    <meta property="og:url" content="https://ayusharya.online/" />
+    <meta property="og:url" content="https://www.ayusharya.online/" />
     <meta property="og:site_name" content="Ayush Arya" />
-    <meta property="og:title" content="Ayush Arya — AI/ML Engineering &amp; Applied Software" />
+    <meta property="og:title" content="Ayush Arya | AI/ML &amp; Software Engineering Portfolio" />
     <meta
       property="og:description"
-      content="Building intelligent systems, spatial applications, and practical software. Featuring Territory Runner, 3D ULPIN, and Companion Robotics Concept."
+      content="Ayush Arya is a B.Tech CSE (AI &amp; ML) student at PIET, building spatial applications, intelligent systems and automation software. Explore Territory Runner, 3D ULPIN and robotics."
     />
-    <meta property="og:image" content="https://ayusharya.online/og-image.png" />
+    <meta property="og:image" content="https://www.ayusharya.online/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Ayush Arya — AI/ML Engineering, Software Development, and Automation Portfolio" />
+    <meta property="og:image:alt" content="Ayush Arya — Builder's Desk 3D Studio & AI/ML Software Engineering Portfolio" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:url" content="https://ayusharya.online/" />
-    <meta name="twitter:title" content="Ayush Arya — AI/ML Engineering &amp; Applied Software" />
+    <meta name="twitter:url" content="https://www.ayusharya.online/" />
+    <meta name="twitter:title" content="Ayush Arya | AI/ML &amp; Software Engineering Portfolio" />
     <meta
       name="twitter:description"
-      content="Building intelligent systems, spatial applications, and practical software. Featuring Territory Runner, 3D ULPIN, and Companion Robotics Concept."
+      content="Ayush Arya is a B.Tech CSE (AI &amp; ML) student at PIET, building spatial applications, intelligent systems and automation software. Explore Territory Runner, 3D ULPIN and robotics."
     />
-    <meta name="twitter:image" content="https://ayusharya.online/og-image.png" />
+    <meta name="twitter:image" content="https://www.ayusharya.online/og-image.png" />
 
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "Person",
-        "name": "Ayush Arya",
-        "url": "https://ayusharya.online",
-        "jobTitle": "AI/ML Engineering, Software Development, Automation",
-        "sameAs": [
-          "https://github.com/Ayush-00-hui",
-          "https://linkedin.com/in/ayush-arya-0b7b89331"
+        "@type": "ProfilePage",
+        "url": "https://www.ayusharya.online/",
+        "name": "Ayush Arya | AI/ML & Software Engineering Portfolio",
+        "mainEntity": {
+          "@type": "Person",
+          "name": "Ayush Arya",
+          "url": "https://www.ayusharya.online/",
+          "jobTitle": "AI/ML Engineering, Software Development & Automation",
+          "description": "B.Tech Computer Science and Engineering (AI & ML) undergraduate at Panipat Institute of Engineering and Technology (PIET), building spatial applications, intelligent systems, and automation software.",
+          "affiliation": {
+            "@type": "EducationalOrganization",
+            "name": "Panipat Institute of Engineering and Technology (PIET)"
+          },
+          "knowsAbout": [
+            "Machine Learning",
+            "Spatial Computing & 3D WebGL",
+            "Automation Software",
+            "Python",
+            "TypeScript",
+            "Flutter"
+          ],
+          "sameAs": [
+            "https://github.com/Ayush-00-hui",
+            "https://linkedin.com/in/ayush-arya-0b7b89331"
+          ]
+        },
+        "hasPart": [
+          {
+            "@type": "SoftwareSourceCode",
+            "name": "Territory Runner",
+            "url": "https://www.ayusharya.online/projects/territory-runner",
+            "codeRepository": "https://github.com/Ayush-00-hui/Territory-Runner-Game"
+          },
+          {
+            "@type": "SoftwareSourceCode",
+            "name": "3D ULPIN",
+            "url": "https://www.ayusharya.online/projects/3d-ulpin",
+            "codeRepository": "https://github.com/Ayush-00-hui/3D-ULPIN"
+          }
         ]
       }
     </script>
@@ -57,8 +89,29 @@
         (!window.location.hash || window.location.hash === '#hero')
       ) {
         document.documentElement.classList.add('intro-pending');
+        window.setTimeout(function () {
+          if (!window.__nexusBooted) {
+            document.documentElement.classList.remove('intro-pending');
+            if (document.body) document.body.classList.add('intro-revealed');
+          }
+        }, 2400);
       }
     </script>
+    <noscript>
+      <style>
+        html.intro-pending .section-hero .hero-content,
+        html.intro-pending .section-hero .hero-artwork-shell,
+        html.intro-pending .section-hero .hero-bottom-strip,
+        html.intro-pending .top-bar .brand,
+        html.intro-pending .top-bar .main-nav,
+        html.intro-pending .top-bar #plain-view-btn,
+        html.intro-pending .top-bar .mobile-menu-btn {
+          opacity: 1 !important;
+          pointer-events: auto !important;
+        }
+        #skip-intro-btn, .stage-viewport { display: none !important; }
+      </style>
+    </noscript>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -85,6 +138,7 @@
 
       <div class="header-actions">
         <button type="button" class="pill-btn" id="skip-intro-btn">Skip</button>
+        <button type="button" class="pill-btn cmd-header-btn" id="cmd-palette-btn" title="Open Command Palette (Ctrl+K / Cmd+K)">Search ⌘K</button>
         <button type="button" class="pill-btn" id="plain-view-btn" aria-pressed="false">Plain View</button>
         <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
       </div>
@@ -98,7 +152,9 @@
       <a href="#robot">03 · Robotics Concept</a>
       <a href="#after-hours">After Hours</a>
       <a href="#experience">Experience</a>
+      <a href="#credentials">Credentials</a>
       <a href="#contact">Contact</a>
+      <button type="button" class="pill-btn mobile-cmd-btn" id="mobile-cmd-btn">Search Portfolio (Ctrl+K)</button>
     </nav>
 
     <main id="main-content">
@@ -231,9 +287,20 @@
                 <div class="chapter-controls" data-chapter-controls="territory">
                   <div class="btn-row">
                     <button type="button" class="ctrl-btn active" id="terr-start-btn">Start Run</button>
+                    <button type="button" class="ctrl-btn" id="terr-play-btn">Play Demo</button>
                     <button type="button" class="ctrl-btn" id="terr-view-btn">View: Overview</button>
                     <button type="button" class="ctrl-btn" id="terr-reset-btn">Reset</button>
                     <button type="button" class="ctrl-btn" id="terr-draw-btn">Draw Route</button>
+                  </div>
+
+                  <div class="play-dpad" id="terr-play-pad" hidden aria-label="Touch direction controls">
+                    <span class="play-pad-hint">Move with WASD / Arrow keys (return to ring after 60m to claim):</span>
+                    <div class="btn-row">
+                      <button type="button" class="pill-btn" data-dpad="0,-1">▲ N</button>
+                      <button type="button" class="pill-btn" data-dpad="-1,0">◀ W</button>
+                      <button type="button" class="pill-btn" data-dpad="1,0">▶ E</button>
+                      <button type="button" class="pill-btn" data-dpad="0,1">▼ S</button>
+                    </div>
                   </div>
 
                   <div class="draw-drawer" id="terr-draw-box" hidden>
@@ -246,6 +313,7 @@
 
                   <div class="chapter-links">
                     <button type="button" class="btn-solid sm" data-open-study="territory-runner">Case Study</button>
+                    <a href="/projects/territory-runner" class="ext-link">Full Page ↗</a>
                     <a href="https://github.com/Ayush-00-hui/Territory-Runner-Game" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
                   </div>
                 </div>
@@ -291,12 +359,15 @@
                   <div class="btn-row">
                     <button type="button" class="ctrl-btn" id="ulpin-2d-btn">2D Parcel</button>
                     <button type="button" class="ctrl-btn active" id="ulpin-ug-btn">Underground</button>
+                    <button type="button" class="ctrl-btn" id="ulpin-xray-btn">X-Ray</button>
                     <button type="button" class="ctrl-btn" id="ulpin-rot-btn">Rotate</button>
                     <button type="button" class="ctrl-btn" id="ulpin-reset-btn">Reset</button>
                   </div>
+                  <p class="ulpin-unit-note" id="ulpin-unit-note">Illustrative sample twin · Click any floor or unit</p>
 
                   <div class="chapter-links">
                     <button type="button" class="btn-solid sm" data-open-study="3d-ulpin">Case Study</button>
+                    <a href="/projects/3d-ulpin" class="ext-link">Full Page ↗</a>
                     <a href="https://github.com/Ayush-00-hui/3D-ULPIN" target="_blank" rel="noopener noreferrer" class="ext-link">GitHub ↗</a>
                   </div>
                 </div>
@@ -464,6 +535,8 @@
 
           <div class="footer-colophon">
             <span>© 2026 AYUSH ARYA</span>
+            <button type="button" class="pill-btn" id="gfx-quality-btn" title="Cycle 3D Graphics Quality (Auto / High / Low)">Graphics: Auto</button>
+            <button type="button" class="pill-btn" id="replay-intro-btn" title="Replay opening Creeper cinematic">Replay Intro</button>
             <span class="farewell-tag">
               <svg width="14" height="14" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges">
                 <rect width="8" height="8" fill="#2f855a"/>

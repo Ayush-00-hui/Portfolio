@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Territory Runner — Case Study | Ayush Arya</title>
+    <meta
+      name="description"
+      content="Case study of Territory Runner by Ayush Arya: a GPS-based multiplayer territory conquest application built with Flutter, Go, PostgreSQL/PostGIS, and ML anti-cheat."
+    />
+    <meta name="author" content="Ayush Arya" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#0b0c10" />
+    <link rel="canonical" href="https://www.ayusharya.online/projects/territory-runner" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <meta property="og:type" content="article" />
+    <meta property="og:url" content="https://www.ayusharya.online/projects/territory-runner" />
+    <meta property="og:site_name" content="Ayush Arya" />
+    <meta property="og:title" content="Territory Runner — Case Study | Ayush Arya" />
+    <meta
+      property="og:description"
+      content="GPS-based multiplayer territory conquest application turning real-world runs into spatial turf using Flutter, Go, PostGIS, and kinematic/ML anti-cheat."
+    />
+    <meta property="og:image" content="https://www.ayusharya.online/assets/territory/map_screen.png" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Territory Runner — Case Study | Ayush Arya" />
+    <meta
+      name="twitter:description"
+      content="GPS-based multiplayer territory conquest application built by Ayush Arya with Flutter, Go, PostGIS, and anti-cheat verification."
+    />
+    <meta name="twitter:image" content="https://www.ayusharya.online/assets/territory/map_screen.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "SoftwareSourceCode",
+        "name": "Territory Runner",
+        "url": "https://www.ayusharya.online/projects/territory-runner",
+        "codeRepository": "https://github.com/Ayush-00-hui/Territory-Runner-Game",
+        "programmingLanguage": ["Dart", "Go", "SQL", "Python"],
+        "author": {
+          "@type": "Person",
+          "name": "Ayush Arya",
+          "url": "https://www.ayusharya.online/"
+        },
+        "description": "A GPS-based multiplayer territory conquest app turning real-world outdoor runs into defensible spatial polygons via PostGIS geometry operations."
+      }
+    </script>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Syne:wght@700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: dark;
+        --bg: #0b0c10;
+        --card: #12141b;
+        --ink: #f3f1eb;
+        --muted: #b3b8c5;
+        --dim: #7f8596;
+        --line: rgba(216, 210, 197, 0.14);
+        --green: #4ade80;
+        --amber: #d4a259;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        line-height: 1.65;
+      }
+      .top {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        gap: 12px;
+        padding: 16px clamp(20px, 5vw, 56px);
+        background: rgba(11, 12, 16, 0.88);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid var(--line);
+      }
+      .brand {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .top-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+      .btn, .btn-outline {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 9px 15px;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 12px;
+        text-decoration: none;
+        border: 1px solid var(--line);
+      }
+      .btn { background: var(--ink); color: #0b0c10; border-color: var(--ink); font-weight: 600; }
+      .btn-outline { color: var(--ink); background: rgba(255, 255, 255, 0.03); }
+      .wrap {
+        max-width: 1040px;
+        margin: 0 auto;
+        padding: clamp(32px, 5vw, 68px) clamp(20px, 5vw, 40px) 84px;
+      }
+      .kicker {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 11.5px;
+        letter-spacing: 0.14em;
+        color: var(--green);
+        text-transform: uppercase;
+      }
+      h1 {
+        font-family: 'Syne', sans-serif;
+        font-size: clamp(2.1rem, 5vw, 3.6rem);
+        line-height: 1.02;
+        margin: 12px 0 16px;
+        letter-spacing: -0.025em;
+      }
+      .lead {
+        font-size: clamp(1.05rem, 1.8vw, 1.28rem);
+        color: var(--muted);
+        max-width: 64ch;
+        margin: 0 0 28px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+        margin: 28px 0 38px;
+      }
+      .panel {
+        padding: 22px;
+        background: var(--card);
+        border: 1px solid var(--line);
+      }
+      .panel h2 {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 12px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--amber);
+        margin: 0 0 10px;
+      }
+      .panel p, .panel li { color: var(--muted); font-size: 14.5px; margin: 0; }
+      .panel ul { padding-left: 18px; margin: 0; display: grid; gap: 6px; }
+      .tags { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+      .tag {
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 11.5px;
+        padding: 5px 10px;
+        border: 1px solid var(--line);
+        color: var(--ink);
+        background: rgba(255, 255, 255, 0.03);
+      }
+      .shots {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 16px;
+        margin-top: 14px;
+      }
+      figure {
+        margin: 0;
+        padding: 12px;
+        background: var(--card);
+        border: 1px solid var(--line);
+      }
+      figure img {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 4px;
+      }
+      figcaption {
+        margin-top: 10px;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 11.5px;
+        color: var(--dim);
+      }
+      .foot {
+        border-top: 1px solid var(--line);
+        padding: 28px clamp(20px, 5vw, 56px);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 12px;
+        font-family: 'IBM Plex Mono', monospace;
+        font-size: 12px;
+        color: var(--dim);
+      }
+      .foot a { color: var(--ink); text-decoration: none; }
+      @media (max-width: 780px) {
+        .grid, .shots { grid-template-columns: 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <a href="/" class="brand">AYUSH ARYA</a>
+      <nav class="top-actions" aria-label="Case study navigation">
+        <a href="/#territory" class="btn-outline">Interactive 3D Demo ↗</a>
+        <a href="https://github.com/Ayush-00-hui/Territory-Runner-Game" target="_blank" rel="noopener noreferrer" class="btn">GitHub Repository ↗</a>
+      </nav>
+    </header>
+
+    <main class="wrap">
+      <article>
+        <span class="kicker">Featured Case Study 01 · Spatial Gameplay &amp; Backend</span>
+        <h1>Territory Runner</h1>
+        <p class="lead">
+          Turn real-world runs into territory. Complete a GPS loop, claim an enclosed polygon, and compete against rival turf in real time.
+        </p>
+
+        <div class="grid">
+          <section class="panel">
+            <h2>Problem Statement</h2>
+            <p>
+              Standard fitness trackers only record passive 1D lines on a map. Territory Runner turns outdoor running into spatial gameplay — where closed GPS loops become defensible territory while resolving overlapping claims reliably on the server.
+            </p>
+          </section>
+
+          <section class="panel">
+            <h2>Core Workflow</h2>
+            <p>
+              Start a run on the Flutter mobile app → stream filtered GPS waypoints → return within the Snap-to-Close radius → Go backend and PostGIS compute polygon union and difference operations to award shielded turf.
+            </p>
+          </section>
+
+          <section class="panel">
+            <h2>System Architecture</h2>
+            <ul>
+              <li><strong>Flutter Client:</strong> Offline-first GPS tracking and Clipper2 optimistic polygon preview.</li>
+              <li><strong>Go API Server:</strong> Concurrent backend service and WebSocket intrusion notifications.</li>
+              <li><strong>PostgreSQL 16 + PostGIS 3.4:</strong> Authoritative <code>ST_Union</code>, <code>ST_Difference</code>, and transaction-scoped advisory locks preventing concurrent spatial race conditions.</li>
+              <li><strong>Anti-Cheat Pipeline:</strong> Kinematic checks paired with lightweight ML trajectory evaluation.</li>
+            </ul>
+          </section>
+
+          <section class="panel">
+            <h2>Verified Contribution &amp; Stack</h2>
+            <p>
+              Primary author and system architect (343 commits; collaborator: Prateek Singh Bisht, 12 commits) — built the Flutter spatial gameplay loop, Go server-authoritative geometry engine, and anti-cheat verification pipeline.
+            </p>
+            <div class="tags">
+              <span class="tag">Flutter</span>
+              <span class="tag">Dart</span>
+              <span class="tag">Go</span>
+              <span class="tag">PostgreSQL / PostGIS</span>
+              <span class="tag">PyTorch</span>
+              <span class="tag">LightGBM</span>
+            </div>
+          </section>
+        </div>
+
+        <section aria-labelledby="shots-title">
+          <span class="kicker" id="shots-title">Application Screens</span>
+          <div class="shots">
+            <figure>
+              <img src="/assets/territory/map_screen.png" alt="Territory Runner live GPS territory map and captured polygon overlay" width="1080" height="2424" loading="lazy" />
+              <figcaption>Live GPS territory map &amp; polygon capture</figcaption>
+            </figure>
+            <figure>
+              <img src="/assets/territory/live_run.png" alt="Territory Runner active run telemetry and loop closure HUD" width="1080" height="2424" loading="lazy" />
+              <figcaption>Active run HUD &amp; Snap-to-Close loop guidance</figcaption>
+            </figure>
+            <figure>
+              <img src="/assets/territory/home_screen.png" alt="Territory Runner home feed and season standings interface" width="1080" height="2424" loading="lazy" />
+              <figcaption>Daily Pulse overview &amp; territory feed</figcaption>
+            </figure>
+          </div>
+        </section>
+      </article>
+    </main>
+
+    <footer class="foot">
+      <span><a href="/">← Back to Ayush Arya Portfolio</a></span>
+      <span><a href="/projects/3d-ulpin">Next Case Study: 3D ULPIN →</a></span>
+    </footer>
+  </body>
+</html>

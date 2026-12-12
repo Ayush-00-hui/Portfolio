@@ -4,7 +4,7 @@
 
 Interactive 3D developer portfolio built with **TypeScript**, **Three.js**, **Blender**, and **Vite** — featuring **The Builder's Desk**, a sticky scroll-driven work exhibition, a stateful OLED companion robot, and a lazy-loaded credentials gallery.
 
-**[Visit Live Portfolio — ayusharya.online](https://ayusharya.online)**
+**[Visit Live Portfolio — www.ayusharya.online](https://www.ayusharya.online)**
 
 <p>
   <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
@@ -32,7 +32,7 @@ Instead of managing separate WebGL contexts per section, the application runs a 
 - **The Builder's Desk:** Custom Blender diorama (`builders_desk.glb`) featuring a dual-character setup (mini companion robot + Creeper figurine), illuminated mechanical keyboard, architect lamp, pointer parallax, and a live 3D monitor cycling previews of the featured projects. Clicking the monitor navigates directly to the active project chapter.
 
 <p align="center">
-  <img src="docs/media/hero-desk.png" alt="The Builder's Desk 3D workspace hero at ayusharya.online" width="840" />
+  <img src="docs/media/hero-desk.png" alt="The Builder's Desk 3D workspace hero at www.ayusharya.online" width="840" />
 </p>
 
 ### 2. Selected Work — Sticky Scroll Exhibition
@@ -122,9 +122,9 @@ PW_PREVIEW=1 npx playwright test   # PowerShell: $env:PW_PREVIEW='1'; npx playwr
 This repository is configured for zero-config static deployment on **Vercel** connected to `https://github.com/Ayush-00-hui/Portfolio` (`main` branch):
 
 1. Pushes to `main` trigger a Vercel build running `npm run build` (`tsc && vite build`), outputting static assets into `dist/`.
-2. `vite.config.ts` uses `base: '/'`, serving root domain assets cleanly for **https://ayusharya.online**.
+2. `vite.config.ts` uses `base: '/'`, serving root domain assets cleanly for **https://www.ayusharya.online**.
 3. `vercel.json` applies strict security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), immutable caching for `/assets/*`, cache directives for `/models/*`, `X-Robots-Tag: noindex, nofollow, noimageindex` on `/certificates/*`, and an SPA fallback rewrite that avoids masking missing static assets.
-4. `public/robots.txt`, `public/sitemap.xml`, `public/favicon.svg`, `public/og-image.png`, and `<link rel="canonical" href="https://ayusharya.online/" />` are bundled automatically at the site root.
+4. `public/robots.txt`, `public/sitemap.xml`, `public/favicon.svg`, `public/og-image.png`, standalone `/projects/territory-runner` & `/projects/3d-ulpin` pages, and `<link rel="canonical" href="https://www.ayusharya.online/" />` are bundled automatically.
 
 ---
 
@@ -153,5 +153,5 @@ This repository is configured for zero-config static deployment on **Vercel** co
 ---
 
 <p align="center">
-  Built by <strong>Ayush Arya</strong> · <a href="https://ayusharya.online">ayusharya.online</a> · <a href="https://github.com/Ayush-00-hui">GitHub</a> · <a href="https://linkedin.com/in/ayush-arya-0b7b89331">LinkedIn</a>
+  Built by <strong>Ayush Arya</strong> · <a href="https://www.ayusharya.online">www.ayusharya.online</a> · <a href="https://github.com/Ayush-00-hui">GitHub</a> · <a href="https://linkedin.com/in/ayush-arya-0b7b89331">LinkedIn</a>
 </p>

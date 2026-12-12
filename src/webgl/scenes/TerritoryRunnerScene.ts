@@ -173,6 +173,8 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
   private viewportAspect = 1.5;
   private pointerX = 0;
   private pointerY = 0;
+  private manualIx = 0;
+  private manualIz = 0;
 
   // Upgraded Blender Park Environment Groups & Materials
   private parkRoot: THREE.Object3D | null = null;
@@ -210,8 +212,9 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
   private phoneHalfHeight = 1.45;
   private phoneCenterYOffset = 0;
   private screenMat: THREE.MeshBasicMaterial | null = null;
-  private readonly screenTextures: Record<TerritoryPhoneScreen, THREE.Texture>;
-  private currentPhoneScreen: TerritoryPhoneScreen = 'home';
+  private readonly texLoader = new THREE.TextureLoader();
+  private readonly screenTextures: Partial<Record<TerritoryPhoneScreen, THREE.Texture>> = {};
+  private currentPhoneScreen: TerritoryPhoneScreen = 'map';
 
   // Route & Territory Polygons
   private readonly routeLine: THREE.Line;
@@ -285,17 +288,8 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
 
     this.setupLighting();
 
-    const loader = new THREE.TextureLoader();
-    this.screenTextures = {
-      home: this.tracker.trackTexture(loader.load('./assets/territory/home_screen.png')),
-      live: this.tracker.trackTexture(loader.load('./assets/territory/live_run.png')),
-      map: this.tracker.trackTexture(loader.load('./assets/territory/map_screen.png')),
-      tools: this.tracker.trackTexture(loader.load('./assets/territory/tools_sheet.png')),
-    };
-    Object.values(this.screenTextures).forEach((t) => {
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.flipY = false;
-    });
+    // Load lightweight default map WebP texture first; lazy-load remaining phone screens on demand
+    this.ensurePhoneTexture('map');
 
     // 1. Load Upgraded Blender Urban Park & Neighborhood GLB
     this.loadParkEnvironment();
@@ -445,7 +439,7 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
           prevMats.forEach((m) => m?.dispose());
           this.screenMat = this.tracker.trackMaterial(
             new THREE.MeshBasicMaterial({
-              map: this.screenTextures[this.currentPhoneScreen],
+              map: this.ensurePhoneTexture(this.currentPhoneScreen),
               transparent: true,
               opacity: 1,
             })
@@ -1225,12 +1219,37 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
     this.sim.startRun();
   }
 
+  public startManualDemo(): void {
+    this.scrollStoryProgress = 0;
+    this.storyMotionTimer = 0;
+    this.manualIx = 0;
+    this.manualIz = 0;
+    this.sim.startManualPlay();
+  }
+
+  public stopManualDemo(): void {
+    this.manualIx = 0;
+    this.manualIz = 0;
+    this.sim.stopManualPlay();
+  }
+
+  public setManualInput(ix: number, iz: number): void {
+    this.manualIx = ix;
+    this.manualIz = iz;
+  }
+
+  public isManualDemoActive(): boolean {
+    return this.sim.isManualPlayActive();
+  }
+
   public reset(): void {
     this.scrollStoryProgress = 0;
     this.storyMotionTimer = 0;
     this.storyActiveSpeed = 0;
     this.storyTurnRate = 0;
     this.storySnapActive = false;
+    this.manualIx = 0;
+    this.manualIz = 0;
     this.sim.reset();
     this.clearCapturedPolygonMesh();
     this.setPhoneScreen('home');
@@ -1248,15 +1267,43 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
     return res.areaSqM;
   }
 
+  private ensurePhoneTexture(mode: TerritoryPhoneScreen): THREE.Texture {
+    const existing = this.screenTextures[mode];
+    if (existing) return existing;
+    const urlMap: Record<TerritoryPhoneScreen, string> = {
+      home: './assets/territory/tex_home.webp',
+      live: './assets/territory/tex_live.webp',
+      map: './assets/territory/tex_map.webp',
+      tools: './assets/territory/tex_tools.webp',
+    };
+    const tex = this.tracker.trackTexture(
+      this.texLoader.load(urlMap[mode], (loaded) => {
+        if (this.currentPhoneScreen === mode && this.screenMat) {
+          this.screenMat.map = loaded;
+          this.screenMat.needsUpdate = true;
+        }
+      })
+    );
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.flipY = false;
+    this.screenTextures[mode] = tex;
+    return tex;
+  }
+
   public setPhoneScreen(mode: TerritoryPhoneScreen): void {
     this.currentPhoneScreen = mode;
+    const tex = this.ensurePhoneTexture(mode);
     if (this.screenMat) {
-      this.screenMat.map = this.screenTextures[mode];
+      this.screenMat.map = tex;
       this.screenMat.needsUpdate = true;
     }
   }
 
   public setViewMode(mode: TerritoryViewMode): void {
+    if (mode === 'phone') {
+      this.ensurePhoneTexture('home');
+      this.ensurePhoneTexture('live');
+    }
     if (this.viewMode !== mode) {
       this.viewMode = mode;
       this.viewSwitchBoostTimer = 0.75;
@@ -1379,8 +1426,20 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
     const safeDt = Math.min(dt, 0.05);
     const speedMult = reducedMotion ? 0.35 : 1.0;
 
-    // 1. Step manual simulation state machine
-    this.sim.step(safeDt * speedMult);
+    // 1. Step manual play OR automatic simulation state machine
+    if (this.sim.isManualPlayActive()) {
+      this.sim.stepManualMove(this.manualIx, this.manualIz, safeDt);
+      const mState = this.sim.getState();
+      this.runnerGroup.position.set(mState.runnerWorldPos[0], TRACK_SURFACE_Y, mState.runnerWorldPos[1]);
+      this.setRouteTrailPoints(mState.routeTrail);
+      if (mState.runnerSpeedWorld > 0.1) {
+        this.fadeToClip('Run', 0.15);
+      } else {
+        this.fadeToClip('Idle', 0.2);
+      }
+    } else {
+      this.sim.step(safeDt * speedMult);
+    }
     const state = this.sim.getState();
 
     const isManualReady = state.phase === 'READY';

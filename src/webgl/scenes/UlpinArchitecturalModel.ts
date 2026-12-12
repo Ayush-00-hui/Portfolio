@@ -12,6 +12,7 @@ export interface UlpinState {
   explode: number;
   selectedFloor: number | null;
   is2D: boolean;
+  isXRay: boolean;
   showUnderground: boolean;
   yaw: number;
 }
@@ -36,6 +37,7 @@ const DEFAULT_STATE: UlpinState = {
   explode: 0.2,
   selectedFloor: null,
   is2D: false,
+  isXRay: false,
   showUnderground: true,
   yaw: 0.45,
 };
@@ -126,6 +128,8 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
   private currentLookAt = new THREE.Vector3(0, 1.8, 0);
   private hasFittedOnce = false;
   private containerAspect = 16 / 10;
+  private readonly raycaster = new THREE.Raycaster();
+  private readonly pointerNdc = new THREE.Vector2();
 
   constructor() {
     this.setupLighting();
@@ -657,7 +661,8 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
       fg.position.y = lerp(startY, restY, floorEnt);
       fg.scale.y = Math.max(0.02, floorEnt);
 
-      const floorAlpha = smoothstep(0.0, 0.45, floorEnt) * exitSolidFade;
+      const floorAlpha =
+        smoothstep(0.0, 0.45, floorEnt) * exitSolidFade * (this.state.isXRay ? 0.22 : 1.0);
       fg.visible = floorAlpha > 0.01;
       this.setLayerOpacity(this.floorMatEntries[i], floorAlpha);
 
@@ -682,7 +687,8 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     const roofRestY = 0.08 + 4 * floorPitch - 0.1;
     this.roofGroup.position.y = lerp(0.55, roofRestY, roofEnt);
     this.roofGroup.scale.y = Math.max(0.02, roofEnt);
-    const roofAlpha = smoothstep(0.0, 0.45, roofEnt) * exitSolidFade;
+    const roofAlpha =
+      smoothstep(0.0, 0.45, roofEnt) * exitSolidFade * (this.state.isXRay ? 0.22 : 1.0);
     this.roofGroup.visible = roofAlpha > 0.01;
     this.setLayerOpacity(this.roofMatEntries, roofAlpha);
 
@@ -711,7 +717,8 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     // 5. Wireframe Architectural Construction Lines (active during ULPIN -> Robot exit)
     const wireIn = smoothstep(0.06, 0.28, ext);
     const wireOut = 1 - smoothstep(0.38, 0.68, ext);
-    const wireAlpha = ext > 0.005 ? wireIn * wireOut : 0;
+    const xrayWireAlpha = this.state.isXRay ? 0.42 : 0;
+    const wireAlpha = ext > 0.005 ? Math.max(xrayWireAlpha, wireIn * wireOut) : xrayWireAlpha;
     this.wireframeRoot.visible = wireAlpha > 0.01;
     if (this.wireframeRoot.visible) {
       this.fallbackWireGroup.visible = !this.glbLoaded;
@@ -763,6 +770,37 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     if (this.state.is2D === enabled) return;
     this.state.is2D = enabled;
     this.emitState();
+  }
+
+  public setXRay(enabled: boolean): void {
+    this.hasManualOverride = true;
+    this.storyProgress = 0;
+    if (this.state.isXRay === enabled) return;
+    this.state.isXRay = enabled;
+    this.applyTransitionVisuals();
+    this.emitState();
+  }
+
+  public handleClick(nx: number, ny: number): number | null {
+    this.pointerNdc.set(nx, ny);
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+
+    const unitHits = this.raycaster.intersectObjects(this.unitMeshes, false);
+    if (unitHits.length > 0) {
+      const idx = this.unitMeshes.indexOf(unitHits[0].object as THREE.Mesh);
+      if (idx >= 0) {
+        this.setSelectedFloor(this.state.selectedFloor === idx ? null : idx);
+        return this.state.selectedFloor;
+      }
+    }
+
+    for (let i = 0; i < this.floorGroups.length; i++) {
+      if (this.raycaster.intersectObject(this.floorGroups[i], true).length > 0) {
+        this.setSelectedFloor(this.state.selectedFloor === i ? null : i);
+        return this.state.selectedFloor;
+      }
+    }
+    return this.state.selectedFloor;
   }
 
   public setSelectedFloor(idx: number | null): void {

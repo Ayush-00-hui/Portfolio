@@ -221,12 +221,16 @@ function buildCaseStudyHtml(id: CaseStudyId): { title: string; html: string } {
       <h4 style="color:var(--amber);margin:14px 0 4px;">Technical Challenges</h4><p>${s.challenges}</p>
       <h4 style="color:var(--amber);margin:14px 0 4px;">Verified Contribution</h4><p>${s.contribution}</p>
       <p style="font-family:var(--font-mono);font-size:12px;">Technologies: ${s.technologies.join(' · ')}</p>
-      <a href="${s.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-solid sm" style="margin-top:10px;">Open Repository ↗</a>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
+        <a href="${s.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-solid sm">Open Repository ↗</a>
+        ${id === 'territory-runner' ? '<button type="button" class="btn-outline" id="open-anticheat-lab-btn">GPS Anti-Cheat ML Lab</button>' : ''}
+      </div>
     `,
   };
 }
 
 function init(): void {
+  (window as unknown as { __nexusBooted?: boolean }).__nexusBooted = true;
   renderStaticContent();
 
   const canvas = document.getElementById('nexus-canvas') as HTMLCanvasElement | null;
@@ -238,6 +242,8 @@ function init(): void {
 
   let emotionKnob: EmotionKnob | null = null;
   let engine: NexusEngine | null = null;
+  let exhibitionRef: WorkExhibitionController | null = null;
+  let openSandboxFn: (() => void) | null = null;
 
   if (canvas) {
     try {
@@ -281,6 +287,12 @@ function init(): void {
             history.pushState(null, '', hash);
           }
           nav?.scrollToSection(chapter, 'smooth');
+        },
+        onUnlockSandbox: () => {
+          openSandboxFn?.();
+        },
+        onSceneHydrated: () => {
+          exhibitionRef?.syncLazySceneHydration();
         },
       });
     } catch {
@@ -336,6 +348,7 @@ function init(): void {
     engine,
     onActiveProjectChange: (project) => nav?.setCurrentWorkChapter(project),
   });
+  exhibitionRef = exhibition;
 
   const lifecycle = new SectionLifecycle('main > [data-stage]');
   nav = new NavigationController(lifecycle, {
@@ -440,10 +453,57 @@ function init(): void {
     nav?.setPlainView(next);
   });
 
+  const gfxBtn = document.getElementById('gfx-quality-btn');
+  const gfxOrder: Array<'auto' | 'high' | 'low'> = ['auto', 'high', 'low'];
+  gfxBtn?.addEventListener('click', () => {
+    if (!engine) return;
+    const cur = engine.getGraphicsQuality();
+    const next = gfxOrder[(gfxOrder.indexOf(cur) + 1) % gfxOrder.length];
+    engine.setGraphicsQuality(next);
+    const label = next.charAt(0).toUpperCase() + next.slice(1);
+    gfxBtn.textContent = `Graphics: ${label}`;
+  });
+
   // Territory Runner Controls (driven by TerritorySimulation state)
   const terrLabelEl = document.getElementById('terr-stage-label');
   const terrAreaEl = document.getElementById('terr-area');
   const terrStartBtn = document.getElementById('terr-start-btn');
+  const terrPlayBtn = document.getElementById('terr-play-btn');
+  const terrPlayPad = document.getElementById('terr-play-pad');
+  const heldKeys = new Set<string>();
+  const syncManualKeys = () => {
+    let ix = 0;
+    let iz = 0;
+    if (heldKeys.has('KeyW') || heldKeys.has('ArrowUp')) iz -= 1;
+    if (heldKeys.has('KeyS') || heldKeys.has('ArrowDown')) iz += 1;
+    if (heldKeys.has('KeyA') || heldKeys.has('ArrowLeft')) ix -= 1;
+    if (heldKeys.has('KeyD') || heldKeys.has('ArrowRight')) ix += 1;
+    engine?.setTerritoryManualInput(ix, iz);
+  };
+  const onTerrKeyDown = (e: KeyboardEvent) => {
+    if (!engine?.isTerritoryManualActive()) return;
+    if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) {
+      e.preventDefault();
+      heldKeys.add(e.code);
+      syncManualKeys();
+    }
+  };
+  const onTerrKeyUp = (e: KeyboardEvent) => {
+    if (heldKeys.delete(e.code)) {
+      syncManualKeys();
+    }
+  };
+  window.addEventListener('keydown', onTerrKeyDown);
+  window.addEventListener('keyup', onTerrKeyUp);
+  document.querySelectorAll<HTMLButtonElement>('[data-dpad]').forEach((btn) => {
+    const [dx, dz] = (btn.getAttribute('data-dpad') || '0,0').split(',').map(Number);
+    const press = () => engine?.setTerritoryManualInput(dx, dz);
+    const release = () => engine?.setTerritoryManualInput(0, 0);
+    btn.addEventListener('pointerdown', press);
+    btn.addEventListener('pointerup', release);
+    btn.addEventListener('pointerleave', release);
+    btn.addEventListener('pointercancel', release);
+  });
   setupTerritoryDraw(engine);
 
   engine?.subscribeTerritory((state) => {
@@ -467,9 +527,26 @@ function init(): void {
             ? 'Start Run'
             : 'Running...';
     }
+    if (terrPlayBtn) {
+      terrPlayBtn.classList.toggle('active', state.manualPlayActive);
+      terrPlayBtn.textContent = state.manualPlayActive ? 'Exit Play' : 'Play Demo';
+    }
+    if (terrPlayPad) {
+      terrPlayPad.hidden = !state.manualPlayActive;
+    }
+    if (!state.manualPlayActive && heldKeys.size > 0) {
+      heldKeys.clear();
+    }
   });
 
   terrStartBtn?.addEventListener('click', () => engine?.startTerritoryDemo());
+  terrPlayBtn?.addEventListener('click', () => {
+    if (engine?.isTerritoryManualActive()) {
+      engine.stopTerritoryManualDemo();
+    } else {
+      engine?.startTerritoryManualDemo();
+    }
+  });
 
   const viewModes: TerritoryViewMode[] = ['overview', 'runner', 'topdown', 'phone'];
   const viewLabels: Record<TerritoryViewMode, string> = {
@@ -499,12 +576,27 @@ function init(): void {
   const explodeInput = document.getElementById('ulpin-explode') as HTMLInputElement | null;
   const ulpin2dBtn = document.getElementById('ulpin-2d-btn');
   const ulpinUgBtn = document.getElementById('ulpin-ug-btn');
+  const ulpinXrayBtn = document.getElementById('ulpin-xray-btn');
+  const ulpinUnitNote = document.getElementById('ulpin-unit-note');
   const ulpinFloorBtns = document.querySelectorAll<HTMLElement>('[data-ulpin-floor]');
+  const floorLabelMap = [
+    'Ground Level (Illustrative): Commercial Lobby · 240 m² parcel strata',
+    'Floor 1 (Illustrative): Residential Unit 101 · North-East Volumetric Wing',
+    'Floor 2 (Illustrative): Residential Unit 202 · Cantilever Terrace Strata',
+    'Penthouse (Illustrative): Top Terrace Slab · Solar & Structural Core',
+  ];
 
   engine?.subscribeUlpin((st) => {
     if (explodeInput) explodeInput.value = String(st.explode);
     ulpin2dBtn?.classList.toggle('active', st.is2D);
     ulpinUgBtn?.classList.toggle('active', st.showUnderground);
+    ulpinXrayBtn?.classList.toggle('active', st.isXRay);
+    if (ulpinUnitNote) {
+      ulpinUnitNote.textContent =
+        st.selectedFloor !== null && floorLabelMap[st.selectedFloor]
+          ? floorLabelMap[st.selectedFloor]
+          : 'Illustrative sample twin · Click any floor or unit';
+    }
     ulpinFloorBtns.forEach((btn) => {
       const v = btn.getAttribute('data-ulpin-floor');
       const active =
@@ -524,12 +616,16 @@ function init(): void {
     });
   });
   ulpin2dBtn?.addEventListener('click', () => {
-    const cur = engine?.getUlpinState().is2D ?? false;
+    const cur = engine?.getUlpinState()?.is2D ?? false;
     engine?.setUlpin2D(!cur);
   });
   ulpinUgBtn?.addEventListener('click', () => {
-    const cur = engine?.getUlpinState().showUnderground ?? true;
+    const cur = engine?.getUlpinState()?.showUnderground ?? true;
     engine?.setUlpinUnderground(!cur);
+  });
+  ulpinXrayBtn?.addEventListener('click', () => {
+    const cur = engine?.getUlpinState()?.isXRay ?? false;
+    engine?.setUlpinXRay(!cur);
   });
   document.getElementById('ulpin-rot-btn')?.addEventListener('click', () => {
     engine?.rotateUlpin(Math.PI / 4);
@@ -592,16 +688,21 @@ function init(): void {
 
   // Glass Display Case Easter Egg
   const sbHud = document.getElementById('sandbox-hud');
-  document.getElementById('open-sandbox-btn')?.addEventListener('click', () => {
+  const openSandbox = () => {
     lifecycle.setOverrideStage('sandbox');
     document.body.classList.add('sandbox-mode');
     if (sbHud) sbHud.hidden = false;
     window.dispatchEvent(new Event('resize'));
-  });
+  };
+  openSandboxFn = openSandbox;
+  document.getElementById('open-sandbox-btn')?.addEventListener('click', openSandbox);
   document.getElementById('exit-sandbox-btn')?.addEventListener('click', () => {
     lifecycle.setOverrideStage(null);
     document.body.classList.remove('sandbox-mode');
     if (sbHud) sbHud.hidden = true;
+  });
+  document.getElementById('replay-intro-btn')?.addEventListener('click', () => {
+    window.location.href = `${window.location.origin}${window.location.pathname}`;
   });
   document.getElementById('sb-add-btn')?.addEventListener('click', () => engine?.sandboxAdd());
   document.getElementById('sb-rem-btn')?.addEventListener('click', () => engine?.sandboxRemove());
@@ -700,8 +801,89 @@ function init(): void {
     }
   }
 
+  let paletteInstance: import('./ui/CommandPalette').CommandPalette | null = null;
+  const openAntiCheatLab = async () => {
+    openModal('TERRITORY RUNNER · GPS ANTI-CHEAT ML LAB', '<p style="color:var(--ink-muted)">Loading evaluated trajectory model...</p>');
+    const mod = await import('./ml/antiCheatLab');
+    if (titleEl) titleEl.textContent = 'TERRITORY RUNNER · GPS ANTI-CHEAT ML LAB';
+    if (bodyEl) {
+      bodyEl.innerHTML = mod.buildAntiCheatLabHtml();
+      mod.mountAntiCheatLab(bodyEl);
+    }
+  };
+
+  const openCommandPalette = async (triggerEl?: HTMLElement | null) => {
+    if (!paletteInstance) {
+      const { CommandPalette } = await import('./ui/CommandPalette');
+      paletteInstance = new CommandPalette({
+        navigateSection: (secId) => {
+          nav?.scrollToSection(secId, 'smooth');
+        },
+        openCaseStudy: (id) => {
+          nav?.openCaseStudy(id);
+        },
+        openResume: () => {
+          document.getElementById('open-resume-btn')?.click();
+        },
+        openAntiCheatLab: () => {
+          void openAntiCheatLab();
+        },
+        openSandbox: () => {
+          openSandboxFn?.();
+        },
+        togglePlainView: () => {
+          const next = !document.body.classList.contains('plain-view');
+          nav?.setPlainView(next);
+        },
+        cycleGfxQuality: () => {
+          document.getElementById('gfx-quality-btn')?.click();
+        },
+        replayIntro: () => {
+          document.getElementById('replay-intro-btn')?.click();
+        },
+      });
+    }
+    paletteInstance.toggle(triggerEl);
+  };
+
+  const onPaletteShortcut = (e: KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+      e.preventDefault();
+      void openCommandPalette(document.getElementById('cmd-palette-btn'));
+    }
+  };
+  window.addEventListener('keydown', onPaletteShortcut);
+  document.getElementById('cmd-palette-btn')?.addEventListener('click', (e) => {
+    void openCommandPalette(e.currentTarget as HTMLElement);
+  });
+  document.getElementById('mobile-cmd-btn')?.addEventListener('click', () => {
+    if (drawer) drawer.hidden = true;
+    menuBtn?.setAttribute('aria-expanded', 'false');
+    void openCommandPalette(menuBtn);
+  });
+  document.addEventListener('click', (e) => {
+    const labBtn = (e.target as HTMLElement).closest('#open-anticheat-lab-btn');
+    if (labBtn) {
+      void openAntiCheatLab();
+    }
+  });
+
+  const onHashIntroSkip = () => {
+    const h = window.location.hash;
+    if (h && h !== '#hero' && engine && !engine.getIntroController().isComplete()) {
+      engine.skipIntro();
+      skipBtn?.classList.add('hidden');
+    }
+  };
+  window.addEventListener('hashchange', onHashIntroSkip);
+
   window.addEventListener('beforeunload', () => {
     window.removeEventListener('scroll', syncHeroScrollCamera);
+    window.removeEventListener('keydown', onTerrKeyDown);
+    window.removeEventListener('keyup', onTerrKeyUp);
+    window.removeEventListener('keydown', onPaletteShortcut);
+    window.removeEventListener('hashchange', onHashIntroSkip);
+    paletteInstance?.dispose();
     contactBg?.dispose();
     if (certViewerLoaded) {
       import('./ui/CertificateViewer').then((m) => m.disposeCertificateViewer()).catch(() => {});
