@@ -3,11 +3,62 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ayush Arya — AI/ML Engineering &amp; Applied Software</title>
     <meta
       name="description"
-      content="Ayush Arya — AI/ML Engineering, Software Development, Automation. Featuring Territory Runner, 3D ULPIN, and an upcoming companion robotics project."
+      content="Ayush Arya — AI/ML Engineering, Software Development, and Automation. Featuring Territory Runner, 3D ULPIN, and Companion Robotics Concept."
     />
-    <title>Ayush Arya — Portfolio</title>
+    <meta name="author" content="Ayush Arya" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#0b0c10" />
+    <link rel="canonical" href="https://ayusharya.online/" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+    <!-- Open Graph -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://ayusharya.online/" />
+    <meta property="og:site_name" content="Ayush Arya" />
+    <meta property="og:title" content="Ayush Arya — AI/ML Engineering &amp; Applied Software" />
+    <meta
+      property="og:description"
+      content="Building intelligent systems, spatial applications, and practical software. Featuring Territory Runner, 3D ULPIN, and Companion Robotics Concept."
+    />
+    <meta property="og:image" content="https://ayusharya.online/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Ayush Arya — AI/ML Engineering, Software Development, and Automation Portfolio" />
+
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://ayusharya.online/" />
+    <meta name="twitter:title" content="Ayush Arya — AI/ML Engineering &amp; Applied Software" />
+    <meta
+      name="twitter:description"
+      content="Building intelligent systems, spatial applications, and practical software. Featuring Territory Runner, 3D ULPIN, and Companion Robotics Concept."
+    />
+    <meta name="twitter:image" content="https://ayusharya.online/og-image.png" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "Person",
+        "name": "Ayush Arya",
+        "url": "https://ayusharya.online",
+        "jobTitle": "AI/ML Engineering, Software Development, Automation",
+        "sameAs": [
+          "https://github.com/Ayush-00-hui",
+          "https://linkedin.com/in/ayush-arya-0b7b89331"
+        ]
+      }
+    </script>
+    <script>
+      if (
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+        (!window.location.hash || window.location.hash === '#hero')
+      ) {
+        document.documentElement.classList.add('intro-pending');
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -79,12 +130,8 @@
             <div
               class="stage-viewport hero-artwork-viewport"
               id="hero-artwork-viewport"
-              aria-label="Generative spatial artwork connecting voxel fragments to GPS contours and architectural planes"
+              aria-label="The Builder's Desk interactive 3D workspace showing project previews"
             ></div>
-            <div class="hero-artwork-caption">
-              <span>FIG 00 // SPATIAL CONVERGENCE</span>
-              <strong>VOXEL → TOPOGRAPHY → ARCHITECTURE</strong>
-            </div>
           </div>
         </div>
 
@@ -278,8 +325,6 @@
                   </p>
                 </div>
 
-                <div class="speech-bubble" id="robot-bubble" aria-live="polite" aria-atomic="true" hidden></div>
-
                 <div class="chapter-controls" data-chapter-controls="robot">
                   <div class="robot-actions">
                     <button type="button" class="btn-solid sm" id="robot-poke-btn">Poke Me</button>
@@ -288,11 +333,14 @@
                   <div id="robot-knob-mount" class="emotion-knob-mount"></div>
                 </div>
 
-                <div
-                  class="stage-viewport chapter-mobile-viewport"
-                  id="robot-mobile-viewport"
-                  aria-label="Companion Robot 3D Concept"
-                ></div>
+                <div class="robot-mobile-viewport-wrap">
+                  <div class="robot-mobile-bubble-slot" id="robot-mobile-bubble-slot"></div>
+                  <div
+                    class="stage-viewport chapter-mobile-viewport"
+                    id="robot-mobile-viewport"
+                    aria-label="Companion Robot 3D Concept"
+                  ></div>
+                </div>
               </article>
             </div>
 
@@ -303,6 +351,9 @@
                 id="work-stage-viewport"
                 aria-label="Selected Work Interactive 3D Stage"
               ></div>
+              <div class="robot-stage-bubble-slot" id="robot-stage-bubble-slot">
+                <div class="speech-bubble" id="robot-bubble" aria-live="polite" aria-atomic="true" hidden></div>
+              </div>
               <div class="work-stage-caption" id="work-stage-caption" aria-live="polite">
                 <span>STAGE 01 // TERRITORY RUNNER</span>
               </div>
@@ -343,31 +394,88 @@
         </div>
       </section>
 
-      <!-- 05: EXPERIENCE & SKILLS -->
+      <!-- 05: EXPERIENCE TIMELINE & SKILLS -->
       <section id="experience" class="section-clean" data-stage="experience" aria-label="Experience and Skills">
         <div class="clean-wrap">
-          <span class="sec-kicker">EXPERIENCE &amp; SKILLS</span>
-          <h2 class="clean-title">Background &amp; Credentials</h2>
-          <div class="exp-list" id="exp-list"></div>
-          <div class="skills-grid" id="skills-grid"></div>
-          <div class="certs-stack" id="certs-stack"></div>
+          <span class="sec-kicker">EXPERIENCE &amp; ENGINEERING</span>
+          <h2 class="clean-title">Professional Timeline</h2>
+          <div class="exp-timeline" id="exp-list"></div>
+
+          <div class="skills-band">
+            <span class="sec-kicker">TECHNICAL CAPABILITIES</span>
+            <h3 class="skills-heading">Stack &amp; Applied Systems</h3>
+            <div class="skills-grid" id="skills-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 05B: CREDENTIALS & ACHIEVEMENTS -->
+      <section id="credentials" class="section-clean section-credentials" data-stage="credentials" aria-label="Credentials and Achievements">
+        <div class="clean-wrap">
+          <div class="cred-band-head">
+            <div>
+              <span class="sec-kicker emerald">CREDENTIALS &amp; ACHIEVEMENTS</span>
+              <h2 class="clean-title cred-headline">Beyond the code.</h2>
+              <p class="cred-subtitle">Learning, building and competing.</p>
+            </div>
+            <p class="cred-band-note">Originals load on demand when you click View Certificate.</p>
+          </div>
+          <div class="cred-grid" id="cred-grid"></div>
         </div>
       </section>
 
       <!-- 06: CONTACT -->
       <footer id="contact" class="section-clean section-footer" data-stage="contact" aria-label="Contact">
-        <div class="clean-wrap">
-          <span class="sec-kicker">CONTACT</span>
-          <h2 class="footer-title">Let's build something together.</h2>
-          <div class="hero-cta">
-            <a href="mailto:ayusharya.25a@gmail.com" class="btn-solid">ayusharya.25a@gmail.com ↗</a>
+        <div class="clean-wrap footer-stage">
+          <canvas id="contact-voxel-canvas" class="contact-voxel-canvas" width="900" height="340" aria-hidden="true"></canvas>
+          <div class="footer-top">
+            <div class="footer-eyebrow-row">
+              <span class="sec-kicker">CONTACT</span>
+              <span class="footer-availability"><span class="avail-dot" aria-hidden="true"></span>OPEN TO ROLES &amp; COLLABORATION · DELHI, IN</span>
+            </div>
+            <h2 class="footer-title">
+              LET'S BUILD SOMETHING <span class="footer-accent">TOGETHER.</span>
+            </h2>
+            <p class="footer-lead">
+              Building intelligent ML systems, spatial applications, and pragmatic full-stack software. Reach out directly for engineering roles, research, or ambitious collaborations.
+            </p>
+          </div>
+
+          <div class="footer-cta-row hero-cta">
+            <a href="mailto:ayusharya.25a@gmail.com" class="btn-solid footer-primary-cta">Email Me · ayusharya.25a@gmail.com ↗</a>
             <button type="button" class="btn-outline" id="copy-email-btn">Copy Email</button>
             <button type="button" class="btn-outline" id="footer-resume-btn">View Résumé</button>
           </div>
+
           <div class="contact-links">
-            <a href="https://github.com/Ayush-00-hui" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
-            <a href="https://linkedin.com/in/ayush-arya-0b7b89331" target="_blank" rel="noopener noreferrer">LinkedIn ↗</a>
-            <a href="https://discord.com/users/743835311792062495" target="_blank" rel="noopener noreferrer">Discord ↗</a>
+            <a href="https://github.com/Ayush-00-hui" target="_blank" rel="noopener noreferrer" class="contact-card">
+              <span class="contact-card-label">GITHUB</span>
+              <strong class="contact-card-val">@Ayush-00-hui ↗</strong>
+            </a>
+            <a href="https://linkedin.com/in/ayush-arya-0b7b89331" target="_blank" rel="noopener noreferrer" class="contact-card">
+              <span class="contact-card-label">LINKEDIN</span>
+              <strong class="contact-card-val">Ayush Arya ↗</strong>
+            </a>
+            <a href="https://discord.com/users/743835311792062495" target="_blank" rel="noopener noreferrer" class="contact-card">
+              <span class="contact-card-label">DISCORD</span>
+              <strong class="contact-card-val">Direct Connect ↗</strong>
+            </a>
+          </div>
+
+          <div class="footer-colophon">
+            <span>© 2026 AYUSH ARYA</span>
+            <span class="farewell-tag">
+              <svg width="14" height="14" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges">
+                <rect width="8" height="8" fill="#2f855a"/>
+                <rect x="1" y="2" width="2" height="2" fill="#0b0c10"/>
+                <rect x="5" y="2" width="2" height="2" fill="#0b0c10"/>
+                <rect x="3" y="4" width="2" height="1" fill="#0b0c10"/>
+                <rect x="2" y="5" width="4" height="2" fill="#0b0c10"/>
+                <rect x="2" y="7" width="1" height="1" fill="#0b0c10"/>
+                <rect x="5" y="7" width="1" height="1" fill="#0b0c10"/>
+              </svg>
+              THANKS FOR EXPLORING · SAY HI
+            </span>
           </div>
         </div>
       </footer>

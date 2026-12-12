@@ -2,3 +2,12 @@ node_modules
 dist
 .DS_Store
 *.local
+.env
+.env.*
+!.env.example
+/certificates/
+docs/swarm-review/release-v2/playwright-report/
+docs/swarm-review/release-v2/test-artifacts/
+*.webm
+playwright-report/
+test-results/

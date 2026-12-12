@@ -1,11 +1,12 @@
 import './styles/main.css';
 import {
   CASE_STUDIES,
-  CERTIFICATIONS,
   EXPERIENCE,
   IDENTITY,
   TECHNICAL_SKILLS,
+  type SkillCategory,
 } from './data/theOtherSideData';
+import { CREDENTIALS, type CredentialCategory } from './data/credentials';
 import { SectionLifecycle } from './core/SectionLifecycle';
 import {
   NavigationController,
@@ -16,25 +17,59 @@ import { PlaylistPlayer } from './services/PlaylistPlayer';
 import { CatVibeCanvas } from './ui/CatVibeCanvas';
 import { EmotionKnob } from './ui/EmotionKnob';
 import { RobotWarningOverlay } from './ui/RobotWarningOverlay';
+import { VoxelContactBg } from './ui/VoxelContactBg';
 import { NexusEngine } from './webgl/NexusEngine';
 import type { WorkChapterId } from './webgl/core/types';
 import type { TerritoryViewMode } from './webgl/scenes/TerritoryRunnerScene';
 import type { RobotExpression } from './webgl/scenes/CompanionRobot';
 
+const SKILL_ICONS: Record<SkillCategory['icon'], string> = {
+  code: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
+  brain: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17m10-10 2.1-2.1"/></svg>',
+  layers: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>',
+  cube: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
+  server: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="1"/><rect x="2" y="14" width="20" height="7" rx="1"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>',
+  database: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>',
+};
+
+const CRED_ICONS: Record<CredentialCategory, string> = {
+  competition:
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+  hackathon:
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
+  certification:
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
+  training:
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="7 10 10 13 7 16"/><line x1="12" y1="16" x2="17" y2="16"/></svg>',
+  course:
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
+};
+
 function renderStaticContent(): void {
   const expList = document.getElementById('exp-list');
   if (expList) {
     expList.innerHTML = EXPERIENCE.map(
-      (e) => `
-      <div class="exp-row">
-        <div class="exp-period">${e.period}</div>
-        <div>
-          <h3 class="exp-role">${e.role}</h3>
-          <div class="exp-org">${e.organization} · ${e.location}</div>
-          <p class="exp-sum">${e.summary}</p>
-          ${e.highlight ? `<span class="exp-hl">${e.highlight}</span>` : ''}
+      (e, i) => `
+      <article class="timeline-item${i === 0 ? ' is-current' : ''}">
+        <div class="timeline-rail" aria-hidden="true">
+          <span class="timeline-node"></span>
+          <span class="timeline-stem"></span>
         </div>
-      </div>`
+        <div class="timeline-card">
+          <div class="timeline-meta">
+            <span class="timeline-period">${e.period}</span>
+            <span class="timeline-org">${e.organization} · ${e.location}</span>
+          </div>
+          <h3 class="timeline-role">${e.role}</h3>
+          <p class="timeline-sum">${e.summary}</p>
+          <div class="timeline-foot">
+            <div class="timeline-tags">
+              ${e.highlight ? `<span class="exp-hl">${e.highlight}</span>` : ''}
+              ${e.technologies.map((t) => `<span class="tech-tag">${t}</span>`).join('')}
+            </div>
+          </div>
+        </div>
+      </article>`
     ).join('');
   }
 
@@ -43,17 +78,56 @@ function renderStaticContent(): void {
     skillsGrid.innerHTML = TECHNICAL_SKILLS.map(
       (s) => `
       <div class="skill-col">
-        <h4>${s.group}</h4>
-        <p>${s.items.join(' · ')}</p>
+        <div class="skill-col-head">
+          <span class="skill-icon">${SKILL_ICONS[s.icon]}</span>
+          <h4>${s.group}</h4>
+        </div>
+        <p class="skill-items">${s.items.join(' · ')}</p>
+        ${s.projectLink ? `<a href="${s.projectLink.href}" class="skill-link">${s.projectLink.label} →</a>` : ''}
       </div>`
     ).join('');
   }
 
-  const certsStack = document.getElementById('certs-stack');
-  if (certsStack) {
-    certsStack.innerHTML = CERTIFICATIONS.map(
-      (c) => `<div class="cert-row">◆ ${c}</div>`
-    ).join('');
+  const credGrid = document.getElementById('cred-grid');
+  if (credGrid) {
+    credGrid.innerHTML = CREDENTIALS.map((c, idx) => {
+      const tierClass =
+        c.accent === 'gold'
+          ? ' is-featured is-gold'
+          : c.accent === 'featured'
+            ? ' is-featured'
+            : '';
+      const achievementBadge = c.achievement
+        ? `<span class="cred-achievement" data-accent="${c.accent}">${c.achievement}</span>`
+        : '';
+      const metaRows = [
+        c.trainingPeriod ? `<span>Training period: ${c.trainingPeriod}</span>` : '',
+        `<span>${c.dateLabel ?? 'Issued'}: ${c.issuedAt}</span>`,
+        c.expiresAt ? `<span>Valid until: ${c.expiresAt}</span>` : '',
+        c.redactedNotice ? `<span class="cred-redacted-note">${c.redactedNotice}</span>` : '',
+      ]
+        .filter(Boolean)
+        .join('');
+      return `
+      <article class="cred-card${tierClass}" style="--stagger-i: ${idx};" data-cred-id="${c.id}">
+        <div class="cred-card-top">
+          <span class="cred-cat" data-cat="${c.category}">
+            <span class="cred-cat-icon">${CRED_ICONS[c.category]}</span>
+            <span>${c.categoryLabel}</span>
+          </span>
+          ${achievementBadge}
+        </div>
+        <h3 class="cred-title">${c.title}</h3>
+        <div class="cred-org">${c.organization}</div>
+        <div class="cred-meta-list">${metaRows}</div>
+        <div class="cred-actions">
+          <button type="button" class="btn-solid sm cert-trigger-btn" data-view-cert="${c.id}">
+            <span>View Certificate</span>
+            <span class="cred-btn-arrow" aria-hidden="true">→</span>
+          </button>
+        </div>
+      </article>`;
+    }).join('');
   }
 }
 
@@ -169,20 +243,31 @@ function init(): void {
     try {
       engine = new NexusEngine(canvas, {
         onIntroComplete: () => {
+          document.documentElement.classList.remove('intro-pending');
+          document.body.classList.remove('intro-active');
           document.body.classList.add('intro-revealed');
           skipBtn?.classList.add('hidden');
         },
         onRobotBubble: (msg) => {
           if (!robotBubble) return;
           if (msg) {
-            const isWarning = msg.toUpperCase().includes('STOP IT BROOO');
-            robotBubble.setAttribute('aria-live', isWarning ? 'off' : 'polite');
+            const isWarning =
+              msg.toUpperCase().includes('STOP IT BROOO') ||
+              msg.toLowerCase().includes('warning');
+            robotBubble.setAttribute('aria-live', msg.toUpperCase().includes('STOP IT BROOO') ? 'off' : 'polite');
+            robotBubble.classList.toggle('is-warning', isWarning);
             robotBubble.textContent = msg;
             robotBubble.hidden = false;
           } else {
             robotBubble.setAttribute('aria-live', 'polite');
+            robotBubble.classList.remove('is-warning');
             robotBubble.hidden = true;
           }
+        },
+        onRobotBubblePosition: ({ xPct, yPct }) => {
+          if (!robotBubble) return;
+          robotBubble.style.setProperty('--bubble-x', `${xPct.toFixed(2)}%`);
+          robotBubble.style.setProperty('--bubble-y', `${yPct.toFixed(2)}%`);
         },
         onRobotExpressionChange: (exp) => {
           emotionKnob?.setValue(exp, false);
@@ -190,8 +275,17 @@ function init(): void {
         onRobotWarning: () => {
           robotWarning.trigger(2000);
         },
+        onDeskSelectProject: (chapter) => {
+          const hash = `#${chapter}`;
+          if (window.location.hash !== hash) {
+            history.pushState(null, '', hash);
+          }
+          nav?.scrollToSection(chapter, 'smooth');
+        },
       });
     } catch {
+      document.documentElement.classList.remove('intro-pending');
+      document.body.classList.remove('intro-active');
       document.body.classList.add('plain-view');
       skipBtn?.classList.add('hidden');
     }
@@ -200,15 +294,26 @@ function init(): void {
   // Mount Intro Overlay & subscribe to state for Skip button / hero reveal
   if (engine) {
     const intro = engine.getIntroController();
+    if (!intro.isComplete() && !reducedMotion) {
+      document.documentElement.classList.add('intro-pending');
+      document.body.classList.add('intro-active');
+    } else {
+      document.documentElement.classList.remove('intro-pending');
+      document.body.classList.add('intro-revealed');
+      skipBtn?.classList.add('hidden');
+    }
     intro.mountOverlay(document.body);
     intro.subscribe((snap) => {
       if (snap.state === 'COMPLETE' || snap.state === 'REVEAL') {
+        document.documentElement.classList.remove('intro-pending');
+        document.body.classList.remove('intro-active');
         document.body.classList.add('intro-revealed');
-      }
-      if (snap.state === 'COMPLETE') {
         skipBtn?.classList.add('hidden');
       }
     });
+  } else {
+    document.documentElement.classList.remove('intro-pending');
+    document.body.classList.add('intro-revealed');
   }
 
   // Modal helpers + Deterministic Navigation, Section Lifecycle & Sticky Work Exhibition
@@ -282,11 +387,26 @@ function init(): void {
     }
   });
 
-  document.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-open-study]');
+  let certViewerLoaded = false;
+
+  document.addEventListener('click', async (e) => {
+    const target = e.target as HTMLElement;
+    const btn = target.closest<HTMLElement>('[data-open-study]');
     const id = btn?.getAttribute('data-open-study') as CaseStudyId | null;
     if (id && CASE_STUDIES[id]) {
       nav?.openCaseStudy(id);
+      return;
+    }
+
+    const certBtn = target.closest<HTMLElement>('[data-view-cert]');
+    const certId = certBtn?.getAttribute('data-view-cert');
+    if (certId) {
+      const cred = CREDENTIALS.find((c) => c.id === certId);
+      if (cred?.assetUrl) {
+        certViewerLoaded = true;
+        const { getCertificateViewer } = await import('./ui/CertificateViewer');
+        await getCertificateViewer().open(cred, certBtn);
+      }
     }
   });
 
@@ -297,8 +417,8 @@ function init(): void {
       <p><strong>${IDENTITY.heroRole}</strong><br/>Delhi, India · B.Tech CSE (AI &amp; ML), PIET (Expected 2028)</p>
       <h4 style="color:var(--amber);margin:14px 0 6px;">Experience</h4>
       ${EXPERIENCE.map((e) => `<p><strong>${e.role}</strong> — ${e.organization} (${e.period})<br/>${e.summary}</p>`).join('')}
-      <h4 style="color:var(--amber);margin:14px 0 6px;">Certifications</h4>
-      ${CERTIFICATIONS.map((c) => `<p>◆ ${c}</p>`).join('')}
+      <h4 style="color:var(--amber);margin:14px 0 6px;">Credentials &amp; Achievements</h4>
+      ${CREDENTIALS.map((c) => `<p>◆ <strong>${c.title}</strong> — ${c.organization} (${c.achievement ? `${c.achievement}, ` : ''}${c.issuedAt})</p>`).join('')}
       <div style="display:flex;gap:10px;margin-top:14px;">
         <a href="${IDENTITY.github}" target="_blank" rel="noopener noreferrer" class="btn-solid sm">GitHub ↗</a>
         <a href="${IDENTITY.linkedin}" target="_blank" rel="noopener noreferrer" class="btn-outline">LinkedIn ↗</a>
@@ -518,7 +638,74 @@ function init(): void {
     }
   });
 
+  // Hero Builder's Desk subtle camera focus dolly as visitor scrolls toward Selected Work
+  const heroSectionEl = document.getElementById('hero');
+  const syncHeroScrollCamera = () => {
+    if (!engine || !heroSectionEl) return;
+    const rect = heroSectionEl.getBoundingClientRect();
+    const h = Math.max(1, rect.height);
+    const t = Math.min(1, Math.max(0, -rect.top / (h * 0.72)));
+    engine.setHeroScrollTransition(t);
+  };
+  window.addEventListener('scroll', syncHeroScrollCamera, { passive: true });
+
+  // Contact voxel-to-envelope constellation canvas
+  const contactCanvas = document.getElementById('contact-voxel-canvas') as HTMLCanvasElement | null;
+  const contactBg = contactCanvas ? new VoxelContactBg(contactCanvas) : null;
+
+  // Smooth scroll-triggered section entrance for calm editorial sections
+  const revealTargets = Array.from(
+    document.querySelectorAll<HTMLElement>('#who-i-am, #after-hours, #experience, #credentials, #contact')
+  );
+  if (!reducedMotion && 'IntersectionObserver' in window) {
+    const revealObs = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-inview');
+            revealObs.unobserve(entry.target);
+          }
+        }
+      },
+      { threshold: 0.02, rootMargin: '0px 0px 80px 0px' }
+    );
+    revealTargets.forEach((el) => {
+      el.classList.add('reveal-section');
+      revealObs.observe(el);
+    });
+  } else {
+    revealTargets.forEach((el) => el.classList.add('reveal-section', 'is-inview'));
+  }
+
+  // Subtle staggered scroll reveal for Credentials & Achievements gallery cards
+  const credGridEl = document.getElementById('cred-grid');
+  if (credGridEl) {
+    if (!reducedMotion && 'IntersectionObserver' in window) {
+      credGridEl.classList.add('has-stagger-reveal');
+      const credObs = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              credGridEl.classList.add('is-visible');
+              credObs.unobserve(credGridEl);
+              break;
+            }
+          }
+        },
+        { threshold: 0.06, rootMargin: '0px 0px 40px 0px' }
+      );
+      credObs.observe(credGridEl);
+    } else {
+      credGridEl.classList.add('is-visible');
+    }
+  }
+
   window.addEventListener('beforeunload', () => {
+    window.removeEventListener('scroll', syncHeroScrollCamera);
+    contactBg?.dispose();
+    if (certViewerLoaded) {
+      import('./ui/CertificateViewer').then((m) => m.disposeCertificateViewer()).catch(() => {});
+    }
     nav?.dispose();
     exhibition.dispose();
     lifecycle.dispose();

@@ -25,6 +25,7 @@ const VALID_SECTION_HASHES = new Set([
   '#robot',
   '#after-hours',
   '#experience',
+  '#credentials',
   '#contact',
 ]);
 

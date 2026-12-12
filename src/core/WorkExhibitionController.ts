@@ -1087,6 +1087,19 @@ export class WorkExhibitionController {
     }
 
     this.emotionKnob?.setEnabled(stacked || active === 'robot');
+
+    // Keep #robot-bubble anchored directly above the robot viewport (stage on desktop, inline above robot canvas on mobile)
+    const bubbleEl = document.getElementById('robot-bubble');
+    const stageBubbleSlot = document.getElementById('robot-stage-bubble-slot');
+    const mobileBubbleSlot = document.getElementById('robot-mobile-bubble-slot');
+    if (bubbleEl && stageBubbleSlot && mobileBubbleSlot) {
+      const targetHost = stacked ? mobileBubbleSlot : stageBubbleSlot;
+      if (bubbleEl.parentElement !== targetHost) {
+        targetHost.appendChild(bubbleEl);
+      }
+      stageBubbleSlot.hidden = stacked || active !== 'robot';
+    }
+
     this.lastDomActiveProject = active;
   }
 

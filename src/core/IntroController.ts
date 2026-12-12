@@ -54,12 +54,12 @@ export interface IntroControllerOptions {
 }
 
 export const INTRO_TIMINGS = {
-  ARRIVAL_END: 0.7,
-  ENCOUNTER_END: 1.5,
-  PLAYING_END: 2.3,
-  BLAST_END: 2.9,
-  REVEAL_END: 3.5,
-  TOTAL_DURATION: 3.5,
+  ARRIVAL_END: 0.68,
+  ENCOUNTER_END: 1.48,
+  PLAYING_END: 2.22,
+  BLAST_END: 3.05,
+  REVEAL_END: 3.85,
+  TOTAL_DURATION: 3.85,
 } as const;
 
 /**
@@ -93,6 +93,7 @@ export class IntroController {
   private visitedReveal = false;
 
   private overlayRoot: HTMLDivElement | null = null;
+  private veilEl: HTMLDivElement | null = null;
   private cueEl: HTMLDivElement | null = null;
   private titleBugEl: HTMLDivElement | null = null;
   private progressBarEl: HTMLDivElement | null = null;
@@ -252,6 +253,20 @@ export class IntroController {
       'overflow:hidden',
     ].join(';');
 
+    const veil = document.createElement('div');
+    veil.className = 'intro-blast-veil';
+    veil.setAttribute('aria-hidden', 'true');
+    veil.style.cssText = [
+      'position:fixed',
+      'inset:0',
+      'background:radial-gradient(circle at 50% 48%, rgba(254, 243, 199, 0.52) 0%, rgba(110, 231, 183, 0.16) 42%, rgba(11, 12, 16, 0) 78%)',
+      'opacity:0',
+      'pointer-events:none',
+      'will-change:opacity, transform',
+      'transform:scale(0.92)',
+      'transition:none',
+    ].join(';');
+
     const cue = document.createElement('div');
     cue.className = 'intro-comic-cue';
     cue.textContent = 'OH NO.';
@@ -324,10 +339,11 @@ export class IntroController {
 
     track.appendChild(bar);
     titleBug.append(label, track);
-    root.append(cue, titleBug);
+    root.append(veil, cue, titleBug);
     host.appendChild(root);
 
     this.overlayRoot = root;
+    this.veilEl = veil;
     this.cueEl = cue;
     this.titleBugEl = titleBug;
     this.progressBarEl = bar;
@@ -391,28 +407,30 @@ export class IntroController {
           )
         : 0;
 
-    // Damped single impact impulse on BLAST
+    // Damped impact wave easing smoothly on BLAST
     const cameraImpulse =
       !this.reducedMotion && this.state === 'BLAST'
-        ? Math.exp(-stateProgress * 4.4) * Math.cos(stateProgress * Math.PI * 0.48)
+        ? Math.exp(-stateProgress * 4.8) * Math.sin((1 - stateProgress * 0.75) * Math.PI * 0.5)
         : 0;
 
-    // Expanding pressure wave across BLAST
+    // Expanding pressure wave across BLAST -> REVEAL
     const blastWave =
       !this.reducedMotion && this.state === 'BLAST'
-        ? clamp01(stateProgress * 1.35)
+        ? clamp01(1 - Math.pow(1 - stateProgress, 2.2))
         : this.state === 'REVEAL'
           ? 1
           : 0;
 
-    // Fullscreen GLSL block-dissolve transition mask:
-    // Opens radially during second half of BLAST (0..0.82) and finishes clearing in early REVEAL (0.82..1.0)
+    // Continuous smooth radial dissolve across BLAST (0..0.78) -> REVEAL (0.78..1.0)
     let dissolveProgress = 0;
     if (!this.reducedMotion) {
       if (this.state === 'BLAST') {
-        dissolveProgress = clamp01((stateProgress - 0.18) / 0.82) * 0.88;
+        const s = clamp01((stateProgress - 0.1) / 0.9);
+        dissolveProgress = s * s * (3 - 2 * s) * 0.78;
       } else if (this.state === 'REVEAL') {
-        dissolveProgress = 0.88 + clamp01(stateProgress / 0.28) * 0.12;
+        const s = clamp01(stateProgress / 0.58);
+        const eased = 1 - Math.pow(1 - s, 2.4);
+        dissolveProgress = 0.78 + eased * 0.22;
       } else if (this.state === 'COMPLETE') {
         dissolveProgress = 1;
       }
@@ -453,13 +471,13 @@ export class IntroController {
     if (this.stalledFallbackTimer !== null) {
       window.clearTimeout(this.stalledFallbackTimer);
     }
-    // Only fires if external update() stops completely (e.g. WebGL paused/unavailable) for >2.5s.
+    // Only fires if external update() stops completely (e.g. WebGL paused/unavailable) for >3.5s.
     this.stalledFallbackTimer = window.setTimeout(() => {
       this.stalledFallbackTimer = null;
       if (!this.disposed && this.state !== 'COMPLETE') {
         this.completeImmediately(false);
       }
-    }, 2500);
+    }, 3500);
   }
 
   private cancelTimers(): void {
@@ -525,6 +543,22 @@ export class IntroController {
         : 'translate(-50%, -8px) scale(0.76) rotate(-2deg)';
     }
 
+    if (this.veilEl) {
+      let veilOpacity = 0;
+      let veilScale = 1;
+      if (!this.reducedMotion && this.state === 'BLAST') {
+        const p = snap.stateProgress;
+        veilOpacity = Math.sin(Math.min(1, p / 0.55) * Math.PI * 0.5) * 0.48 * (1 - p * 0.45);
+        veilScale = 0.92 + p * 0.28;
+      } else if (!this.reducedMotion && this.state === 'REVEAL') {
+        const fade = Math.max(0, 1 - snap.stateProgress / 0.6);
+        veilOpacity = 0.26 * fade * fade;
+        veilScale = 1.2 + snap.stateProgress * 0.15;
+      }
+      this.veilEl.style.opacity = veilOpacity.toFixed(3);
+      this.veilEl.style.transform = `scale(${veilScale.toFixed(3)})`;
+    }
+
     if (this.titleBugEl && this.progressBarEl) {
       const showBug =
         !this.reducedMotion && (snap.state === 'LOADING' || snap.state === 'PLAYING');
@@ -537,6 +571,7 @@ export class IntroController {
   private removeOverlay(): void {
     this.overlayRoot?.remove();
     this.overlayRoot = null;
+    this.veilEl = null;
     this.cueEl = null;
     this.titleBugEl = null;
     this.progressBarEl = null;

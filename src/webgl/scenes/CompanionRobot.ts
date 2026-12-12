@@ -9,6 +9,7 @@ export type RobotExpression = EmotionId;
 
 export interface CompanionRobotOptions {
   onBubble?: (msg: string | null) => void;
+  onBubblePosition?: (pos: { xPct: number; yPct: number; visible: boolean }) => void;
   onExpressionChange?: (exp: RobotExpression) => void;
   onWarning?: () => void;
 }
@@ -105,8 +106,13 @@ export class CompanionRobot implements RobotExhibitionScene {
   private bounceY = 0;
 
   private onBubble?: (msg: string | null) => void;
+  private onBubblePosition?: (pos: { xPct: number; yPct: number; visible: boolean }) => void;
   private onExpressionChange?: (exp: RobotExpression) => void;
   private onWarning?: () => void;
+  private readonly headAnchorObj = new THREE.Object3D();
+  private readonly tmpHeadWorld = new THREE.Vector3();
+  private lastAnchorXPct = 50;
+  private lastAnchorYPct = 14;
   private bubbleTimer = 0;
   private warningTimer = 0;
   private pokeCooldownTimer = 0;
@@ -117,6 +123,7 @@ export class CompanionRobot implements RobotExhibitionScene {
       this.onBubble = onBubbleOrOptions;
     } else if (onBubbleOrOptions) {
       this.onBubble = onBubbleOrOptions.onBubble;
+      this.onBubblePosition = onBubbleOrOptions.onBubblePosition;
       this.onExpressionChange = onBubbleOrOptions.onExpressionChange;
       this.onWarning = onBubbleOrOptions.onWarning;
     }
@@ -195,6 +202,8 @@ export class CompanionRobot implements RobotExhibitionScene {
     });
 
     this.robotRoot.scale.setScalar(2.05);
+    this.headAnchorObj.position.set(0, 1.38, 0.14);
+    this.robotRoot.add(this.headAnchorObj);
     this.group.add(this.robotRoot);
 
     this.computeRestingBounds();
@@ -913,6 +922,27 @@ export class CompanionRobot implements RobotExhibitionScene {
     }
 
     this.drawOLED(elapsed);
+
+    if (this.onBubblePosition) {
+      this.robotRoot.updateWorldMatrix(true, false);
+      this.camera.updateMatrixWorld();
+      this.headAnchorObj.getWorldPosition(this.tmpHeadWorld);
+      this.tmpHeadWorld.project(this.camera);
+      const xPct = THREE.MathUtils.clamp((this.tmpHeadWorld.x * 0.5 + 0.5) * 100, 18, 82);
+      const yPct = THREE.MathUtils.clamp((1 - (this.tmpHeadWorld.y * 0.5 + 0.5)) * 100 - 3.5, 5, 34);
+      if (
+        Math.abs(xPct - this.lastAnchorXPct) > 0.15 ||
+        Math.abs(yPct - this.lastAnchorYPct) > 0.15
+      ) {
+        this.lastAnchorXPct = xPct;
+        this.lastAnchorYPct = yPct;
+        this.onBubblePosition({
+          xPct,
+          yPct,
+          visible: this.entranceProgress >= 0.72,
+        });
+      }
+    }
   }
 
   public dispose(): void {

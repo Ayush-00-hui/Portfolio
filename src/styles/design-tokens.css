@@ -136,7 +136,7 @@ body::after {
   gap: clamp(24px, 4vw, 56px);
 }
 
-/* Left Column: Editorial Typography */
+/* Left Column: Editorial Typography (Staggered post-blast reveal cascade) */
 .hero-content {
   width: 100%;
   max-width: 620px;
@@ -144,11 +144,11 @@ body::after {
   position: relative;
   z-index: 2;
   opacity: 0;
-  transform: translateY(16px);
+  transform: translateY(18px);
   pointer-events: none;
   transition:
-    opacity 0.55s var(--ease-editorial),
-    transform 0.55s var(--ease-editorial);
+    opacity 0.72s var(--ease-editorial),
+    transform 0.72s var(--ease-editorial);
 }
 
 body.intro-revealed .hero-content,
@@ -156,6 +156,45 @@ body.plain-view .hero-content {
   opacity: 1;
   transform: translateY(0);
   pointer-events: auto;
+}
+
+.hero-eyebrow,
+.hero-role,
+.hero-lead,
+.section-hero .hero-cta {
+  opacity: 0;
+  transform: translateY(10px);
+  transition:
+    opacity 0.62s var(--ease-editorial),
+    transform 0.62s var(--ease-editorial);
+}
+
+body.intro-revealed .hero-eyebrow,
+body.plain-view .hero-eyebrow {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 0.04s;
+}
+
+body.intro-revealed .hero-role,
+body.plain-view .hero-role {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 0.09s;
+}
+
+body.intro-revealed .hero-lead,
+body.plain-view .hero-lead {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 0.24s;
+}
+
+body.intro-revealed .hero-cta,
+body.plain-view .hero-cta {
+  opacity: 1;
+  transform: translateY(0);
+  transition-delay: 0.3s;
 }
 
 .hero-eyebrow {
@@ -208,11 +247,12 @@ body.plain-view .hero-content {
 body.intro-revealed .hero-name-line,
 body.plain-view .hero-name-line {
   transform: translateY(0);
+  transition-delay: 0.12s;
 }
 
 body.intro-revealed .hero-name-line:nth-child(2),
 body.plain-view .hero-name-line:nth-child(2) {
-  transition-delay: 0.07s;
+  transition-delay: 0.19s;
 }
 
 .hero-lead {
@@ -311,35 +351,15 @@ body.plain-view .hero-artwork-shell {
   position: relative;
   width: 100%;
   height: clamp(340px, 56vh, 550px);
-  border: 1px solid rgba(216, 210, 197, 0.1);
-  background: radial-gradient(circle at 52% 48%, rgba(47, 133, 90, 0.08) 0%, transparent 72%);
+  border: none;
+  background: radial-gradient(circle at 52% 52%, rgba(216, 210, 197, 0.045) 0%, transparent 74%);
   overflow: hidden;
   pointer-events: auto;
 }
 
-/* Architectural Corner Reticles */
 .hero-artwork-viewport::before,
 .hero-artwork-viewport::after {
-  content: '';
-  position: absolute;
-  width: 16px;
-  height: 16px;
-  pointer-events: none;
-  z-index: 3;
-}
-
-.hero-artwork-viewport::before {
-  top: 10px;
-  left: 10px;
-  border-top: 1px solid var(--mineral-border);
-  border-left: 1px solid var(--mineral-border);
-}
-
-.hero-artwork-viewport::after {
-  bottom: 10px;
-  right: 10px;
-  border-bottom: 1px solid var(--arch-ivory-border);
-  border-right: 1px solid var(--arch-ivory-border);
+  display: none;
 }
 
 .hero-artwork-caption {
@@ -619,6 +639,10 @@ body.plain-view .hero-bottom-strip {
   }
 
   .hero-content,
+  .hero-eyebrow,
+  .hero-role,
+  .hero-lead,
+  .hero-cta,
   .hero-name-line,
   .hero-artwork-shell,
   .hero-bottom-strip {

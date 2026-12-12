@@ -14,12 +14,21 @@ export interface CaseStudyData {
 }
 
 export interface ExperienceItem {
+  id: string;
   period: string;
   role: string;
   organization: string;
   location: string;
   summary: string;
   highlight?: string;
+  technologies: string[];
+}
+
+export interface SkillCategory {
+  group: string;
+  icon: 'code' | 'brain' | 'layers' | 'cube' | 'server' | 'database';
+  items: string[];
+  projectLink?: { label: string; href: string };
 }
 
 export const IDENTITY = {
@@ -38,50 +47,85 @@ export const IDENTITY = {
 
 export const EXPERIENCE: ExperienceItem[] = [
   {
-    period: 'Aug 2026 – Present',
+    id: 'exp-maxpower',
+    period: 'August 2026 – Present',
     role: 'Freelance Automation Developer',
     organization: 'Max Power Nutrition',
     location: 'Production',
     summary:
       'Co-developed and operate a marketing and content automation agent end-to-end—workflow design, prompt logic, deployment, and daily monitoring.',
     highlight: '300+ requests/day in production',
+    technologies: ['Python', 'LLM Agents', 'FastAPI', 'Workflow Automation'],
   },
   {
-    period: 'Jul 2026 – Aug 2026',
-    role: 'DevOps & MLOps Intern (Training)',
-    organization: 'PIET',
+    id: 'exp-piet',
+    period: 'July 2026 – August 2026',
+    role: 'DevOps and MLOps Internship Training',
+    organization: 'Panipat Institute of Engineering and Technology',
     location: 'Panipat',
     summary:
       'Hands-on CI/CD pipelines, Docker containerization, cloud deployment, and ML model lifecycle management.',
+    technologies: ['Docker', 'GitHub Actions', 'CI/CD', 'MLOps'],
   },
   {
-    period: 'Mar 2026 – May 2026',
-    role: 'AI & Automation Engineering Intern',
-    organization: 'Swaptech Technology',
+    id: 'exp-swaptech',
+    period: 'March 2026 – May 2026',
+    role: 'AI and Automation Engineering Internship',
+    organization: 'Swaptech Technology, Pune',
     location: 'Pune',
     summary:
       'Contributed to automation workflows and AI-driven software engineering initiatives across a two-month internship.',
+    technologies: ['Python', 'Automation Pipelines', 'AI Systems'],
   },
   {
-    period: 'Jul 2025 – Aug 2025',
-    role: 'Data Science & Machine Learning Intern',
+    id: 'exp-brainhub',
+    period: 'July – August 2025',
+    role: 'Data Science and Machine Learning Internship',
     organization: 'The Brain Hub',
     location: 'Summer Internship',
     summary:
       'Completed a 45-day internship focused on data analysis, model building, and applied machine learning workflows.',
+    technologies: ['Python', 'Pandas', 'scikit-learn', 'PyTorch'],
   },
 ];
 
-export const CERTIFICATIONS = [
-  'Oracle Cloud Infrastructure (OCI) 2025 Certified AI Foundations Associate (Issued Oct 2025, Valid until Oct 2027)',
-  'Google Cloud & H2S — Gen AI Academy 2.0 (Security & Data Tracks, Jan 2026)',
-];
-
-export const TECHNICAL_SKILLS = [
-  { group: 'Languages', items: ['Python', 'Dart', 'TypeScript', 'JavaScript', 'Java', 'SQL'] },
-  { group: 'AI & ML', items: ['PyTorch', 'scikit-learn', 'OpenCV', 'Pandas', 'NumPy', 'LLM Agents & Prompting'] },
-  { group: 'Spatial & 3D', items: ['Three.js', 'WebGL / GLSL', 'PostGIS', 'Blender', 'Flutter Maps'] },
-  { group: 'Backend & DevOps', items: ['Go', 'FastAPI', 'Node.js', 'Docker', 'GitHub Actions', 'AWS'] },
+export const TECHNICAL_SKILLS: SkillCategory[] = [
+  {
+    group: 'Programming Languages',
+    icon: 'code',
+    items: ['Python', 'Dart', 'TypeScript', 'JavaScript', 'Java', 'SQL'],
+    projectLink: { label: 'Used in Territory Runner', href: '#territory' },
+  },
+  {
+    group: 'AI & Machine Learning',
+    icon: 'brain',
+    items: ['PyTorch', 'scikit-learn', 'OpenCV', 'Pandas', 'NumPy', 'LLM Agents'],
+    projectLink: { label: 'Max Power · 300+ req/day', href: '#experience' },
+  },
+  {
+    group: 'Software Development',
+    icon: 'layers',
+    items: ['Flutter', 'Go', 'React 18', 'FastAPI', 'Node.js', 'REST / WebSockets'],
+    projectLink: { label: 'Used in Territory Runner', href: '#territory' },
+  },
+  {
+    group: 'Spatial & 3D Engineering',
+    icon: 'cube',
+    items: ['Three.js', 'WebGL / GLSL', 'PostGIS', 'Blender', 'deck.gl', 'Clipper2'],
+    projectLink: { label: 'Used in 3D ULPIN', href: '#ulpin' },
+  },
+  {
+    group: 'DevOps & MLOps',
+    icon: 'server',
+    items: ['Docker', 'GitHub Actions', 'Oracle Cloud (OCI)', 'AWS', 'Google Cloud', 'Vite'],
+    projectLink: { label: 'Credentials', href: '#credentials' },
+  },
+  {
+    group: 'Databases & Tools',
+    icon: 'database',
+    items: ['PostgreSQL 16', 'PostGIS 3.4', 'Git', 'Playwright', 'Linux'],
+    projectLink: { label: 'Explore Work', href: '#selected-work' },
+  },
 ];
 
 export const CASE_STUDIES: Record<'territory-runner' | '3d-ulpin', CaseStudyData> = {

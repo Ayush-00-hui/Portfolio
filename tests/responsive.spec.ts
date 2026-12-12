@@ -17,7 +17,7 @@ const VIEWPORTS = [
   { name: '360x800', width: 360, height: 800 },
 ] as const;
 
-const SECTIONS = ['hero', 'who-i-am', 'territory', 'ulpin', 'robot', 'after-hours', 'experience', 'contact'];
+const SECTIONS = ['hero', 'who-i-am', 'territory', 'ulpin', 'robot', 'after-hours', 'experience', 'credentials', 'contact'];
 
 test.describe('Responsive layout across all 6 required viewports', () => {
   for (const vp of VIEWPORTS) {

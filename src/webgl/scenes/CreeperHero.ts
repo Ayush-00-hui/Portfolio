@@ -91,20 +91,21 @@ const DISSOLVE_FRAGMENT_SHADER = /* glsl */ `
 
     vec4 worldTexel = texture2D(tWorld, sampleUv);
 
-    // Outward radial voxel cascade threshold
-    float threshold = clamp(radialDist * 0.52 + nCoarse * 0.34 + nFine * 0.14, 0.0, 0.99);
+    // Outward radial feathered voxel dissolve (smooth alpha ramp instead of harsh snap cutoff)
+    float threshold = clamp(radialDist * 0.48 + nCoarse * 0.28 + nFine * 0.14, 0.0, 0.92);
     float sweep = uProgress * 1.18;
 
-    if (sweep > threshold + 0.045) {
+    float revealAlpha = 1.0 - smoothstep(threshold - 0.12, threshold + 0.11, sweep);
+    if (revealAlpha <= 0.004) {
       discard;
     }
 
-    // Glowing mineral-green & amber energy edge on fracturing voxel cells
-    float edgeBand = smoothstep(threshold - 0.06, threshold + 0.045, sweep);
-    vec3 edgeColor = mix(vec3(0.29, 0.87, 0.50), vec3(0.98, 0.78, 0.30), nFine);
-    vec3 finalRgb = mix(worldTexel.rgb, edgeColor * 1.35, edgeBand * 0.85);
+    // Subtle warm ivory & soft sage atmospheric glow along dissolving voxel edge
+    float edgeBand = smoothstep(threshold - 0.14, threshold - 0.01, sweep) * (1.0 - smoothstep(threshold, threshold + 0.11, sweep));
+    vec3 edgeColor = mix(vec3(0.42, 0.88, 0.68), vec3(0.95, 0.89, 0.74), nFine);
+    vec3 finalRgb = mix(worldTexel.rgb, edgeColor, edgeBand * 0.42);
 
-    gl_FragColor = vec4(finalRgb, 1.0);
+    gl_FragColor = vec4(finalRgb, revealAlpha);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }
@@ -874,14 +875,16 @@ export class CreeperHero implements SectionViewportScene {
     this.smokeInstanced.count = 0;
     this.smokeInstanced.frustumCulled = false;
 
-    const driftGeo = this.tracker.trackGeometry(new THREE.BoxGeometry(0.13, 0.13, 0.13));
+    const driftGeo = this.tracker.trackGeometry(new THREE.BoxGeometry(0.11, 0.11, 0.11));
     const driftMat = this.tracker.trackMaterial(
       new THREE.MeshStandardMaterial({
         color: 0xffffff,
-        emissive: 0x2f855a,
-        emissiveIntensity: 0.35,
-        roughness: 0.42,
-        metalness: 0.12,
+        emissive: 0xd8d2c5,
+        emissiveIntensity: 0.24,
+        roughness: 0.35,
+        metalness: 0.22,
+        transparent: true,
+        opacity: 0.85,
       })
     );
     this.driftInstanced = new THREE.InstancedMesh(driftGeo, driftMat, 32);
@@ -1384,6 +1387,7 @@ export class CreeperHero implements SectionViewportScene {
         list.splice(i, 1);
         continue;
       }
+      p.vel.multiplyScalar(Math.pow(0.88, dt * 60));
       p.vel.y -= p.gravity * dt;
       p.pos.addScaledVector(p.vel, dt);
       p.rot.x += p.rotVel.x * dt;
@@ -1395,7 +1399,8 @@ export class CreeperHero implements SectionViewportScene {
     for (let i = 0; i < list.length; i++) {
       const p = list[i];
       const t = p.life / p.maxLife;
-      const fade = 1 - Math.pow(t, 2.2);
+      const easeIn = Math.min(1, t / 0.14);
+      const fade = (1 - Math.pow(t, 1.7)) * easeIn;
       this.dummy.position.copy(p.pos);
       this.dummy.rotation.copy(p.rot);
       this.dummy.scale.setScalar(Math.max(0.001, p.scale * fade));

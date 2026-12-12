@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /certificates/
+
+Sitemap: https://ayusharya.online/sitemap.xml

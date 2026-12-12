@@ -12,7 +12,7 @@ import {
   type WorkExhibitionRenderTarget,
 } from './core';
 import { CreeperHero } from './scenes/CreeperHero';
-import { HeroArtwork, type HeroCompositionMode } from './scenes/HeroArtwork';
+import { BuildersDeskScene } from './scenes/BuildersDeskScene';
 import {
   TerritoryRunnerScene,
   type TerritoryDemoInfo,
@@ -36,8 +36,10 @@ export interface NexusEngineCallbacks {
   onIntroComplete?: (skipped: boolean) => void;
   onCreeperBubble?: (msg: string | null) => void;
   onRobotBubble?: (msg: string | null) => void;
+  onRobotBubblePosition?: (pos: { xPct: number; yPct: number; visible: boolean }) => void;
   onRobotExpressionChange?: (exp: RobotExpression) => void;
   onRobotWarning?: () => void;
+  onDeskSelectProject?: (chapter: WorkChapterId) => void;
 }
 
 class VoxelSandboxViewportAdapter implements SectionViewportScene {
@@ -84,7 +86,7 @@ export class NexusEngine {
   private readonly envTexture: THREE.Texture;
 
   public readonly creeper: CreeperHero;
-  public readonly heroArtwork: HeroArtwork;
+  public readonly buildersDesk: BuildersDeskScene;
   public readonly territory: TerritoryRunnerScene;
   public readonly ulpin: UlpinArchitecturalModel;
   public readonly robot: CompanionRobot;
@@ -115,18 +117,22 @@ export class NexusEngine {
       onIntroComplete: callbacks.onIntroComplete,
     });
 
-    this.heroArtwork = new HeroArtwork({ reducedMotion });
+    this.buildersDesk = new BuildersDeskScene({
+      reducedMotion,
+      onSelectProject: callbacks.onDeskSelectProject,
+    });
     this.territory = new TerritoryRunnerScene(isMobile);
     this.ulpin = new UlpinArchitecturalModel();
     this.robot = new CompanionRobot({
       onBubble: callbacks.onRobotBubble,
+      onBubblePosition: callbacks.onRobotBubblePosition,
       onExpressionChange: callbacks.onRobotExpressionChange,
       onWarning: callbacks.onRobotWarning,
     });
     this.sandbox = new VoxelDisplayCase();
     this.sandboxAdapter = new VoxelSandboxViewportAdapter(this.sandbox);
 
-    this.sceneManager.register(this.heroArtwork);
+    this.sceneManager.register(this.buildersDesk);
     // CreeperHero moves to id='intro' per Stage Contract; handle legacy 'hero' id cleanly until updated.
     if (this.creeper.id === 'intro') {
       this.sceneManager.register(this.creeper);
@@ -136,9 +142,9 @@ export class NexusEngine {
 
     this.creeper.intro.subscribe((snap) => {
       if (snap.state === 'REVEAL') {
-        this.heroArtwork.setRevealProgress(snap.revealProgress ?? snap.stateProgress);
+        this.buildersDesk.setRevealProgress(snap.revealProgress ?? snap.stateProgress);
       } else if (snap.state === 'COMPLETE') {
-        this.heroArtwork.setRevealProgress(1);
+        this.buildersDesk.setRevealProgress(1);
         this.sceneManager.syncSceneActiveStates();
       }
     });
@@ -171,8 +177,17 @@ export class NexusEngine {
   private bindEvents(): void {
     window.addEventListener('resize', this.handleResize);
     window.addEventListener('pointermove', this.handlePointerMove, { passive: true });
+    document.getElementById('hero-artwork-viewport')?.addEventListener('click', this.handleHeroDeskClick);
     document.addEventListener('visibilitychange', this.handleVisibility);
   }
+
+  private handleHeroDeskClick = (e: MouseEvent): void => {
+    const rect = this.viewportRegistry.measure('hero');
+    if (!rect || !rect.visible || rect.width <= 0 || rect.height <= 0) return;
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+    this.buildersDesk.handleClick(nx, ny);
+  };
 
   private handleResize = (): void => {
     this.sharedRenderer.syncRendererSize();
@@ -191,6 +206,12 @@ export class NexusEngine {
           Math.max(-1, Math.min(1, nx)),
           Math.max(-1, Math.min(1, ny))
         );
+        if (scene.id === 'hero') {
+          const heroVp = document.getElementById('hero-artwork-viewport');
+          if (heroVp) {
+            heroVp.style.cursor = this.buildersDesk.checkHover(nx, ny) ? 'pointer' : 'default';
+          }
+        }
       }
     }
   };
@@ -248,15 +269,15 @@ export class NexusEngine {
     return this.sharedRenderer.getLastFrameStats();
   }
 
-  // Hero / Creeper Intro & Spatial Artwork API
+  // Hero / Creeper Intro & Builder's Desk API
   public getIntroController(): IntroController {
     return this.creeper.intro;
   }
   public skipIntro(): void {
     this.creeper.skipIntro();
   }
-  public setHeroComposition(mode: HeroCompositionMode): void {
-    this.heroArtwork.setComposition(mode);
+  public setHeroScrollTransition(t: number): void {
+    this.buildersDesk.setScrollTransitionProgress(t);
   }
 
   // Territory Runner API
@@ -298,6 +319,7 @@ export class NexusEngine {
   public dispose(): void {
     window.removeEventListener('resize', this.handleResize);
     window.removeEventListener('pointermove', this.handlePointerMove);
+    document.getElementById('hero-artwork-viewport')?.removeEventListener('click', this.handleHeroDeskClick);
     document.removeEventListener('visibilitychange', this.handleVisibility);
 
     this.sceneManager.disposeAll();
