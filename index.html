@@ -164,7 +164,7 @@
           <div class="hero-content">
             <div class="hero-eyebrow">
               <span class="hero-eyebrow-dot" aria-hidden="true"></span>
-              <span>PORTFOLIO EDITION // 2026</span>
+              <span>MIDNIGHT STUDIO // 2026</span>
             </div>
             <p class="hero-role">AI/ML Engineering · Software Development · Automation</p>
             <h1 class="hero-name">
@@ -433,34 +433,75 @@
         </div>
       </section>
 
-      <!-- 04: AFTER HOURS — JUST VIBING (CUTE HEADPHONE CATS) -->
+      <!-- 04: AFTER HOURS — JUST VIBING (CUTE HEADPHONE CATS & COMPACT LOUNGE PLAYER) -->
       <section id="after-hours" class="section-cats" data-stage="after-hours" aria-label="After Hours">
-        <div class="cats-wrap">
-          <div class="cats-copy">
-            <span class="sec-kicker amber">AFTER HOURS</span>
+        <div class="lounge-wrap">
+          <header class="lounge-head">
+            <span class="sec-kicker">AFTER HOURS</span>
             <h2 class="cats-title">Just vibing.</h2>
             <p class="cats-sub">Life sounds better with headphones on.</p>
-            <div class="hero-cta" style="margin-bottom:14px;">
-              <button type="button" class="btn-solid" id="play-music-btn">PLAY MUSIC</button>
-              <button type="button" class="btn-outline" id="retry-music-btn" hidden>Retry</button>
-              <button type="button" class="btn-outline" id="open-sandbox-btn" title="Miniature Voxel Glass Case">Glass Case</button>
+          </header>
+
+          <div class="cats-stage">
+            <canvas
+              id="cat-vibe-canvas"
+              width="560"
+              height="300"
+              aria-label="Two interactive animated cats wearing headphones and vibing to music"
+            ></canvas>
+          </div>
+
+          <div class="music-player-bar" role="region" aria-label="Music player controls">
+            <div class="player-art-wrap" aria-hidden="true">
+              <svg class="player-art-fallback" id="player-art-fallback" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="12" cy="12" r="9"/>
+                <circle cx="12" cy="12" r="3"/>
+              </svg>
+              <img id="player-art-img" class="player-art-img" alt="" width="48" height="48" decoding="async" hidden />
             </div>
+
+            <div class="player-meta">
+              <strong class="player-track-title" id="player-track-title">After Hours Playlist</strong>
+              <span class="player-track-artist" id="player-track-artist">YouTube Music</span>
+            </div>
+
+            <div class="player-controls">
+              <button type="button" class="player-icon-btn" id="prev-music-btn" aria-label="Previous track" title="Previous track">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/>
+                </svg>
+              </button>
+              <button type="button" class="player-play-btn" id="play-music-btn" aria-label="Play music" data-state="IDLE" title="Play / Pause">
+                <svg class="icon-play" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <polygon points="7,4 20,12 7,20"/>
+                </svg>
+                <svg class="icon-pause" width="17" height="17" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <rect x="6" y="5" width="4" height="14" rx="1"/>
+                  <rect x="14" y="5" width="4" height="14" rx="1"/>
+                </svg>
+              </button>
+              <button type="button" class="player-icon-btn" id="next-music-btn" aria-label="Next track" title="Next track">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M16 6h2v12h-2zm-10 12 8.5-6L6 6z"/>
+                </svg>
+              </button>
+              <button type="button" class="pill-btn" id="retry-music-btn" hidden>Retry</button>
+            </div>
+          </div>
+
+          <div class="lounge-embed-row">
             <p class="playlist-note" id="playlist-note" hidden></p>
+            <div class="yt-player-panel" id="yt-player-panel" hidden>
+              <div id="yt-player-mount" class="yt-player-mount"></div>
+            </div>
             <a
               id="open-yt-music-link"
-              class="ext-link"
+              class="ext-link lounge-yt-link"
               href="https://music.youtube.com/playlist?list=PLUEgsaImtsUk&si=BkioxR_5562ou-hK&drli=1"
               target="_blank"
               rel="noopener noreferrer"
               hidden
             >Open in YouTube Music ↗</a>
-            <div class="yt-player-panel" id="yt-player-panel" hidden>
-              <div id="yt-player-mount" class="yt-player-mount"></div>
-            </div>
-          </div>
-
-          <div class="cats-stage">
-            <canvas id="cat-vibe-canvas" width="460" height="300" aria-label="Two animated cats wearing headphones and vibing to music"></canvas>
           </div>
         </div>
       </section>
@@ -553,24 +594,6 @@
         </div>
       </footer>
     </main>
-
-    <!-- Hidden Glass-Case Voxel Display HUD -->
-    <aside class="sandbox-overlay" id="sandbox-hud" hidden aria-label="Miniature Voxel Glass Case">
-      <div class="stage-viewport sandbox-viewport" id="sandbox-viewport" aria-label="Miniature Voxel Glass Case Viewport"></div>
-      <div class="sandbox-hud">
-        <div class="product-head" style="margin-bottom:10px;">
-          <span class="sec-kicker">GLASS DISPLAY CASE · WORLD 01</span>
-          <button type="button" class="pill-btn" id="exit-sandbox-btn">Exit</button>
-        </div>
-        <div class="btn-row">
-          <button type="button" class="ctrl-btn active" id="sb-add-btn">+ Block</button>
-          <button type="button" class="ctrl-btn" id="sb-rem-btn">- Block</button>
-          <button type="button" class="ctrl-btn" id="sb-light-btn">Day / Night</button>
-          <button type="button" class="ctrl-btn" id="sb-rot-btn">Rotate</button>
-          <button type="button" class="ctrl-btn" id="sb-reset-btn">Reset</button>
-        </div>
-      </div>
-    </aside>
 
     <!-- Case Study / Résumé Modal -->
     <div class="modal-backdrop" id="modal-backdrop" hidden>

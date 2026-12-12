@@ -93,6 +93,8 @@ export class IntroController {
   private visitedReveal = false;
 
   private overlayRoot: HTMLDivElement | null = null;
+  private sceneFadeEl: HTMLDivElement | null = null;
+  private vignetteEl: HTMLDivElement | null = null;
   private veilEl: HTMLDivElement | null = null;
   private cueEl: HTMLDivElement | null = null;
   private titleBugEl: HTMLDivElement | null = null;
@@ -245,104 +247,45 @@ export class IntroController {
     const root = document.createElement('div');
     root.className = 'intro-hud-overlay';
     root.setAttribute('data-intro-overlay', 'true');
-    root.style.cssText = [
-      'position:fixed',
-      'inset:0',
-      'z-index:45',
-      'pointer-events:none',
-      'overflow:hidden',
-    ].join(';');
+
+    const sceneFade = document.createElement('div');
+    sceneFade.className = 'intro-scene-fade';
+    sceneFade.setAttribute('aria-hidden', 'true');
+
+    const vignette = document.createElement('div');
+    vignette.className = 'intro-vignette';
+    vignette.setAttribute('aria-hidden', 'true');
 
     const veil = document.createElement('div');
     veil.className = 'intro-blast-veil';
     veil.setAttribute('aria-hidden', 'true');
-    veil.style.cssText = [
-      'position:fixed',
-      'inset:0',
-      'background:radial-gradient(circle at 50% 48%, rgba(254, 243, 199, 0.52) 0%, rgba(110, 231, 183, 0.16) 42%, rgba(11, 12, 16, 0) 78%)',
-      'opacity:0',
-      'pointer-events:none',
-      'will-change:opacity, transform',
-      'transform:scale(0.92)',
-      'transition:none',
-    ].join(';');
 
     const cue = document.createElement('div');
     cue.className = 'intro-comic-cue';
     cue.textContent = 'OH NO.';
-    cue.style.cssText = [
-      'position:fixed',
-      'left:50%',
-      'top:clamp(76px, 12vh, 118px)',
-      'transform:translate(-50%, -8px) scale(0.76) rotate(-2deg)',
-      'padding:0.5rem 1.25rem',
-      'border-radius:2px',
-      'background:rgba(11, 12, 16, 0.94)',
-      'border:1px solid rgba(243, 241, 235, 0.42)',
-      'box-shadow:0 16px 38px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(74, 222, 128, 0.35)',
-      'color:#f3f1eb',
-      'font-family:"Syne", -apple-system, BlinkMacSystemFont, sans-serif',
-      'font-size:clamp(1.45rem, 3vw, 2.25rem)',
-      'font-weight:800',
-      'line-height:1',
-      'letter-spacing:-0.025em',
-      'white-space:nowrap',
-      'opacity:0',
-      'pointer-events:none',
-      'transition:opacity 65ms ease-out, transform 130ms cubic-bezier(0.16, 1, 0.3, 1)',
-    ].join(';');
 
     const titleBug = document.createElement('div');
     titleBug.className = 'intro-title-bug';
     titleBug.setAttribute('aria-hidden', 'true');
-    titleBug.style.cssText = [
-      'position:fixed',
-      'left:clamp(20px, 4.5vw, 68px)',
-      'bottom:clamp(20px, 3.6vh, 36px)',
-      'display:flex',
-      'flex-direction:column',
-      'gap:7px',
-      'padding:8px 12px',
-      'background:rgba(11, 12, 16, 0.56)',
-      'border:1px solid rgba(243, 241, 235, 0.14)',
-      'backdrop-filter:blur(4px)',
-      'opacity:0',
-      'pointer-events:none',
-      'transition:opacity 200ms ease',
-    ].join(';');
 
     const label = document.createElement('span');
+    label.className = 'intro-title-label';
     label.textContent = '00 // THE UNEXPECTED ENCOUNTER';
-    label.style.cssText = [
-      'font-family:"IBM Plex Mono", ui-monospace, monospace',
-      'font-size:11px',
-      'letter-spacing:0.14em',
-      'color:rgba(243, 241, 235, 0.84)',
-      'text-shadow:0 1px 8px rgba(11, 12, 16, 0.85)',
-    ].join(';');
 
     const track = document.createElement('div');
-    track.style.cssText = [
-      'width:168px',
-      'height:2px',
-      'background:rgba(243, 241, 235, 0.18)',
-      'overflow:hidden',
-    ].join(';');
+    track.className = 'intro-progress-track';
 
     const bar = document.createElement('div');
-    bar.style.cssText = [
-      'width:0%',
-      'height:100%',
-      'background:#4ade80',
-      'transform-origin:left center',
-    ].join(';');
+    bar.className = 'intro-progress-bar';
 
     track.appendChild(bar);
     titleBug.append(label, track);
-    root.append(veil, cue, titleBug);
+    root.append(vignette, sceneFade, veil, cue, titleBug);
     host.appendChild(root);
 
     this.overlayRoot = root;
+    this.sceneFadeEl = sceneFade;
+    this.vignetteEl = vignette;
     this.veilEl = veil;
     this.cueEl = cue;
     this.titleBugEl = titleBug;
@@ -528,6 +471,29 @@ export class IntroController {
   }
 
   private syncOverlay(snap: IntroSnapshot): void {
+    if (this.sceneFadeEl) {
+      let fadeAlpha = 0;
+      if (!this.reducedMotion) {
+        if (this.state === 'LOADING') {
+          fadeAlpha = 0.88;
+        } else if (this.state === 'PLAYING' && snap.elapsed < 0.46) {
+          const p = clamp01(1 - snap.elapsed / 0.46);
+          fadeAlpha = 0.88 * p * p;
+        }
+      }
+      this.sceneFadeEl.style.opacity = fadeAlpha.toFixed(3);
+    }
+
+    if (this.vignetteEl) {
+      let vigOpacity = 1;
+      if (this.reducedMotion || this.state === 'REVEAL' || this.state === 'COMPLETE') {
+        vigOpacity = 0;
+      } else if (this.state === 'BLAST') {
+        vigOpacity = Math.max(0, 1 - snap.stateProgress * 1.45);
+      }
+      this.vignetteEl.style.opacity = vigOpacity.toFixed(3);
+    }
+
     if (this.cueEl) {
       const showCue = snap.cueText !== null && !this.reducedMotion;
       if (showCue) {
@@ -571,6 +537,8 @@ export class IntroController {
   private removeOverlay(): void {
     this.overlayRoot?.remove();
     this.overlayRoot = null;
+    this.sceneFadeEl = null;
+    this.vignetteEl = null;
     this.veilEl = null;
     this.cueEl = null;
     this.titleBugEl = null;

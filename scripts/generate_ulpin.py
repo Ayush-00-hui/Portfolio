@@ -96,14 +96,14 @@ def finalize_mesh(name, bm, materials, parent=None):
 def build_ulpin_building():
     clear_scene()
 
-    # Realistic matte architectural materials (exact 'concrete' / 'glass' names for UlpinArchitecturalModel.ts)
-    concrete = make_mat("ArchConcrete", (0.56, 0.54, 0.50), metallic=0.02, roughness=0.90)
-    core_concrete = make_mat("CoreConcrete", (0.39, 0.38, 0.36), metallic=0.02, roughness=0.92)
-    column_steel = make_mat("ColumnSteel", (0.19, 0.21, 0.25), metallic=0.68, roughness=0.38)
-    mullion = make_mat("MullionSteel", (0.13, 0.15, 0.19), metallic=0.74, roughness=0.34)
-    timber_soffit = make_mat("TimberAccent", (0.48, 0.35, 0.22), metallic=0.0, roughness=0.76)
-    solar_mat = make_mat("SolarPanelMat", (0.10, 0.14, 0.22), metallic=0.45, roughness=0.22)
-    glass = make_mat("ArchGlass", (0.45, 0.62, 0.74), metallic=0.05, roughness=0.06, alpha=0.22)
+    # Smoked Midnight Studio architectural materials (exact 'concrete'/'glass' naming preserved)
+    concrete = make_mat("ArchConcrete", (0.37, 0.36, 0.34), metallic=0.02, roughness=0.88)
+    core_concrete = make_mat("CoreConcrete", (0.23, 0.23, 0.22), metallic=0.02, roughness=0.92)
+    column_steel = make_mat("ColumnSteel", (0.13, 0.145, 0.175), metallic=0.72, roughness=0.36)
+    mullion = make_mat("MullionSteel", (0.095, 0.105, 0.125), metallic=0.78, roughness=0.32)
+    timber_soffit = make_mat("TimberAccent", (0.36, 0.24, 0.15), metallic=0.0, roughness=0.74)
+    solar_mat = make_mat("SolarPanelMat", (0.08, 0.11, 0.17), metallic=0.45, roughness=0.20)
+    glass = make_mat("ArchGlass", (0.38, 0.52, 0.64), metallic=0.06, roughness=0.07, alpha=0.22)
 
     opaque_mats = [concrete, core_concrete, column_steel, mullion, timber_soffit, solar_mat]
     floor_height = 0.95

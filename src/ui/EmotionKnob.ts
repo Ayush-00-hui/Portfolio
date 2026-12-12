@@ -97,7 +97,7 @@ function injectKnobStyles(): void {
       padding: 0;
       border: none;
       background: transparent;
-      cursor: pointer;
+      cursor: var(--cursor-torch-bright, pointer);
       display: grid;
       place-items: center;
       border-radius: 50%;

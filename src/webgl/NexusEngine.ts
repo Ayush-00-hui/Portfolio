@@ -6,7 +6,6 @@ import {
   ViewportRegistry,
   type FrameStats,
   type GraphicsQuality,
-  type SectionViewportScene,
   type StageId,
   type WorkChapterId,
   type WorkExhibitionLayoutMode,
@@ -22,7 +21,6 @@ import type {
 import type { TerritorySimulationState } from './scenes/TerritorySimulation';
 import type { UlpinArchitecturalModel, UlpinState } from './scenes/UlpinArchitecturalModel';
 import type { CompanionRobot, RobotExpression } from './scenes/CompanionRobot';
-import type { VoxelDisplayCase } from './scenes/VoxelDisplayCase';
 import type { IntroController } from '../core/IntroController';
 
 export type ActiveStageId = StageId;
@@ -36,40 +34,7 @@ export interface NexusEngineCallbacks {
   onRobotExpressionChange?: (exp: RobotExpression) => void;
   onRobotWarning?: () => void;
   onDeskSelectProject?: (chapter: WorkChapterId) => void;
-  onUnlockSandbox?: () => void;
   onSceneHydrated?: (stage: StageId) => void;
-}
-
-class VoxelSandboxViewportAdapter implements SectionViewportScene {
-  public readonly id: StageId = 'sandbox';
-  public readonly scene = new THREE.Scene();
-  public readonly camera = new THREE.PerspectiveCamera(42, 1.5, 0.1, 80);
-  public readonly clearColor = 0x11151d;
-  public readonly clearAlpha = 1;
-  private readonly sandbox: VoxelDisplayCase;
-
-  constructor(sandbox: VoxelDisplayCase) {
-    this.sandbox = sandbox;
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x334155, 0.85);
-    const fill = new THREE.DirectionalLight(0xcbd5e1, 0.65);
-    fill.position.set(-5, 4, 4);
-    this.scene.add(hemi, fill, this.sandbox.group);
-    this.camera.position.set(0, 1.6, 6.5);
-    this.camera.lookAt(0, 0.2, 0);
-  }
-
-  public resize(_width: number, _height: number, _dpr: number, aspect: number): void {
-    this.camera.aspect = Math.max(0.1, aspect);
-    this.camera.updateProjectionMatrix();
-  }
-
-  public update(elapsed: number, dt: number, reducedMotion: boolean): void {
-    this.sandbox.update(elapsed, dt, reducedMotion);
-  }
-
-  public dispose(): void {
-    this.sandbox.dispose();
-  }
 }
 
 /**
@@ -93,7 +58,6 @@ export class NexusEngine {
   private territoryScene: TerritoryRunnerScene | null = null;
   private ulpinScene: UlpinArchitecturalModel | null = null;
   private robotScene: CompanionRobot | null = null;
-  private sandboxCase: VoxelDisplayCase | null = null;
 
   public get territory(): TerritoryRunnerScene | null {
     return this.territoryScene;
@@ -108,7 +72,6 @@ export class NexusEngine {
   private territoryPromise: Promise<TerritoryRunnerScene> | null = null;
   private ulpinPromise: Promise<UlpinArchitecturalModel> | null = null;
   private robotPromise: Promise<CompanionRobot> | null = null;
-  private sandboxPromise: Promise<VoxelDisplayCase> | null = null;
 
   private readonly territorySubs = new Set<(state: TerritorySimulationState) => void>();
   private readonly ulpinSubs = new Set<(state: UlpinState) => void>();
@@ -147,7 +110,6 @@ export class NexusEngine {
     this.buildersDesk = new BuildersDeskScene({
       reducedMotion: this.reducedMotion,
       onSelectProject: callbacks.onDeskSelectProject,
-      onUnlockSandbox: callbacks.onUnlockSandbox,
     });
 
     this.sceneManager.register(this.buildersDesk);
@@ -157,8 +119,10 @@ export class NexusEngine {
 
     this.creeper.intro.subscribe((snap) => {
       if (snap.state === 'REVEAL') {
+        delete document.body.dataset.cursor;
         this.buildersDesk.setRevealProgress(snap.revealProgress ?? snap.stateProgress);
       } else if (snap.state === 'COMPLETE') {
+        delete document.body.dataset.cursor;
         this.buildersDesk.setRevealProgress(1);
         this.sceneManager.syncSceneActiveStates();
       }
@@ -220,7 +184,6 @@ export class NexusEngine {
       territory: 'territory-mobile-viewport',
       ulpin: 'ulpin-mobile-viewport',
       robot: 'robot-mobile-viewport',
-      sandbox: 'sandbox-viewport',
     };
     const domId = idMap[stage];
     if (domId) {
@@ -313,35 +276,10 @@ export class NexusEngine {
     return this.robotPromise;
   }
 
-  public ensureSandbox(): Promise<VoxelDisplayCase> {
-    if (this.sandboxCase) return Promise.resolve(this.sandboxCase);
-    if (this.sandboxPromise) return this.sandboxPromise;
-
-    this.setViewportPending('sandbox', true);
-    this.sandboxPromise = import('./scenes/VoxelDisplayCase').then(({ VoxelDisplayCase }) => {
-      const box = new VoxelDisplayCase();
-      if (this.disposed) {
-        box.dispose();
-        return box;
-      }
-      this.sandboxCase = box;
-      const adapter = new VoxelSandboxViewportAdapter(box);
-      this.sceneManager.register(adapter);
-      this.sharedRenderer.syncRendererSize();
-      this.setViewportPending('sandbox', false);
-      return box;
-    });
-    return this.sandboxPromise;
-  }
-
   private registerDomViewports(): void {
     const heroVp = document.getElementById('hero-artwork-viewport');
     if (heroVp) {
       this.viewportRegistry.register('hero', heroVp);
-    }
-    const sandboxVp = document.getElementById('sandbox-viewport');
-    if (sandboxVp) {
-      this.viewportRegistry.register('sandbox', sandboxVp);
     }
 
     const isStacked = window.innerWidth <= 900 || this.reducedMotion;
@@ -394,6 +332,19 @@ export class NexusEngine {
   };
 
   private handlePointerMove = (e: PointerEvent): void => {
+    if (!this.creeper.intro.isComplete()) {
+      const ix = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      const iy = -((e.clientY / Math.max(1, window.innerHeight)) * 2 - 1);
+      if (this.creeper.checkHover(ix, iy)) {
+        document.body.dataset.cursor = 'creeper';
+      } else {
+        delete document.body.dataset.cursor;
+      }
+    }
+
+    let updatedHeroCursor = false;
+    let updatedWorkCursor = false;
+
     for (const scene of this.sceneManager.getAll()) {
       if (!scene.setPointer || !this.sceneManager.isSceneInteractive(scene.id)) continue;
       const rect = this.viewportRegistry.measure(scene.id);
@@ -403,12 +354,52 @@ export class NexusEngine {
       const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
       if (nx >= -1.2 && nx <= 1.2 && ny >= -1.2 && ny <= 1.2) {
         scene.setPointer(Math.max(-1, Math.min(1, nx)), Math.max(-1, Math.min(1, ny)));
-        if (scene.id === 'hero') {
+        const insideViewport = nx >= -1 && nx <= 1 && ny >= -1 && ny <= 1;
+        if (scene.id === 'hero' && insideViewport) {
           const heroVp = document.getElementById('hero-artwork-viewport');
           if (heroVp) {
-            heroVp.style.cursor = this.buildersDesk.checkHover(nx, ny) ? 'pointer' : 'default';
+            updatedHeroCursor = true;
+            const target = this.buildersDesk.getHoverTarget(nx, ny);
+            if (target) {
+              heroVp.dataset.cursor = target;
+            } else {
+              delete heroVp.dataset.cursor;
+            }
+          }
+        } else if (scene.id === 'robot' || scene.id === 'ulpin') {
+          const isSticky = this.sceneManager.getExhibitionLayoutMode() === 'sticky';
+          const vp = isSticky
+            ? document.getElementById('work-stage-viewport')
+            : document.getElementById(
+                scene.id === 'robot' ? 'robot-mobile-viewport' : 'ulpin-mobile-viewport'
+              );
+          if (vp && insideViewport) {
+            if (isSticky) updatedWorkCursor = true;
+            if (scene.id === 'robot' && this.robotScene?.checkHover(nx, ny)) {
+              vp.dataset.cursor = 'robot';
+            } else if (scene.id === 'ulpin' && this.ulpinScene?.checkHover(nx, ny)) {
+              vp.dataset.cursor = 'interactive';
+            } else {
+              delete vp.dataset.cursor;
+            }
           }
         }
+      }
+    }
+
+    if (!updatedHeroCursor) {
+      const heroVp = document.getElementById('hero-artwork-viewport');
+      if (heroVp?.dataset.cursor) {
+        delete heroVp.dataset.cursor;
+      }
+      this.buildersDesk.setCreeperHovered(false);
+      this.buildersDesk.setPointer(0, 0);
+    }
+
+    if (!updatedWorkCursor) {
+      const stageVp = document.getElementById('work-stage-viewport');
+      if (stageVp?.dataset.cursor) {
+        delete stageVp.dataset.cursor;
       }
     }
   };
@@ -427,8 +418,6 @@ export class NexusEngine {
       void this.ensureRobot();
     } else if (stage === 'robot') {
       void this.ensureRobot();
-    } else if (stage === 'sandbox') {
-      void this.ensureSandbox();
     }
   }
 
@@ -601,29 +590,9 @@ export class NexusEngine {
     return 'curious';
   }
 
-  // Voxel Display Case API
-  public sandboxAdd(): void {
-    void this.ensureSandbox().then((s) => s.addBlock());
-  }
-  public sandboxRemove(): void {
-    this.sandboxCase?.removeBlock();
-  }
-  public sandboxDayNight(): boolean {
-    if (!this.sandboxCase) {
-      void this.ensureSandbox();
-      return false;
-    }
-    return this.sandboxCase.toggleDayNight();
-  }
-  public sandboxRotate(): void {
-    void this.ensureSandbox().then((s) => s.rotateBy(Math.PI / 4));
-  }
-  public sandboxReset(): void {
-    this.sandboxCase?.reset();
-  }
-
   public dispose(): void {
     this.disposed = true;
+    delete document.body.dataset.cursor;
     if (this.idlePrefetchTimer !== null) {
       window.clearTimeout(this.idlePrefetchTimer);
       this.idlePrefetchTimer = null;

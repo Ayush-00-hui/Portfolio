@@ -15,6 +15,7 @@ import {
 import { WorkExhibitionController } from './core/WorkExhibitionController';
 import { PlaylistPlayer } from './services/PlaylistPlayer';
 import { CatVibeCanvas } from './ui/CatVibeCanvas';
+import { CursorParticles } from './ui/CursorParticles';
 import { EmotionKnob } from './ui/EmotionKnob';
 import { RobotWarningOverlay } from './ui/RobotWarningOverlay';
 import { VoxelContactBg } from './ui/VoxelContactBg';
@@ -232,23 +233,25 @@ function buildCaseStudyHtml(id: CaseStudyId): { title: string; html: string } {
 function init(): void {
   (window as unknown as { __nexusBooted?: boolean }).__nexusBooted = true;
   renderStaticContent();
+  (window as unknown as { __nexusBooted?: boolean }).__nexusBooted = true;
 
   const canvas = document.getElementById('nexus-canvas') as HTMLCanvasElement | null;
   const skipBtn = document.getElementById('skip-intro-btn');
   const robotBubble = document.getElementById('robot-bubble');
   const plainBtn = document.getElementById('plain-view-btn');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cursorParticles = new CursorParticles();
   const robotWarning = new RobotWarningOverlay(reducedMotion);
 
   let emotionKnob: EmotionKnob | null = null;
   let engine: NexusEngine | null = null;
   let exhibitionRef: WorkExhibitionController | null = null;
-  let openSandboxFn: (() => void) | null = null;
 
   if (canvas) {
     try {
       engine = new NexusEngine(canvas, {
         onIntroComplete: () => {
+          delete document.body.dataset.cursor;
           document.documentElement.classList.remove('intro-pending');
           document.body.classList.remove('intro-active');
           document.body.classList.add('intro-revealed');
@@ -287,9 +290,6 @@ function init(): void {
             history.pushState(null, '', hash);
           }
           nav?.scrollToSection(chapter, 'smooth');
-        },
-        onUnlockSandbox: () => {
-          openSandboxFn?.();
         },
         onSceneHydrated: () => {
           exhibitionRef?.syncLazySceneHydration();
@@ -651,64 +651,88 @@ function init(): void {
   exhibition.setEmotionKnob(emotionKnob);
   exhibition.recompute(true);
 
-  // AFTER HOURS — Cute Cats + Official YouTube Music Playlist Player
+  // AFTER HOURS — Interactive Cats + Official YouTube Music Lounge Player
   const catCanvas = document.getElementById('cat-vibe-canvas') as HTMLCanvasElement | null;
   const catVibe = catCanvas ? new CatVibeCanvas(catCanvas) : null;
   const ytMount = document.getElementById('yt-player-mount');
   const ytPanel = document.getElementById('yt-player-panel');
   const playMusicBtn = document.getElementById('play-music-btn');
+  const prevMusicBtn = document.getElementById('prev-music-btn');
+  const nextMusicBtn = document.getElementById('next-music-btn');
   const retryMusicBtn = document.getElementById('retry-music-btn');
   const playlistNote = document.getElementById('playlist-note');
   const openYtLink = document.getElementById('open-yt-music-link');
+  const trackTitleEl = document.getElementById('player-track-title');
+  const trackArtistEl = document.getElementById('player-track-artist');
+  const trackArtImg = document.getElementById('player-art-img') as HTMLImageElement | null;
+  const trackArtFallback = document.getElementById('player-art-fallback');
 
+  let lastTrackSeq = 0;
+  let lastArtUrl: string | null = null;
   const playlistPlayer = ytMount ? new PlaylistPlayer(ytMount) : null;
   if (playlistPlayer) {
     playlistPlayer.subscribe((snap) => {
       catVibe?.setState(snap.state);
+      if (snap.trackSeq !== lastTrackSeq) {
+        lastTrackSeq = snap.trackSeq;
+        catVibe?.onTrackChange();
+      }
       if (ytPanel) ytPanel.hidden = snap.state === 'IDLE';
       if (openYtLink) openYtLink.hidden = snap.state === 'IDLE';
       if (retryMusicBtn) retryMusicBtn.hidden = snap.state !== 'ERROR';
       if (playlistNote) {
-        playlistNote.textContent = snap.statusText;
-        playlistNote.hidden = !snap.statusText;
+        const showError = snap.state === 'ERROR' && Boolean(snap.errorMessage);
+        playlistNote.textContent = showError ? snap.errorMessage ?? '' : '';
+        playlistNote.hidden = !showError;
+      }
+      if (trackTitleEl) {
+        trackTitleEl.textContent = snap.track.title;
+      }
+      if (trackArtistEl) {
+        trackArtistEl.textContent =
+          snap.state === 'WAITING' && !snap.track.videoId
+            ? 'Connecting...'
+            : snap.state === 'ERROR'
+              ? 'Playback unavailable'
+              : snap.track.artist;
+      }
+      if (trackArtImg && trackArtFallback) {
+        const url = snap.track.artworkUrl;
+        if (url) {
+          if (url !== lastArtUrl) {
+            lastArtUrl = url;
+            trackArtImg.src = url;
+          }
+          trackArtImg.hidden = false;
+          trackArtFallback.setAttribute('hidden', '');
+        } else {
+          lastArtUrl = null;
+          trackArtImg.hidden = true;
+          trackArtFallback.removeAttribute('hidden');
+        }
       }
       if (playMusicBtn) {
-        playMusicBtn.textContent =
+        playMusicBtn.setAttribute('data-state', snap.state);
+        playMusicBtn.setAttribute(
+          'aria-label',
           snap.state === 'PLAYING'
-            ? 'PAUSE MUSIC'
+            ? 'Pause music'
             : snap.state === 'WAITING'
-              ? 'CONNECTING...'
-              : 'PLAY MUSIC';
+              ? 'Connecting to YouTube Music'
+              : 'Play music'
+        );
       }
     });
   }
 
   playMusicBtn?.addEventListener('click', () => playlistPlayer?.toggle());
+  prevMusicBtn?.addEventListener('click', () => playlistPlayer?.previous());
+  nextMusicBtn?.addEventListener('click', () => playlistPlayer?.next());
   retryMusicBtn?.addEventListener('click', () => playlistPlayer?.retry());
 
-  // Glass Display Case Easter Egg
-  const sbHud = document.getElementById('sandbox-hud');
-  const openSandbox = () => {
-    lifecycle.setOverrideStage('sandbox');
-    document.body.classList.add('sandbox-mode');
-    if (sbHud) sbHud.hidden = false;
-    window.dispatchEvent(new Event('resize'));
-  };
-  openSandboxFn = openSandbox;
-  document.getElementById('open-sandbox-btn')?.addEventListener('click', openSandbox);
-  document.getElementById('exit-sandbox-btn')?.addEventListener('click', () => {
-    lifecycle.setOverrideStage(null);
-    document.body.classList.remove('sandbox-mode');
-    if (sbHud) sbHud.hidden = true;
-  });
   document.getElementById('replay-intro-btn')?.addEventListener('click', () => {
     window.location.href = `${window.location.origin}${window.location.pathname}`;
   });
-  document.getElementById('sb-add-btn')?.addEventListener('click', () => engine?.sandboxAdd());
-  document.getElementById('sb-rem-btn')?.addEventListener('click', () => engine?.sandboxRemove());
-  document.getElementById('sb-light-btn')?.addEventListener('click', () => engine?.sandboxDayNight());
-  document.getElementById('sb-rot-btn')?.addEventListener('click', () => engine?.sandboxRotate());
-  document.getElementById('sb-reset-btn')?.addEventListener('click', () => engine?.sandboxReset());
 
   // Mobile Menu & Copy Email
   const menuBtn = document.getElementById('mobile-menu-btn');
@@ -828,9 +852,6 @@ function init(): void {
         openAntiCheatLab: () => {
           void openAntiCheatLab();
         },
-        openSandbox: () => {
-          openSandboxFn?.();
-        },
         togglePlainView: () => {
           const next = !document.body.classList.contains('plain-view');
           nav?.setPlainView(next);
@@ -892,6 +913,7 @@ function init(): void {
     exhibition.dispose();
     lifecycle.dispose();
     robotWarning.dispose();
+    cursorParticles.dispose();
     emotionKnob?.dispose();
     playlistPlayer?.dispose();
     catVibe?.dispose();

@@ -68,7 +68,7 @@ export class SharedRenderer {
       powerPreference: 'high-performance',
     });
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.0;
+    this.renderer.toneMappingExposure = 1.06;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -279,7 +279,6 @@ export class SharedRenderer {
     const hasOpaqueFullscreen = fullscreenScenes.some((s) => (s.clearAlpha ?? 1) >= 0.99);
 
     if (!hasOpaqueFullscreen) {
-      const isSandboxActive = this.sceneManager.getActiveStage() === 'sandbox';
       const layoutMode = this.sceneManager.getExhibitionLayoutMode();
       const renderChapters = this.sceneManager.getExhibitionRenderChapters();
       let stickyExhibitionDrawn = false;
@@ -288,14 +287,6 @@ export class SharedRenderer {
       for (const scene of allScenes) {
         if (scene.isFullscreenActive?.()) continue;
         if (scene.id === 'intro') {
-          skippedStages.push(scene.id);
-          continue;
-        }
-        if (isSandboxActive && scene.id !== 'sandbox') {
-          skippedStages.push(scene.id);
-          continue;
-        }
-        if (!isSandboxActive && scene.id === 'sandbox') {
           skippedStages.push(scene.id);
           continue;
         }
@@ -313,7 +304,7 @@ export class SharedRenderer {
       }
 
       // Render active sticky exhibition scene(s) inside #work-stage-viewport in explicit order
-      if (!isSandboxActive && layoutMode === 'sticky') {
+      if (layoutMode === 'sticky') {
         const renderSet = new Set<StageId>(renderChapters);
         for (const chId of renderChapters) {
           const chScene = this.sceneManager.get(chId);

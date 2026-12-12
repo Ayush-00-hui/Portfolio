@@ -223,6 +223,8 @@ export class CreeperHero implements SectionViewportScene {
   private readonly tmpVec = new THREE.Vector3();
   private readonly tmpCamPos = new THREE.Vector3();
   private readonly tmpLookAt = new THREE.Vector3();
+  private readonly hoverRaycaster = new THREE.Raycaster();
+  private readonly hoverNdc = new THREE.Vector2();
 
   private reducedMotion: boolean;
   private isMobile = false;
@@ -232,6 +234,11 @@ export class CreeperHero implements SectionViewportScene {
   private hasCleanedUpCinematic = false;
   private viewportWidth = 1280;
   private viewportHeight = 720;
+  private viewportAspect = 16 / 9;
+  private targetParallaxX = 0;
+  private targetParallaxY = 0;
+  private parallaxX = 0;
+  private parallaxY = 0;
 
   constructor(options: CreeperHeroOptions = {}) {
     this.reducedMotion =
@@ -301,7 +308,8 @@ export class CreeperHero implements SectionViewportScene {
     this.viewportHeight = Math.max(1, height);
     this.isMobile = width < 768;
     const safeAspect = aspect > 0 ? aspect : this.viewportWidth / this.viewportHeight;
-    this.camera.fov = this.isMobile ? 48 : 42;
+    this.viewportAspect = safeAspect;
+    this.camera.fov = this.getFramingProfile().fov;
     this.camera.aspect = safeAspect;
     this.camera.updateProjectionMatrix();
     if (this.dissolveUniforms) {
@@ -309,8 +317,66 @@ export class CreeperHero implements SectionViewportScene {
     }
   }
 
-  public setPointer(_nx: number, _ny: number): void {
-    // Opening cinematic ignores pointer tracking
+  public setPointer(nx: number, ny: number): void {
+    if (this.isMobile || this.reducedMotion) {
+      this.targetParallaxX = 0;
+      this.targetParallaxY = 0;
+      return;
+    }
+    this.targetParallaxX = THREE.MathUtils.clamp(nx, -1, 1);
+    this.targetParallaxY = THREE.MathUtils.clamp(ny, -1, 1);
+  }
+
+  private getFramingProfile(): {
+    fov: number;
+    zOffset: number;
+    yOffset: number;
+    lookYOffset: number;
+    arrivalStartX: number;
+  } {
+    const w = this.viewportWidth;
+    const a = this.viewportAspect;
+    if (w < 640 || a < 0.72) {
+      const narrowExtra = Math.min(0.85, Math.max(0, (0.68 - a) * 2.0));
+      return {
+        fov: 52,
+        zOffset: 1.5 + narrowExtra,
+        yOffset: 0.18,
+        lookYOffset: 0.14,
+        arrivalStartX: -0.45,
+      };
+    }
+    if (w < 1024 || a < 1.15) {
+      const portraitPad = a < 0.95 ? 1.15 : 0.55;
+      return {
+        fov: 45,
+        zOffset: portraitPad,
+        yOffset: a < 0.95 ? 0.14 : 0.06,
+        lookYOffset: a < 0.95 ? 0.09 : 0.04,
+        arrivalStartX: -0.72,
+      };
+    }
+    return {
+      fov: 40,
+      zOffset: 0,
+      yOffset: 0,
+      lookYOffset: 0,
+      arrivalStartX: -1.05,
+    };
+  }
+
+  /** Returns true when cursor hovers the intro Creeper character before blast. */
+  public checkHover(nx: number, ny: number): boolean {
+    if (this.hasCleanedUpCinematic || !this.worldGroup.visible || !this.creeperRoot.visible) {
+      return false;
+    }
+    const snap = this.intro.getSnapshot();
+    if (snap.state === 'BLAST' || snap.state === 'REVEAL' || snap.state === 'COMPLETE') {
+      return false;
+    }
+    this.hoverNdc.set(nx, ny);
+    this.hoverRaycaster.setFromCamera(this.hoverNdc, this.camera);
+    return this.hoverRaycaster.intersectObject(this.creeperRoot, true).length > 0;
   }
 
   /** Retained for safe backwards compatibility. */
@@ -513,7 +579,7 @@ export class CreeperHero implements SectionViewportScene {
 
     const heightAt = (gx: number, gz: number): number => {
       // Wide sunlit central meadow clearing so Creeper walks naturally with open vista
-      if (Math.abs(gx) <= 3 && gz >= -7 && gz <= 5) return 0;
+      if (Math.abs(gx) <= 3 && gz >= -7 && gz <= 8) return 0;
 
       let h = 0;
       if (gx <= -4) {
@@ -537,7 +603,7 @@ export class CreeperHero implements SectionViewportScene {
     const stoneTints = [0xffffff, 0xebede9, 0xd8dcd6];
 
     for (let gx = -8; gx <= 8; gx++) {
-      for (let gz = -12; gz <= 5; gz++) {
+      for (let gz = -12; gz <= 8; gz++) {
         const h = heightAt(gx, gz);
         const wx = gx * B;
         const wz = gz * B;
@@ -1054,22 +1120,30 @@ export class CreeperHero implements SectionViewportScene {
     }
   }
 
-  private updateIntroChoreography(snap: IntroSnapshot, _dt: number): void {
+  private updateIntroChoreography(snap: IntroSnapshot, dt: number): void {
     const p = snap.phaseProgress;
     let chargeGlow = 0;
+
+    const framing = this.getFramingProfile();
+    const parallaxScale = !this.isMobile && !this.reducedMotion && snap.state === 'PLAYING' ? 1 : 0;
+    const pLerp = Math.min(1, dt * 5.5);
+    this.parallaxX += (this.targetParallaxX * parallaxScale - this.parallaxX) * pLerp;
+    this.parallaxY += (this.targetParallaxY * parallaxScale - this.parallaxY) * pLerp;
+    const px = this.parallaxX * 0.14;
+    const py = this.parallaxY * 0.06;
 
     // Camera baseline setup per subPhase
     if (snap.state === 'LOADING' || snap.subPhase === 'arrival') {
       // 0.0-0.7s Arrival: sweeping crane/dolly reveal of sunny voxel diorama
       this.clearAlpha = 1;
-      this.clearColor = 0x0b0c10;
+      this.clearColor = 0x090a0c;
       this.worldGroup.visible = true;
       this.scene.fog = this.worldFog;
       if (this.dissolveQuad) this.dissolveQuad.visible = false;
 
       this.creeperRoot.visible = true;
-      this.creeperRoot.position.set(0.18, 0, -2.95);
-      this.creeperRoot.rotation.set(0, 0.44, 0);
+      this.creeperRoot.position.set(0.14, 0, -2.9);
+      this.creeperRoot.rotation.set(0, 0.4, 0);
       this.creeperRoot.scale.setScalar(1);
       this.setLegWalkPose(0);
       if (this.bodyPivot) {
@@ -1080,19 +1154,18 @@ export class CreeperHero implements SectionViewportScene {
       }
 
       const ease = THREE.MathUtils.smoothstep(p, 0, 1);
-      const mobileZ = this.isMobile ? 0.75 : 0;
       this.tmpCamPos.set(
-        THREE.MathUtils.lerp(-1.45, 0.12, ease),
-        THREE.MathUtils.lerp(2.38, 1.48, ease),
-        THREE.MathUtils.lerp(6.1 + mobileZ, 4.75 + mobileZ, ease)
+        THREE.MathUtils.lerp(framing.arrivalStartX, 0.08, ease) + px,
+        THREE.MathUtils.lerp(2.26 + framing.yOffset, 1.44 + framing.yOffset, ease) + py,
+        THREE.MathUtils.lerp(6.05 + framing.zOffset, 4.82 + framing.zOffset, ease)
       );
       this.tmpLookAt.set(
-        THREE.MathUtils.lerp(-0.35, 0.0, ease),
-        THREE.MathUtils.lerp(1.02, 0.92, ease),
-        THREE.MathUtils.lerp(-2.5, -1.2, ease)
+        THREE.MathUtils.lerp(-0.22, 0.0, ease),
+        THREE.MathUtils.lerp(1.0 + framing.lookYOffset, 0.94 + framing.lookYOffset, ease),
+        THREE.MathUtils.lerp(-2.4, -1.15, ease)
       );
     } else if (snap.subPhase === 'encounter') {
-      // 0.7-1.5s Encounter: spots camera, tilts head, walks forward in 4-legged alternation
+      // 0.7-1.5s Encounter: spots camera, tilts head, walks forward centered in frame
       this.clearAlpha = 1;
       this.worldGroup.visible = true;
       this.scene.fog = this.worldFog;
@@ -1102,12 +1175,12 @@ export class CreeperHero implements SectionViewportScene {
       const spotP = THREE.MathUtils.smoothstep(p, 0, 0.3);
       const walkP = THREE.MathUtils.clamp((p - 0.26) / 0.74, 0, 1);
 
-      const startX = THREE.MathUtils.lerp(0.18, 0, spotP);
-      const z = THREE.MathUtils.lerp(-2.95, 1.55, THREE.MathUtils.smoothstep(walkP, 0, 1));
+      const startX = THREE.MathUtils.lerp(0.14, 0, spotP);
+      const z = THREE.MathUtils.lerp(-2.9, 1.5, THREE.MathUtils.smoothstep(walkP, 0, 1));
       const stridePhase = walkP * Math.PI * 6.5;
 
       this.creeperRoot.position.set(startX, Math.abs(Math.sin(stridePhase)) * 0.045 * (walkP > 0 ? 1 : 0), z);
-      this.creeperRoot.rotation.set(0, THREE.MathUtils.lerp(0.44, 0, spotP), 0);
+      this.creeperRoot.rotation.set(0, THREE.MathUtils.lerp(0.4, 0, spotP), 0);
       this.creeperRoot.scale.setScalar(1);
 
       this.setLegWalkPose(walkP > 0 ? stridePhase : 0);
@@ -1126,27 +1199,30 @@ export class CreeperHero implements SectionViewportScene {
         );
       }
 
-      const mobileZ = this.isMobile ? 0.75 : 0;
       this.tmpCamPos.set(
-        THREE.MathUtils.lerp(0.12, 0, walkP),
-        THREE.MathUtils.lerp(1.48, 1.32, walkP),
-        THREE.MathUtils.lerp(4.75 + mobileZ, 4.45 + mobileZ, walkP)
+        THREE.MathUtils.lerp(0.08, 0, walkP) + px,
+        THREE.MathUtils.lerp(1.44 + framing.yOffset, 1.32 + framing.yOffset, walkP) + py,
+        THREE.MathUtils.lerp(4.82 + framing.zOffset, 4.55 + framing.zOffset, walkP)
       );
-      this.tmpLookAt.set(0, THREE.MathUtils.lerp(0.92, 0.98, walkP), THREE.MathUtils.lerp(-1.2, 0.65, walkP));
+      this.tmpLookAt.set(
+        0,
+        THREE.MathUtils.lerp(0.94 + framing.lookYOffset, 0.98 + framing.lookYOffset, walkP),
+        THREE.MathUtils.lerp(-1.15, 0.65, walkP)
+      );
     } else if (snap.subPhase === 'suspense') {
-      // 1.5-2.3s Suspense: foreground pause, swell, tremor, controlled glow, camera retreat, "OH NO."
+      // 1.5-2.3s Suspense: centered foreground pause, swell, gentle tremor, subtle zoom back, "OH NO."
       this.clearAlpha = 1;
       this.worldGroup.visible = true;
       this.scene.fog = this.worldFog;
       if (this.dissolveQuad) this.dissolveQuad.visible = false;
 
       this.creeperRoot.visible = true;
-      const swell = 1 + THREE.MathUtils.smoothstep(p, 0, 1) * 0.24;
-      const tremor = (0.25 + p * 0.75) * 0.022;
+      const swell = 1 + THREE.MathUtils.smoothstep(p, 0, 1) * 0.22;
+      const tremor = (0.25 + p * 0.75) * 0.02;
       this.creeperRoot.position.set(
         Math.sin(this.localElapsed * 56) * tremor,
         0,
-        1.55 + Math.cos(this.localElapsed * 48) * tremor * 0.5
+        1.5 + Math.cos(this.localElapsed * 48) * tremor * 0.5
       );
       this.creeperRoot.rotation.set(0, 0, 0);
       this.creeperRoot.scale.set(swell * 1.04, 1 + (swell - 1) * 0.65, swell * 1.04);
@@ -1158,28 +1234,31 @@ export class CreeperHero implements SectionViewportScene {
 
       chargeGlow = snap.chargeGlow;
 
-      const mobileZ = this.isMobile ? 0.85 : 0;
       const retreat = THREE.MathUtils.smoothstep(p, 0, 1);
       this.tmpCamPos.set(
-        0,
-        THREE.MathUtils.lerp(1.32, 1.4, retreat),
-        THREE.MathUtils.lerp(4.45 + mobileZ, 4.95 + mobileZ, retreat)
+        px * 0.5,
+        THREE.MathUtils.lerp(1.32 + framing.yOffset, 1.4 + framing.yOffset, retreat) + py * 0.5,
+        THREE.MathUtils.lerp(4.55 + framing.zOffset, 5.05 + framing.zOffset, retreat)
       );
-      this.tmpLookAt.set(0, THREE.MathUtils.lerp(0.98, 1.04, retreat), THREE.MathUtils.lerp(0.65, 1.15, retreat));
+      this.tmpLookAt.set(
+        0,
+        THREE.MathUtils.lerp(0.98 + framing.lookYOffset, 1.04 + framing.lookYOffset, retreat),
+        THREE.MathUtils.lerp(0.65, 1.12, retreat)
+      );
     } else if (snap.state === 'BLAST') {
-      // 2.3-2.9s Explosion: multi-layer voxel blast + smoke + shockwave + block-dissolve shader mask
-      this.clearAlpha = 1;
-      this.clearColor = 0x0b0c10;
+      // 2.3-2.9s Explosion: multi-layer voxel blast + smoke + shockwave + transparent block-dissolve portal
+      this.clearColor = 0x090a0c;
 
       if (!this.blastFired) {
         this.blastFired = true;
-        this.spawnBlastLayers(new THREE.Vector3(0, 0.95, 1.55));
+        this.spawnBlastLayers(new THREE.Vector3(0, 0.95, 1.5));
       }
 
       this.creeperRoot.visible = false;
 
       if (snap.dissolveProgress > 0) {
         this.captureWorldSnapshot();
+        this.clearAlpha = 0;
         this.worldGroup.visible = false;
         this.scene.fog = null;
         if (this.dissolveQuad && this.dissolveUniforms) {
@@ -1188,19 +1267,19 @@ export class CreeperHero implements SectionViewportScene {
           this.dissolveUniforms.uBlastWave.value = snap.blastWave;
         }
       } else {
+        this.clearAlpha = 1;
         this.worldGroup.visible = true;
         this.scene.fog = this.worldFog;
         if (this.dissolveQuad) this.dissolveQuad.visible = false;
       }
 
-      const mobileZ = this.isMobile ? 0.85 : 0;
       const imp = snap.cameraImpulse;
       this.tmpCamPos.set(
         Math.sin(this.localElapsed * 52) * 0.14 * imp,
-        1.4 + Math.cos(this.localElapsed * 44) * 0.1 * imp,
-        4.95 + mobileZ + imp * 0.34
+        1.4 + framing.yOffset + Math.cos(this.localElapsed * 44) * 0.1 * imp,
+        5.05 + framing.zOffset + imp * 0.34
       );
-      this.tmpLookAt.set(0, 1.0, 1.15);
+      this.tmpLookAt.set(0, 1.02 + framing.lookYOffset, 1.12);
     } else if (snap.state === 'REVEAL') {
       // 2.9-3.5s Identity Reveal: HeroArtwork + AYUSH ARYA. show underneath; trailing voxels drift right
       this.clearAlpha = 0;
@@ -1223,9 +1302,8 @@ export class CreeperHero implements SectionViewportScene {
         this.dissolveUniforms.uBlastWave.value = 1;
       }
 
-      const mobileZ = this.isMobile ? 0.85 : 0;
-      this.tmpCamPos.set(0, 1.4, 4.95 + mobileZ);
-      this.tmpLookAt.set(0, 1.0, 1.15);
+      this.tmpCamPos.set(0, 1.4 + framing.yOffset, 5.05 + framing.zOffset);
+      this.tmpLookAt.set(0, 1.02 + framing.lookYOffset, 1.12);
     }
 
     this.applyChargeGlow(chargeGlow);
@@ -1255,6 +1333,7 @@ export class CreeperHero implements SectionViewportScene {
   }
 
   private spawnBlastLayers(origin: THREE.Vector3): void {
+    const mobileScale = this.isMobile ? 0.6 : 1;
     const pushDebris = (
       list: VoxelDebris[],
       cap: number,
@@ -1264,7 +1343,8 @@ export class CreeperHero implements SectionViewportScene {
       scaleMax: number,
       biasTowardCamera: number
     ) => {
-      for (let i = 0; i < cap; i++) {
+      const scaledCap = Math.max(12, Math.round(cap * mobileScale));
+      for (let i = 0; i < scaledCap; i++) {
         const theta = Math.random() * Math.PI * 2;
         const phi = Math.random() * Math.PI * 0.72;
         const spd = speedBase * (0.42 + Math.random() * 0.88);
@@ -1310,7 +1390,8 @@ export class CreeperHero implements SectionViewportScene {
     );
 
     const smokeColors = [0xf3f1eb, 0xdce8e0, 0xcbd5d0, 0xa7c9b6];
-    for (let i = 0; i < 54; i++) {
+    const smokeCount = this.isMobile ? 30 : 54;
+    for (let i = 0; i < smokeCount; i++) {
       const theta = Math.random() * Math.PI * 2;
       const spd = 2.6 * (0.35 + Math.random() * 0.9);
       this.smokeParticles.push({
@@ -1333,7 +1414,7 @@ export class CreeperHero implements SectionViewportScene {
     }
 
     if (this.blastFlashLight) {
-      this.blastFlashLight.intensity = 9.0;
+      this.blastFlashLight.intensity = 5.6;
     }
     if (this.shockwaveRing) {
       this.shockwaveRing.visible = true;
@@ -1344,7 +1425,7 @@ export class CreeperHero implements SectionViewportScene {
 
   private spawnTrailingHeroVoxels(): void {
     if (this.driftVoxels.length > 0) return;
-    const palette = [0x4ade80, 0x2f855a, 0x6ee7b7, 0xd8d2c5, 0xf3f1eb];
+    const palette = [0x4ade80, 0x2e7d52, 0xb59b75, 0xe8e6e0, 0x86efac];
 
     for (let i = 0; i < 30; i++) {
       const spreadY = ((i % 7) - 3) * 0.3;

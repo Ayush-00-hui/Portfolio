@@ -62,7 +62,7 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
   public readonly group = new THREE.Group();
   public readonly scene = new THREE.Scene();
   public readonly camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
-  public readonly clearColor = 0x0b0c10;
+  public readonly clearColor = 0x090a0c;
   public readonly clearAlpha = 0;
 
   private readonly tracker = new ResourceTracker();
@@ -182,8 +182,8 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight(0xf8fafc, 0x263142, 0.76);
-    const key = new THREE.DirectionalLight(0xfffaf0, 1.24);
+    const hemi = new THREE.HemisphereLight(0xe8e6e0, 0x161920, 0.72);
+    const key = new THREE.DirectionalLight(0xfff4e2, 1.08);
     key.position.set(6.5, 9.8, 6.5);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -197,10 +197,10 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     key.shadow.normalBias = 0.015;
     key.shadow.radius = 3;
 
-    const fill = new THREE.DirectionalLight(0xdbeafe, 0.48);
+    const fill = new THREE.DirectionalLight(0xd0e2f6, 0.44);
     fill.position.set(-6.5, 4.5, 5.0);
 
-    const rim = new THREE.DirectionalLight(0xf1f5f9, 0.36);
+    const rim = new THREE.DirectionalLight(0xb59b75, 0.40);
     rim.position.set(0, 5.0, -7.0);
 
     this.scene.add(hemi, key, fill, rim);
@@ -215,7 +215,7 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     ];
     const pGeo = this.tracker.trackGeometry(new THREE.BufferGeometry().setFromPoints(parcelPts));
     this.parcelBorderMat = this.tracker.trackMaterial(
-      new THREE.LineBasicMaterial({ color: 0xd98a3c, transparent: true, opacity: 1 })
+      new THREE.LineBasicMaterial({ color: 0xb59b75, transparent: true, opacity: 0.92 })
     );
     this.parcelBorderLoop = new THREE.LineLoop(pGeo, this.parcelBorderMat);
     this.parcelGroup.add(this.parcelBorderLoop);
@@ -223,11 +223,11 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     const groundGeo = this.tracker.trackGeometry(new THREE.PlaneGeometry(5.8, 4.6));
     this.parcelGroundMat = this.tracker.trackMaterial(
       new THREE.MeshStandardMaterial({
-        color: 0x161a23,
+        color: 0x111316,
         roughness: 0.92,
         metalness: 0.04,
         transparent: true,
-        opacity: 0.84,
+        opacity: 0.88,
         side: THREE.DoubleSide,
       })
     );
@@ -779,6 +779,17 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     this.state.isXRay = enabled;
     this.applyTransitionVisuals();
     this.emitState();
+  }
+
+  /** Returns true when cursor hovers clickable building units or floor strata. */
+  public checkHover(nx: number, ny: number): boolean {
+    if (!this.group.visible) return false;
+    this.pointerNdc.set(nx, ny);
+    this.raycaster.setFromCamera(this.pointerNdc, this.camera);
+    if (this.unitMeshes.length > 0 && this.raycaster.intersectObjects(this.unitMeshes, false).length > 0) {
+      return true;
+    }
+    return this.floorGroups.some((fg) => this.raycaster.intersectObject(fg, true).length > 0);
   }
 
   public handleClick(nx: number, ny: number): number | null {

@@ -10,14 +10,14 @@ export function createProceduralEnvironment(renderer: THREE.WebGLRenderer): THRE
   pmrem.compileEquirectangularShader();
 
   const envScene = new THREE.Scene();
-  envScene.background = new THREE.Color(0x161820);
+  envScene.background = new THREE.Color(0x0d0f13);
 
   const panels: { pos: [number, number, number]; size: [number, number]; color: number; mult: number }[] = [
-    { pos: [0, 9, 4], size: [18, 10], color: 0xfff6e8, mult: 3.6 },   // Overhead warm softbox
-    { pos: [9, 4, 6], size: [12, 10], color: 0xffd79e, mult: 2.8 },   // Key right
-    { pos: [-9, 3, 4], size: [12, 10], color: 0xc7e0ff, mult: 2.2 },  // Cool fill left
-    { pos: [0, 2, -10], size: [18, 6], color: 0xe2e8f0, mult: 2.4 },  // Back rim
-    { pos: [0, -8, 0], size: [20, 20], color: 0x2a2622, mult: 1.0 },  // Warm ground bounce
+    { pos: [0, 9.5, 4], size: [18, 10], color: 0xf6eee2, mult: 3.1 },   // Overhead warm-ivory studio softbox
+    { pos: [9, 4.5, 6], size: [12, 10], color: 0xffe4be, mult: 2.3 },   // Warm bronze key strip
+    { pos: [-9, 3.5, 4], size: [12, 10], color: 0xd0e2f8, mult: 1.8 },  // Neutral cool architectural fill
+    { pos: [0, 2.5, -10], size: [18, 6], color: 0xe6e4de, mult: 2.0 },  // Crisp edge rim strip
+    { pos: [0, -8, 0], size: [20, 20], color: 0x221d18, mult: 0.9 },    // Warm walnut ground bounce
   ];
 
   const disposables: { g: THREE.BufferGeometry; m: THREE.Material }[] = [];

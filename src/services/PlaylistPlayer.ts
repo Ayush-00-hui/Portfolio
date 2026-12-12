@@ -10,6 +10,13 @@ export type PlaylistErrorCode =
   | 'BUFFERING_TIMEOUT'
   | 'PLAYER_ERROR';
 
+export interface TrackMetadata {
+  videoId: string | null;
+  title: string;
+  artist: string;
+  artworkUrl: string | null;
+}
+
 export interface PlaylistPlayerSnapshot {
   state: PlaylistPlayerState;
   statusText: string;
@@ -18,6 +25,8 @@ export interface PlaylistPlayerSnapshot {
   isReady: boolean;
   playlistId: string;
   playlistUrl: string;
+  track: TrackMetadata;
+  trackSeq: number;
 }
 
 export type PlaylistStateListener = (snapshot: PlaylistPlayerSnapshot) => void;
@@ -27,9 +36,23 @@ interface YTPlayerEvent {
   data: number;
 }
 
+interface YTVideoData {
+  video_id?: string;
+  author?: string;
+  title?: string;
+}
+
 interface YTPlayerInstance {
   playVideo(): void;
   pauseVideo(): void;
+  playVideoAt?(index: number): void;
+  previousVideo?(): void;
+  nextVideo?(): void;
+  setShuffle?(shufflePlaylist: boolean): void;
+  setLoop?(loopPlaylists: boolean): void;
+  getPlaylist?(): string[];
+  getVideoData?(): YTVideoData;
+  getPlaylistIndex?(): number;
   destroy(): void;
   getPlayerState?(): number;
 }
@@ -96,10 +119,25 @@ export class PlaylistPlayer {
   private disposed = false;
 
   private waitingTimer: number | null = null;
+  private trackPollTimer: number | null = null;
+  private stablePlayTimer: number | null = null;
+  private pendingTrackStep: 'prev' | 'next' | null = null;
+  private hasConfiguredShuffle = false;
+  private hasPickedInitialRandom = false;
+  private pendingCycleReshuffle = false;
+  private lastPlayingVideoId: string | null = null;
+  private consecutiveErrorCount = 0;
   private state: PlaylistPlayerState = 'IDLE';
-  private statusText = 'Ready · YouTube Music playlist';
+  private statusText = '';
   private errorCode: PlaylistErrorCode | null = null;
   private errorMessage: string | null = null;
+  private trackSeq = 0;
+  private track: TrackMetadata = {
+    videoId: null,
+    title: 'After Hours Playlist',
+    artist: 'YouTube Music',
+    artworkUrl: null,
+  };
 
   constructor(mountEl: HTMLElement) {
     this.mountEl = mountEl;
@@ -114,6 +152,8 @@ export class PlaylistPlayer {
       isReady: this.isReady,
       playlistId: MUSIC_CONFIG.playlistId,
       playlistUrl: MUSIC_CONFIG.playlistUrl,
+      track: { ...this.track },
+      trackSeq: this.trackSeq,
     };
   }
 
@@ -156,6 +196,8 @@ export class PlaylistPlayer {
     if (this.disposed) return;
     this.pendingPlay = false;
     this.clearWaitingTimer();
+    this.clearStablePlayTimer();
+    this.stopTrackPolling();
     if (this.player && this.isReady) {
       this.player.pauseVideo();
     } else {
@@ -163,9 +205,52 @@ export class PlaylistPlayer {
     }
   }
 
+  public previous(): void {
+    if (this.disposed) return;
+    this.errorCode = null;
+    this.errorMessage = null;
+    if (this.player && this.isReady) {
+      this.pendingPlay = true;
+      this.trackSeq++;
+      this.setState('WAITING', 'Previous track...');
+      try {
+        this.player.previousVideo?.();
+      } catch {
+        this.requestPlayback();
+      }
+      window.setTimeout(() => this.refreshTrackMetadata(true), 180);
+      return;
+    }
+    this.pendingTrackStep = 'prev';
+    this.play();
+  }
+
+  public next(): void {
+    if (this.disposed) return;
+    this.errorCode = null;
+    this.errorMessage = null;
+    if (this.player && this.isReady) {
+      this.pendingPlay = true;
+      this.trackSeq++;
+      this.setState('WAITING', 'Next track...');
+      try {
+        this.player.nextVideo?.();
+      } catch {
+        this.requestPlayback();
+      }
+      window.setTimeout(() => this.refreshTrackMetadata(true), 180);
+      return;
+    }
+    this.pendingTrackStep = 'next';
+    this.play();
+  }
+
   public retry(): void {
     if (this.disposed) return;
     this.clearWaitingTimer();
+    this.clearStablePlayTimer();
+    this.stopTrackPolling();
+    this.consecutiveErrorCount = 0;
     this.errorCode = null;
     this.errorMessage = null;
 
@@ -190,6 +275,8 @@ export class PlaylistPlayer {
     this.disposed = true;
     this.pendingPlay = false;
     this.clearWaitingTimer();
+    this.clearStablePlayTimer();
+    this.stopTrackPolling();
     this.listeners.clear();
     if (this.player) {
       try {
@@ -324,7 +411,16 @@ export class PlaylistPlayer {
             if (this.disposed) return;
             this.creatingPlayer = false;
             this.isReady = true;
-            if (this.pendingPlay) {
+            this.applyInitialShuffle();
+            this.refreshTrackMetadata(false);
+            if (this.pendingTrackStep && this.player) {
+              const step = this.pendingTrackStep;
+              this.pendingTrackStep = null;
+              this.hasPickedInitialRandom = true;
+              if (step === 'next') this.player.nextVideo?.();
+              else this.player.previousVideo?.();
+              window.setTimeout(() => this.refreshTrackMetadata(true), 220);
+            } else if (this.pendingPlay) {
               this.requestPlayback();
             }
           },
@@ -346,11 +442,39 @@ export class PlaylistPlayer {
     }
   }
 
+  private applyInitialShuffle(): void {
+    if (!this.player || this.hasConfiguredShuffle) return;
+    this.hasConfiguredShuffle = true;
+    try {
+      this.player.setShuffle?.(true);
+      this.player.setLoop?.(false);
+    } catch {
+      // Ignore optional shuffle call failures on partial mocks
+    }
+  }
+
+  private pickRandomizedIndex(list: readonly string[]): number {
+    if (list.length <= 1) return 0;
+    let idx = Math.floor(Math.random() * list.length);
+    if (this.lastPlayingVideoId && list[idx] === this.lastPlayingVideoId) {
+      idx = (idx + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length;
+    }
+    return idx;
+  }
+
   private requestPlayback(): void {
     if (!this.player || !this.isReady) return;
     this.setState('WAITING', 'Starting YouTube Music playback...');
     this.startWaitingTimer(AUTOPLAY_GUARD_MS, 'AUTOPLAY_BLOCKED');
     try {
+      if (!this.hasPickedInitialRandom) {
+        this.hasPickedInitialRandom = true;
+        const playlist = this.player.getPlaylist?.();
+        if (Array.isArray(playlist) && playlist.length > 1 && this.player.playVideoAt) {
+          this.player.playVideoAt(this.pickRandomizedIndex(playlist));
+          return;
+        }
+      }
       this.player.playVideo();
     } catch {
       this.pendingPlay = false;
@@ -369,21 +493,47 @@ export class PlaylistPlayer {
       this.pendingPlay = false;
       this.cuePlayAttempted = false;
       this.clearWaitingTimer();
+      this.scheduleStablePlayReset();
       this.errorCode = null;
       this.errorMessage = null;
-      this.setState('PLAYING', 'Playing YouTube Music playlist');
+      this.refreshTrackMetadata(false);
+
+      // Avoid immediate back-to-back repeat cleanly right after a full cycle reshuffle
+      if (this.pendingCycleReshuffle) {
+        this.pendingCycleReshuffle = false;
+        const playlist = this.player?.getPlaylist?.();
+        if (
+          this.track.videoId &&
+          this.track.videoId === this.lastPlayingVideoId &&
+          Array.isArray(playlist) &&
+          playlist.length > 1
+        ) {
+          this.player?.nextVideo?.();
+          return;
+        }
+      }
+
+      if (this.track.videoId) {
+        this.lastPlayingVideoId = this.track.videoId;
+      }
+      this.startTrackPolling();
+      this.setState('PLAYING', 'Playing');
       return;
     }
 
     if (ytState === states.BUFFERING) {
       this.startWaitingTimer(BUFFERING_TIMEOUT_MS, 'BUFFERING_TIMEOUT');
-      this.setState('WAITING', 'Buffering playlist...');
+      this.refreshTrackMetadata(false);
+      this.setState('WAITING', 'Buffering...');
       return;
     }
 
     if (ytState === states.PAUSED) {
       this.pendingPlay = false;
       this.clearWaitingTimer();
+      this.clearStablePlayTimer();
+      this.stopTrackPolling();
+      this.refreshTrackMetadata(false);
       this.setState('PAUSED', 'Paused');
       return;
     }
@@ -391,17 +541,37 @@ export class PlaylistPlayer {
     if (ytState === states.ENDED) {
       this.pendingPlay = false;
       this.clearWaitingTimer();
-      this.setState('IDLE', 'Playlist ended');
+      this.clearStablePlayTimer();
+      this.stopTrackPolling();
+      if (this.player && this.isReady) {
+        // Reshuffle automatically after a full playlist cycle without repeating immediately
+        this.pendingCycleReshuffle = true;
+        try {
+          this.player.setShuffle?.(true);
+          const playlist = this.player.getPlaylist?.();
+          if (Array.isArray(playlist) && playlist.length > 1 && this.player.playVideoAt) {
+            this.player.playVideoAt(this.pickRandomizedIndex(playlist));
+          } else {
+            this.player.nextVideo?.();
+          }
+          this.setState('WAITING', 'Shuffling next cycle...');
+          return;
+        } catch {
+          // Fall through cleanly if player refuses cycle restart
+        }
+      }
+      this.setState('IDLE', '');
       return;
     }
 
     if (ytState === states.CUED) {
+      this.refreshTrackMetadata(false);
       if (this.pendingPlay && !this.cuePlayAttempted) {
         this.cuePlayAttempted = true;
         this.requestPlayback();
       } else if (!this.pendingPlay && this.state !== 'ERROR') {
         this.clearWaitingTimer();
-        this.setState('IDLE', 'Ready · YouTube Music playlist');
+        this.setState('IDLE', '');
       }
       return;
     }
@@ -415,6 +585,30 @@ export class PlaylistPlayer {
     this.creatingPlayer = false;
     this.pendingPlay = false;
     this.clearWaitingTimer();
+    this.clearStablePlayTimer();
+    this.stopTrackPolling();
+    this.consecutiveErrorCount++;
+
+    // Gracefully skip at most 1 unavailable track when playlist has multiple tracks (no infinite loop)
+    const playlist = this.player?.getPlaylist?.();
+    if (
+      (code === 100 || code === 101 || code === 150) &&
+      this.consecutiveErrorCount === 1 &&
+      this.player &&
+      this.isReady &&
+      Array.isArray(playlist) &&
+      playlist.length > 1
+    ) {
+      this.pendingPlay = true;
+      this.setState('WAITING', 'Skipping unavailable track...');
+      this.startWaitingTimer(BUFFERING_TIMEOUT_MS, 'BUFFERING_TIMEOUT');
+      try {
+        this.player.nextVideo?.();
+        return;
+      } catch {
+        // Fall through to structured error state cleanly
+      }
+    }
 
     switch (code) {
       case 2:
@@ -456,6 +650,80 @@ export class PlaylistPlayer {
         );
       }
     }, ms);
+  }
+
+  private refreshTrackMetadata(emitIfChanged: boolean): void {
+    if (this.disposed || !this.player?.getVideoData) return;
+    let data: YTVideoData | undefined;
+    try {
+      data = this.player.getVideoData();
+    } catch {
+      return;
+    }
+    if (!data) return;
+
+    const rawId = typeof data.video_id === 'string' && data.video_id.trim() ? data.video_id.trim() : null;
+    const rawTitle = typeof data.title === 'string' && data.title.trim() ? data.title.trim() : null;
+    const rawAuthor = typeof data.author === 'string' && data.author.trim()
+      ? data.author.replace(/\s*-\s*Topic$/i, '').trim()
+      : null;
+
+    const nextTitle = rawTitle || this.track.title;
+    const nextArtist = rawAuthor || (rawTitle ? 'YouTube Music' : this.track.artist);
+    const nextArtwork = rawId ? `https://i.ytimg.com/vi/${encodeURIComponent(rawId)}/hqdefault.jpg` : this.track.artworkUrl;
+
+    const changed =
+      rawId !== this.track.videoId ||
+      nextTitle !== this.track.title ||
+      nextArtist !== this.track.artist;
+
+    if (changed) {
+      this.track = {
+        videoId: rawId,
+        title: nextTitle,
+        artist: nextArtist,
+        artworkUrl: nextArtwork,
+      };
+      this.trackSeq++;
+      if (emitIfChanged) {
+        this.emit();
+      }
+    }
+  }
+
+  private startTrackPolling(): void {
+    if (this.trackPollTimer !== null) return;
+    this.trackPollTimer = window.setInterval(() => {
+      if (this.disposed || this.state !== 'PLAYING') {
+        this.stopTrackPolling();
+        return;
+      }
+      this.refreshTrackMetadata(true);
+    }, 1200);
+  }
+
+  private stopTrackPolling(): void {
+    if (this.trackPollTimer !== null) {
+      window.clearInterval(this.trackPollTimer);
+      this.trackPollTimer = null;
+    }
+  }
+
+  private scheduleStablePlayReset(): void {
+    this.clearStablePlayTimer();
+    this.stablePlayTimer = window.setTimeout(() => {
+      this.stablePlayTimer = null;
+      if (!this.disposed && this.state === 'PLAYING') {
+        this.consecutiveErrorCount = 0;
+      }
+    }, 2500);
+  }
+
+  private clearStablePlayTimer(): void {
+    if (this.stablePlayTimer !== null) {
+      window.clearTimeout(this.stablePlayTimer);
+      this.stablePlayTimer = null;
+    }
   }
 
   private clearWaitingTimer(): void {

@@ -89,6 +89,8 @@ export class CompanionRobot implements RobotExhibitionScene {
     new THREE.Vector3(-1.74, -0.14, -1.74),
     new THREE.Vector3(1.74, 2.75, 1.74)
   );
+  private readonly hoverRaycaster = new THREE.Raycaster();
+  private readonly hoverNdc = new THREE.Vector2();
 
   private entranceProgress = 1;
   private wakeNodTimer = 0;
@@ -565,6 +567,16 @@ export class CompanionRobot implements RobotExhibitionScene {
 
   public getExpression(): RobotExpression {
     return this.expression;
+  }
+
+  /** Returns true when cursor hovers the 3D companion robot mesh. */
+  public checkHover(nx: number, ny: number): boolean {
+    if (!this.isActive || this.entranceProgress < 0.45 || !this.robotRoot.visible) {
+      return false;
+    }
+    this.hoverNdc.set(nx, ny);
+    this.hoverRaycaster.setFromCamera(this.hoverNdc, this.camera);
+    return this.hoverRaycaster.intersectObject(this.robotRoot, true).length > 0;
   }
 
   public setPointer(nx: number, ny: number): void {

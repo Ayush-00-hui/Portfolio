@@ -15,7 +15,6 @@ export interface CommandPaletteCallbacks {
   openCaseStudy: (id: 'territory-runner' | '3d-ulpin') => void;
   openResume: () => void;
   openAntiCheatLab: () => void;
-  openSandbox: () => void;
   togglePlainView: () => void;
   cycleGfxQuality: () => void;
   replayIntro: () => void;
@@ -117,14 +116,6 @@ export class CommandPalette {
         subtitle: 'YouTube Music playlist & headphone cat duo',
         keywords: 'music after hours playlist cats youtube',
         run: () => cb.navigateSection('after-hours'),
-      },
-      {
-        id: 'act-sandbox',
-        category: 'Easter Egg',
-        title: 'Open Miniature Voxel Glass Case',
-        subtitle: 'Unlocked by 3 clicks on the Creeper figurine or opened directly here',
-        keywords: 'voxel creeper minecraft sandbox glass case',
-        run: () => cb.openSandbox(),
       },
       {
         id: 'act-plain',

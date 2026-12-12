@@ -110,6 +110,10 @@
       }
       .btn { background: var(--ink); color: #0b0c10; border-color: var(--ink); font-weight: 600; }
       .btn-outline { color: var(--ink); background: rgba(255, 255, 255, 0.03); }
+      @media (hover: hover) and (pointer: fine) {
+        html, body { cursor: url('/cursors/torch-0.png') 3 3, auto; }
+        a[href], button:not(:disabled), [role="button"] { cursor: url('/cursors/torch-bright-0.png') 3 3, pointer; }
+      }
       .wrap {
         max-width: 1040px;
         margin: 0 auto;

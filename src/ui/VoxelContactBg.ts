@@ -46,7 +46,8 @@ export class VoxelContactBg {
   }
 
   private buildEnvelopeVoxels(): void {
-    // Stylized minimal envelope + signal nodes on normalized [0..1] canvas coordinates
+    // Minimal architectural studio closing detail (tucked on far right margin, clear of copy):
+    // restrained hanging desk lamp silhouette + subtle settling ember & warm glow fade
     const addSeg = (x0: number, y0: number, x1: number, y1: number, steps: number, col: string) => {
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
@@ -56,29 +57,27 @@ export class VoxelContactBg {
         this.nodes.push({
           homeX: hx,
           homeY: hy,
-          startX: hx - 0.16 - seed * 0.14,
-          startY: hy + (seed - 0.5) * 0.18,
-          size: i % 3 === 0 ? 5.5 : 4,
+          startX: hx - 0.08 - seed * 0.06,
+          startY: hy + (seed - 0.5) * 0.08,
+          size: i % 3 === 0 ? 4 : 3,
           color: col,
-          delay: (1 - hx) * 0.25,
+          delay: (1 - hx) * 0.22,
         });
       }
     };
 
-    const gold = 'rgba(212, 162, 89, 0.52)';
-    const mint = 'rgba(74, 222, 128, 0.45)';
-    const ivory = 'rgba(216, 210, 197, 0.34)';
+    const bronze = 'rgba(181, 155, 117, 0.42)';
+    const slate = 'rgba(164, 166, 170, 0.22)';
+    const ember = 'rgba(181, 155, 117, 0.18)';
 
-    // Envelope perimeter (x: 0.62..0.92, y: 0.22..0.68)
-    addSeg(0.62, 0.22, 0.92, 0.22, 9, ivory);
-    addSeg(0.62, 0.68, 0.92, 0.68, 9, ivory);
-    addSeg(0.62, 0.22, 0.62, 0.68, 6, ivory);
-    addSeg(0.92, 0.22, 0.92, 0.68, 6, ivory);
-    // Flap V
-    addSeg(0.62, 0.22, 0.77, 0.48, 6, gold);
-    addSeg(0.92, 0.22, 0.77, 0.48, 6, gold);
-    // Trailing emerald arrival pixels
-    addSeg(0.46, 0.45, 0.60, 0.45, 5, mint);
+    // Right-margin minimalist architect lamp & desk edge
+    addSeg(0.76, 0.72, 0.94, 0.72, 8, slate);
+    addSeg(0.87, 0.72, 0.90, 0.40, 7, slate);
+    addSeg(0.90, 0.40, 0.80, 0.28, 6, slate);
+    // Lamp shade + warm dimming beam
+    addSeg(0.75, 0.28, 0.83, 0.28, 5, bronze);
+    addSeg(0.76, 0.34, 0.73, 0.54, 4, ember);
+    addSeg(0.82, 0.34, 0.85, 0.54, 4, ember);
   }
 
   private start(): void {

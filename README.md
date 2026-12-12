@@ -58,7 +58,7 @@ Instead of managing separate WebGL contexts per section, the application runs a 
 </p>
 
 ### 4. After Hours & Click-to-Load Credentials Gallery
-- **After Hours:** Embedded YouTube Music playlist integration (`PlaylistPlayer`) paired with a 2D headphone-wearing cat duo (`CatVibeCanvas`) synced strictly to user-initiated player state, plus an optional voxel sandbox overlay (`VoxelDisplayCase`).
+- **After Hours:** Embedded YouTube Music playlist integration (`PlaylistPlayer`) paired with a 2D headphone-wearing cat duo (`CatVibeCanvas`) synced strictly to user-initiated player state.
 - **Credentials & Achievements (`Beyond the code.`):** Six verified credential cards rendered with category icons, competition gold accenting, staggered `IntersectionObserver` scroll reveals, and a strict **click-to-load** `CertificateViewer` chunk (`src/ui/CertificateViewer.ts`). Certificate `.webp` assets under `public/certificates/` are never preloaded before clicking **View Certificate**, support zoom/fullscreen/Escape/focus restoration/scroll restoration, and use redacted public display copies where team metadata appears in the original scan.
 
 <p align="center">

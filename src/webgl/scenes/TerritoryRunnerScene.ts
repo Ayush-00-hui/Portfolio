@@ -182,7 +182,7 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
   private readonly parkPropMatEntries: TrackedMaterialEntry[] = [];
   private readonly parkTerrainMatEntries: TrackedMaterialEntry[] = [];
   private readonly skirtMatEntries: TrackedMaterialEntry[] = [];
-  private readonly slateTargetColor = new THREE.Color(0x141821);
+  private readonly slateTargetColor = new THREE.Color(0x0d0f11);
 
   // Dark Slate Cadastral Plinth (surfaces during territory -> ulpin transition)
   private readonly plinthGroup = new THREE.Group();
@@ -283,7 +283,7 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
 
   constructor(isMobile = false) {
     this.isMobile = isMobile;
-    this.scene.fog = new THREE.FogExp2(0x0b0d12, 0.022);
+    this.scene.fog = new THREE.FogExp2(0x090a0c, 0.020);
     this.scene.add(this.group);
 
     this.setupLighting();
@@ -500,24 +500,24 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
   }
 
   private setupLighting(): void {
-    const hemi = new THREE.HemisphereLight(0xe4ecf8, 0x1a202c, 0.88);
+    const hemi = new THREE.HemisphereLight(0xdce6f5, 0x111316, 0.80);
     this.scene.add(hemi);
 
-    const sun = new THREE.DirectionalLight(0xfff1dc, 1.32);
+    const sun = new THREE.DirectionalLight(0xffe9cb, 1.24);
     sun.position.set(7.5, 11.5, 6.5);
     sun.castShadow = true;
-    sun.shadow.mapSize.set(512, 512);
+    sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.near = 1;
     sun.shadow.camera.far = 26;
     sun.shadow.camera.left = -5.6;
     sun.shadow.camera.right = 5.6;
     sun.shadow.camera.top = 5.6;
     sun.shadow.camera.bottom = -5.6;
-    sun.shadow.bias = -0.0008;
+    sun.shadow.bias = -0.0005;
     sun.shadow.normalBias = 0.02;
     this.scene.add(sun);
 
-    const rim = new THREE.DirectionalLight(0x60a5fa, 0.42);
+    const rim = new THREE.DirectionalLight(0xb59b75, 0.44);
     rim.position.set(-7, 5, -6);
     this.scene.add(rim);
   }

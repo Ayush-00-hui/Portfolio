@@ -102,9 +102,6 @@ export class SceneManager {
     if (id === 'intro') {
       return this.scenes.get('intro')?.isFullscreenActive?.() ?? false;
     }
-    if (id === 'sandbox') {
-      return this.activeStage === 'sandbox';
-    }
     if (id === 'hero') {
       return this.activeStage === 'hero';
     }
