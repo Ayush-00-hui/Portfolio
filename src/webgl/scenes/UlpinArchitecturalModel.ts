@@ -16,6 +16,8 @@ export interface UlpinState {
   showUnderground: boolean;
   sectionCut: number | null;
   yaw: number;
+  sunHour: number;
+  measuredEdge: number | null;
 }
 
 export type UlpinStateListener = (state: Readonly<UlpinState>) => void;
@@ -42,6 +44,8 @@ const DEFAULT_STATE: UlpinState = {
   showUnderground: true,
   sectionCut: null,
   yaw: 0.45,
+  sunHour: 13.5,
+  measuredEdge: null,
 };
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -112,6 +116,9 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
   private parcelBorderLoop!: THREE.LineLoop;
   private parcelMarkerMat!: THREE.MeshStandardMaterial;
   private readonly parcelMarkers: THREE.Mesh[] = [];
+  private readonly parcelEdgeLines: THREE.Line[] = [];
+  private readonly parcelEdgeMats: THREE.LineBasicMaterial[] = [];
+  private keyLight!: THREE.DirectionalLight;
 
   private glbLoaded = false;
   private maxHorizontalSpan = 7.0;
@@ -201,6 +208,7 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     key.shadow.bias = -0.0005;
     key.shadow.normalBias = 0.015;
     key.shadow.radius = 3;
+    this.keyLight = key;
 
     const fill = new THREE.DirectionalLight(0xd0e2f6, 0.44);
     fill.position.set(-6.5, 4.5, 5.0);
@@ -209,6 +217,23 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     rim.position.set(0, 5.0, -7.0);
 
     this.scene.add(hemi, key, fill, rim);
+    this.applySunPosition(this.state.sunHour);
+  }
+
+  private applySunPosition(hour: number): void {
+    if (!this.keyLight) return;
+    const h = Math.max(6, Math.min(18, hour));
+    const norm = (h - 6) / 12; // 0 (6am) -> 1 (6pm)
+    const azimuth = lerp(-1.15, 1.15, norm);
+    const elev = Math.sin(norm * Math.PI);
+    this.keyLight.position.set(
+      Math.sin(azimuth) * 9.5,
+      3.4 + elev * 8.6,
+      Math.cos(azimuth) * 7.2
+    );
+    const warmth = 1 - Math.sin(norm * Math.PI); // warmer sunrise/sunset
+    this.keyLight.color.setHex(0xfff5e8).lerp(new THREE.Color(0xffb470), warmth * 0.58);
+    this.keyLight.intensity = 0.92 + elev * 0.36;
   }
 
   private buildParcelAndGround(): void {
@@ -257,6 +282,26 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
       marker.position.set(pt.x, 0.028, pt.z);
       this.parcelMarkers.push(marker);
       this.parcelGroup.add(marker);
+    }
+
+    // Individual selectable cadastral boundary edges (North, East, South, West)
+    for (let i = 0; i < 4; i++) {
+      const a = parcelPts[i];
+      const b = parcelPts[(i + 1) % 4];
+      const eGeo = this.tracker.trackGeometry(
+        new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(a.x, 0.048, a.z),
+          new THREE.Vector3(b.x, 0.048, b.z),
+        ])
+      );
+      const eMat = this.tracker.trackMaterial(
+        new THREE.LineBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0 })
+      );
+      const line = new THREE.Line(eGeo, eMat);
+      line.visible = false;
+      this.parcelEdgeLines.push(line);
+      this.parcelEdgeMats.push(eMat);
+      this.parcelGroup.add(line);
     }
   }
 
@@ -854,6 +899,15 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     this.pointerNdc.set(nx, ny);
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
 
+    const markerHits = this.raycaster.intersectObjects(this.parcelMarkers, false);
+    if (markerHits.length > 0) {
+      const idx = this.parcelMarkers.indexOf(markerHits[0].object as THREE.Mesh);
+      if (idx >= 0) {
+        this.setMeasuredEdge(this.state.measuredEdge === idx ? null : idx);
+        return this.state.selectedFloor;
+      }
+    }
+
     const unitHits = this.raycaster.intersectObjects(this.unitMeshes, false);
     if (unitHits.length > 0) {
       const idx = this.unitMeshes.indexOf(unitHits[0].object as THREE.Mesh);
@@ -907,10 +961,40 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     this.emitState();
   }
 
+  public setSunHour(hour: number): void {
+    const h = Math.max(6, Math.min(18, Number(hour.toFixed(1))));
+    if (this.state.sunHour === h) return;
+    this.state.sunHour = h;
+    this.applySunPosition(h);
+    this.emitState();
+  }
+
+  public setMeasuredEdge(edgeIdx: number | null): void {
+    const next = edgeIdx === null ? null : ((edgeIdx % 4) + 4) % 4;
+    this.state.measuredEdge = next;
+    this.parcelEdgeLines.forEach((line, idx) => {
+      const active = next === idx;
+      line.visible = active;
+      this.parcelEdgeMats[idx].opacity = active ? 0.96 : 0;
+    });
+    this.emitState();
+  }
+
+  public cycleMeasuredEdge(): number | null {
+    const next = this.state.measuredEdge === null ? 0 : this.state.measuredEdge < 3 ? this.state.measuredEdge + 1 : null;
+    this.setMeasuredEdge(next);
+    return next;
+  }
+
   public reset(): void {
     this.hasManualOverride = false;
     this.storyProgress = 0;
     this.state = { ...DEFAULT_STATE };
+    this.applySunPosition(DEFAULT_STATE.sunHour);
+    this.parcelEdgeLines.forEach((line, idx) => {
+      line.visible = false;
+      this.parcelEdgeMats[idx].opacity = 0;
+    });
     this.applyTransitionVisuals();
     this.emitState();
   }

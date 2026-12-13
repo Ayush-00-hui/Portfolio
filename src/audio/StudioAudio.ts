@@ -355,6 +355,56 @@ class StudioAudioEngine {
     osc.start(now);
     osc.stop(now + dur + 0.01);
   }
+
+  /** Soft double resonant glass tap when the companion robot knocks after long idle. */
+  public playGlassTap(): void {
+    if (!this.canTrigger(180)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const triggerTap = (offset: number) => {
+      const t = ctx.currentTime + offset;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(840, t);
+      osc.frequency.exponentialRampToValueAtTime(320, t + 0.045);
+
+      gain.gain.setValueAtTime(0.001, t);
+      gain.gain.linearRampToValueAtTime(0.04, t + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.055);
+
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + 0.06);
+    };
+
+    triggerTap(0);
+    triggerTap(0.115);
+  }
+
+  /** Crisp mechanical detent click for Achievement Vault / rotary transitions. */
+  public playDetentClick(): void {
+    if (!this.canTrigger(42)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(980, now);
+    osc.frequency.exponentialRampToValueAtTime(280, now + 0.022);
+
+    gain.gain.setValueAtTime(0.03, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.03);
+  }
 }
 
 export const StudioAudio = new StudioAudioEngine();

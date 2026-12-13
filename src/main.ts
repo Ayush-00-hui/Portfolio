@@ -60,8 +60,15 @@ const CRED_ICONS: Record<CredentialCategory, string> = {
 function renderStaticContent(): void {
   const expList = document.getElementById('exp-list');
   if (expList) {
+    const pipelineNodesFor = (idx: number): string[] =>
+      idx === 0
+        ? ['Event Cron', 'LLM Router', 'Schema Guard', 'FastAPI', 'Dispatch']
+        : ['Git Commit', 'Docker Build', 'ML Train', 'CI Gate', 'Prod Sync'];
+
     expList.innerHTML = EXPERIENCE.map(
-      (e, i) => `
+      (e, i) => {
+        const nodes = pipelineNodesFor(i);
+        return `
       <article class="timeline-item${i === 0 ? ' is-current' : ''}" data-exp-text="${`${e.role} ${e.organization} ${e.technologies.join(' ')}`.toLowerCase()}">
         <div class="timeline-rail" aria-hidden="true">
           <span class="timeline-node"></span>
@@ -75,6 +82,27 @@ function renderStaticContent(): void {
           <h3 class="timeline-role">${e.role}</h3>
           <p class="timeline-sum">${e.summary}</p>
           ${i === 0 ? `<div class="exp-pipeline-trace" aria-hidden="true"><span class="exp-pipe-dot"></span><span>TRIGGER → PROMPT LOGIC → FASTAPI → DAILY DISPATCH (ACTIVE)</span></div>` : ''}
+          <div class="exp-xray-bar">
+            <button type="button" class="pill-btn exp-xray-toggle" data-exp-xray="${i}" aria-expanded="false">Inspect Pipeline</button>
+          </div>
+          <div class="exp-xray-drawer" id="exp-xray-drawer-${i}" hidden>
+            <div class="exp-xray-nodes" data-exp-nodes="${i}">
+              ${nodes
+                .map(
+                  (label, ni) => `
+                <span class="exp-node" data-node-idx="${ni}">
+                  <span class="exp-node-dot"></span>
+                  <span>${label}</span>
+                </span>
+                ${ni < nodes.length - 1 ? '<span class="exp-edge" aria-hidden="true"><span class="exp-packet"></span></span>' : ''}`
+                )
+                .join('')}
+            </div>
+            <div class="exp-xray-foot">
+              <span class="exp-xray-status" id="exp-xray-status-${i}">NOMINAL // THROUGHPUT OK</span>
+              <button type="button" class="pill-btn exp-fault-btn" data-exp-fault="${i}">Simulate Failure → Auto-Recover</button>
+            </div>
+          </div>
           <div class="timeline-foot">
             <div class="timeline-tags">
               ${e.highlight ? `<span class="exp-hl">${e.highlight}</span>` : ''}
@@ -82,8 +110,60 @@ function renderStaticContent(): void {
             </div>
           </div>
         </div>
-      </article>`
+      </article>`;
+      }
     ).join('');
+
+    expList.querySelectorAll<HTMLButtonElement>('[data-exp-xray]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = btn.getAttribute('data-exp-xray');
+        const drawer = idx ? document.getElementById(`exp-xray-drawer-${idx}`) : null;
+        if (!drawer) return;
+        const nextOpen = drawer.hidden;
+        drawer.hidden = !nextOpen;
+        btn.setAttribute('aria-expanded', String(nextOpen));
+        btn.textContent = nextOpen ? 'Hide Pipeline' : 'Inspect Pipeline';
+        StudioAudio.playToggleClick();
+      });
+    });
+
+    expList.querySelectorAll<HTMLButtonElement>('[data-exp-fault]').forEach((btn) => {
+      let busy = false;
+      btn.addEventListener('click', () => {
+        if (busy) return;
+        const idx = btn.getAttribute('data-exp-fault');
+        if (!idx) return;
+        const drawer = document.getElementById(`exp-xray-drawer-${idx}`);
+        const statusEl = document.getElementById(`exp-xray-status-${idx}`);
+        if (!drawer || !statusEl) return;
+
+        busy = true;
+        btn.disabled = true;
+        drawer.classList.remove('is-retrying', 'is-recovered');
+        drawer.classList.add('is-fault');
+        statusEl.textContent = '⚠ 502 UPSTREAM TIMEOUT @ NODE 3 → OPENING GUARD';
+        StudioAudio.playToggleClick();
+
+        window.setTimeout(() => {
+          drawer.classList.remove('is-fault');
+          drawer.classList.add('is-retrying');
+          statusEl.textContent = '↻ BACKOFF RETRY #1 (400ms JITTER) → RE-ROUTING';
+        }, 700);
+
+        window.setTimeout(() => {
+          drawer.classList.remove('is-retrying');
+          drawer.classList.add('is-recovered');
+          statusEl.textContent = '✓ CIRCUIT CLOSED · AUTO-RECOVERED (0 DROPPED)';
+          StudioAudio.playConfirm();
+          window.setTimeout(() => {
+            drawer.classList.remove('is-recovered');
+            statusEl.textContent = 'NOMINAL // THROUGHPUT OK';
+            btn.disabled = false;
+            busy = false;
+          }, 1600);
+        }, 1500);
+      });
+    });
   }
 
   const skillsGrid = document.getElementById('skills-grid');
@@ -440,6 +520,7 @@ function init(): void {
     onActiveProjectChange: (project) => {
       currentActiveProject = project;
       nav?.setCurrentWorkChapter(project);
+      engine?.syncDeskProject(project);
       syncObsidianEnv();
     },
   });
@@ -589,14 +670,25 @@ function init(): void {
       curIdx < 0
         ? (delta > 0 ? 0 : CREDENTIALS.length - 1)
         : (curIdx + delta + CREDENTIALS.length) % CREDENTIALS.length;
+    StudioAudio.playDetentClick();
     engine?.selectVaultAchievement(CREDENTIALS[nextIdx].id);
   };
 
   vaultOverviewBtn?.addEventListener('click', () => {
+    StudioAudio.playDetentClick();
     engine?.selectVaultAchievement(null);
   });
   vaultPrevBtn?.addEventListener('click', () => stepVault(-1));
   vaultNextBtn?.addEventListener('click', () => stepVault(1));
+  const vaultSpinBtn = document.getElementById('vault-spin-btn');
+  let vaultSpinOn = false;
+  vaultSpinBtn?.addEventListener('click', () => {
+    vaultSpinOn = !vaultSpinOn;
+    vaultSpinBtn.classList.toggle('is-active', vaultSpinOn);
+    vaultSpinBtn.setAttribute('aria-pressed', String(vaultSpinOn));
+    engine?.setVaultAutoSpin(vaultSpinOn);
+    StudioAudio.playToggleClick();
+  });
 
   window.addEventListener('keydown', (e) => {
     const certOpen = Boolean(document.getElementById('cert-modal-backdrop')?.classList.contains('is-open'));
@@ -692,9 +784,73 @@ function init(): void {
       window.print();
     });
   };
-  document.getElementById('open-resume-btn')?.addEventListener('click', openResume);
-  document.getElementById('who-resume-btn')?.addEventListener('click', openResume);
-  document.getElementById('footer-resume-btn')?.addEventListener('click', openResume);
+  document.getElementById('open-resume-btn')?.addEventListener('click', () => {
+    engine?.triggerDeskCelebration();
+    openResume();
+  });
+  document.getElementById('who-resume-btn')?.addEventListener('click', () => {
+    engine?.triggerDeskCelebration();
+    openResume();
+  });
+  document.getElementById('footer-resume-btn')?.addEventListener('click', () => {
+    engine?.triggerDeskCelebration();
+    openResume();
+  });
+
+  const openRecruiterBrief = () => {
+    const teamIntroSummary = [
+      `${IDENTITY.name} — ${IDENTITY.heroRole}`,
+      `Education: ${IDENTITY.whoMeta}`,
+      `Core Systems: Territory Runner (Flutter + Go + PostGIS + LightGBM anti-cheat) | 3D ULPIN (Three.js + FastAPI + PostGIS volumetric land twin) | Companion Robotics Concept`,
+      `Experience: ${EXPERIENCE.map((e) => `${e.role} @ ${e.organization} (${e.period})`).join(' | ')}`,
+      `Selected Credentials: ${CREDENTIALS.slice(0, 3).map((c) => c.title).join(' · ')}`,
+      `Contact: ${IDENTITY.email} | GitHub: ${IDENTITY.github} | Portfolio: https://www.ayusharya.online`,
+    ].join('\n');
+
+    openModal(
+      '15-SECOND HIRING BRIEF // AYUSH ARYA',
+      `
+      <p style="font-family:var(--font-mono);font-size:11px;color:var(--amber);letter-spacing:0.08em;margin-top:0;">VERIFIED ENGINEERING SPEC SHEET · ZERO FLUFF</p>
+      <p><strong>${IDENTITY.name}</strong> — ${IDENTITY.whoMeta} (${IDENTITY.heroRole}). Focused on AI/ML pipelines, spatial Three.js systems, Go/FastAPI services, and applied automation.</p>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0;">
+        <div style="padding:12px;border:1px solid var(--border-subtle);background:rgba(16,18,22,0.85);">
+          <strong style="color:var(--ink-paper);display:block;margin-bottom:4px;">01 · Systems Built</strong>
+          <span style="font-size:13px;color:var(--ink-muted);">• Territory Runner (Go + PostGIS + Flutter)<br/>• 3D ULPIN Twin (Three.js + FastAPI)<br/>• Production LLM Automation (Python + FastAPI)</span>
+        </div>
+        <div style="padding:12px;border:1px solid var(--border-subtle);background:rgba(16,18,22,0.85);">
+          <strong style="color:var(--ink-paper);display:block;margin-bottom:4px;">02 · Recognized Work</strong>
+          <span style="font-size:13px;color:var(--ink-muted);">• Pixel Forge Ignite AI 2K26 — 2nd Position<br/>• Oracle OCI AI Foundations Associate<br/>• PIET Internal SIH 2025 Finalist</span>
+        </div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;">
+        <button type="button" class="btn-solid sm" id="copy-brief-summary-btn">Copy Intro Summary for Team</button>
+        <a href="mailto:${IDENTITY.email}" class="btn-outline">Email ${IDENTITY.email} ↗</a>
+        <a href="${IDENTITY.github}" target="_blank" rel="noopener noreferrer" class="btn-outline">GitHub ↗</a>
+        <a href="${IDENTITY.linkedin}" target="_blank" rel="noopener noreferrer" class="btn-outline">LinkedIn ↗</a>
+      </div>
+      <p id="brief-copy-status" role="status" aria-live="polite" style="font-family:var(--font-mono);font-size:11px;color:#4ade80;margin-top:10px;" hidden>Copied candidate brief to clipboard!</p>
+      `
+    );
+
+    document.getElementById('copy-brief-summary-btn')?.addEventListener('click', async () => {
+      const status = document.getElementById('brief-copy-status');
+      try {
+        await navigator.clipboard.writeText(teamIntroSummary);
+        if (status) {
+          status.textContent = 'Copied verified team summary to clipboard!';
+          status.hidden = false;
+        }
+        engine?.triggerDeskCelebration();
+        StudioAudio.playConfirm();
+      } catch {
+        if (status) {
+          status.textContent = `Clipboard unavailable — email ${IDENTITY.email}.`;
+          status.hidden = false;
+        }
+      }
+    });
+  };
+  document.getElementById('open-hiring-brief-btn')?.addEventListener('click', openRecruiterBrief);
 
   // Restore non-sensitive visitor Plain View / Graphics preferences if explicitly saved
   try {
@@ -838,6 +994,7 @@ function init(): void {
   let toastTimer: number | null = null;
   const unsubDiscovery = DiscoveryTracker.subscribe((meta) => {
     syncHeaderExplorer();
+    engine?.triggerDeskCelebration();
     if (!toastEl || document.body.classList.contains('plain-view')) return;
     if (toastTimer !== null) window.clearTimeout(toastTimer);
     toastEl.textContent = `DISCOVERY UNLOCKED // ${meta.title}`;
@@ -966,6 +1123,7 @@ function init(): void {
   const terrPipelineMetrics = document.getElementById('terr-pipeline-metrics');
   const terrRadarCanvas = document.getElementById('terr-radar-canvas') as HTMLCanvasElement | null;
   const terrRadarCtx = terrRadarCanvas?.getContext('2d') ?? null;
+  let spoofActive = false;
   const drawTerritoryRadar = (trail: readonly [number, number][], runnerPos: readonly [number, number], captured: boolean) => {
     const ctx = terrRadarCtx;
     if (!ctx) return;
@@ -973,19 +1131,19 @@ function init(): void {
     const mapX = (wx: number) => S * 0.5 + (wx - 1.68) * 7.2;
     const mapY = (wz: number) => S * 0.5 + (wz - 1.68) * 7.2;
     ctx.clearRect(0, 0, S, S);
-    ctx.fillStyle = '#070a09';
+    ctx.fillStyle = spoofActive ? '#14090b' : '#070a09';
     ctx.beginPath();
     ctx.arc(S * 0.5, S * 0.5, S * 0.49, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = 'rgba(52, 211, 153, 0.22)';
+    ctx.strokeStyle = spoofActive ? 'rgba(239, 68, 68, 0.55)' : 'rgba(52, 211, 153, 0.22)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(S * 0.5, S * 0.5, 16, 0, Math.PI * 2);
     ctx.stroke();
 
     if (trail.length > 1) {
-      ctx.strokeStyle = captured ? '#34d399' : '#6ee7b7';
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+      ctx.strokeStyle = spoofActive ? '#f59e0b' : captured ? '#34d399' : '#6ee7b7';
+      ctx.fillStyle = spoofActive ? 'rgba(239, 68, 68, 0.16)' : 'rgba(16, 185, 129, 0.24)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       trail.forEach(([px, pz], idx) => {
@@ -999,7 +1157,17 @@ function init(): void {
       if (captured) ctx.fill();
     }
 
-    ctx.fillStyle = '#f8fafc';
+    if (spoofActive) {
+      ctx.strokeStyle = '#ef4444';
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(mapX(runnerPos[0]), mapY(runnerPos[1]));
+      ctx.lineTo(S - 11, 13);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.fillStyle = spoofActive ? '#fca5a5' : '#f8fafc';
     ctx.beginPath();
     ctx.arc(mapX(runnerPos[0]), mapY(runnerPos[1]), 3.5, 0, Math.PI * 2);
     ctx.fill();
@@ -1115,14 +1283,42 @@ function init(): void {
       (e.currentTarget as HTMLElement).classList.toggle('active', !box.hidden);
     }
   });
-  document.getElementById('terr-reset-btn')?.addEventListener('click', () => engine?.resetTerritory());
+  const terrSpoofBtn = document.getElementById('terr-spoof-btn');
+  const terrAnticheatBanner = document.getElementById('terr-anticheat-banner');
+  terrSpoofBtn?.addEventListener('click', () => {
+    spoofActive = !spoofActive;
+    engine?.setTerritorySpoofTest(spoofActive);
+    terrSpoofBtn.classList.toggle('active', spoofActive);
+    terrSpoofBtn.classList.toggle('is-spoof-on', spoofActive);
+    terrSpoofBtn.setAttribute('aria-pressed', String(spoofActive));
+    terrSpoofBtn.textContent = spoofActive ? 'Spoof Active' : 'Spoof Test';
+    if (terrAnticheatBanner) terrAnticheatBanner.hidden = !spoofActive;
+    const curState = engine?.getTerritoryInfo();
+    const rx = curState?.runnerPos ? curState.runnerPos.x : 1.68;
+    const rz = curState?.runnerPos ? curState.runnerPos.z : 1.68;
+    drawTerritoryRadar([], [rx, rz], false);
+    StudioAudio.playToggleClick();
+  });
+
+  document.getElementById('terr-reset-btn')?.addEventListener('click', () => {
+    spoofActive = false;
+    if (terrSpoofBtn) {
+      terrSpoofBtn.classList.remove('active', 'is-spoof-on');
+      terrSpoofBtn.setAttribute('aria-pressed', 'false');
+      terrSpoofBtn.textContent = 'Spoof Test';
+    }
+    if (terrAnticheatBanner) terrAnticheatBanner.hidden = true;
+    engine?.resetTerritory();
+  });
 
   // 3D ULPIN Controls (synchronized via single UlpinState emitter)
   const explodeInput = document.getElementById('ulpin-explode') as HTMLInputElement | null;
   const cutInput = document.getElementById('ulpin-cut') as HTMLInputElement | null;
+  const sunInput = document.getElementById('ulpin-sun') as HTMLInputElement | null;
   const ulpin2dBtn = document.getElementById('ulpin-2d-btn');
   const ulpinUgBtn = document.getElementById('ulpin-ug-btn');
   const ulpinXrayBtn = document.getElementById('ulpin-xray-btn');
+  const ulpinMeasureBtn = document.getElementById('ulpin-measure-btn');
   const ulpinUnitNote = document.getElementById('ulpin-unit-note');
   const ulpinTelemetryMetrics = document.getElementById('ulpin-telemetry-metrics');
   const ulpinFloorBtns = document.querySelectorAll<HTMLElement>('[data-ulpin-floor]');
@@ -1132,18 +1328,33 @@ function init(): void {
     'Floor 2 (Illustrative): Residential Unit 202 · Cantilever Terrace Strata',
     'Penthouse (Illustrative): Top Terrace Slab · Solar & Structural Core',
   ];
+  const edgeMeasureMap = [
+    'North Boundary: 54.0 m · Bearing 090° · Plot Footprint 2,268 m²',
+    'East Boundary: 42.0 m · Bearing 180° · Plot Footprint 2,268 m²',
+    'South Boundary: 54.0 m · Bearing 270° · Plot Footprint 2,268 m²',
+    'West Boundary: 42.0 m · Bearing 000° · Plot Footprint 2,268 m²',
+  ];
 
   engine?.subscribeUlpin((st) => {
     if (explodeInput) explodeInput.value = String(st.explode);
     if (cutInput) cutInput.value = String(st.sectionCut ?? 1);
+    if (sunInput) sunInput.value = String(st.sunHour);
     ulpin2dBtn?.classList.toggle('active', st.is2D);
     ulpinUgBtn?.classList.toggle('active', st.showUnderground);
     ulpinXrayBtn?.classList.toggle('active', st.isXRay);
+    if (ulpinMeasureBtn) {
+      const mOn = st.measuredEdge !== null;
+      ulpinMeasureBtn.classList.toggle('active', mOn);
+      ulpinMeasureBtn.setAttribute('aria-pressed', String(mOn));
+      ulpinMeasureBtn.textContent = mOn ? `Edge ${st.measuredEdge! + 1}/4` : 'Measure';
+    }
     if (ulpinUnitNote) {
       ulpinUnitNote.textContent =
-        st.selectedFloor !== null && floorLabelMap[st.selectedFloor]
-          ? floorLabelMap[st.selectedFloor]
-          : 'Illustrative sample twin · Click any floor or unit';
+        st.measuredEdge !== null
+          ? edgeMeasureMap[st.measuredEdge]
+          : st.selectedFloor !== null && floorLabelMap[st.selectedFloor]
+            ? floorLabelMap[st.selectedFloor]
+            : 'Illustrative sample twin · Click any floor or unit';
     }
     if (ulpinTelemetryMetrics) {
       const floorName =
@@ -1156,7 +1367,9 @@ function init(): void {
               : `Floor ${st.selectedFloor}`;
       const cutRatio = st.sectionCut ?? 1;
       const cutText = cutRatio >= 0.99 ? 'Full Cut' : `${(cutRatio * 12).toFixed(1)}m Elev`;
-      ulpinTelemetryMetrics.textContent = `${floorName} · +${(st.explode * 1.1).toFixed(2)}m · ${cutText}${st.isXRay ? ' · X-Ray' : ''}`;
+      const hh = Math.floor(st.sunHour).toString().padStart(2, '0');
+      const mm = st.sunHour % 1 >= 0.5 ? '30' : '00';
+      ulpinTelemetryMetrics.textContent = `${floorName} · +${(st.explode * 1.1).toFixed(2)}m · ${cutText} · ☀ ${hh}:${mm}${st.isXRay ? ' · X-Ray' : ''}`;
     }
     ulpinFloorBtns.forEach((btn) => {
       const v = btn.getAttribute('data-ulpin-floor');
@@ -1173,6 +1386,13 @@ function init(): void {
   cutInput?.addEventListener('input', () => {
     const val = parseFloat(cutInput.value);
     engine?.setUlpinSectionCut(val >= 0.98 ? null : val);
+  });
+  sunInput?.addEventListener('input', () => {
+    engine?.setUlpinSunHour(parseFloat(sunInput.value));
+  });
+  ulpinMeasureBtn?.addEventListener('click', () => {
+    StudioAudio.playToggleClick();
+    engine?.cycleUlpinMeasureEdge();
   });
   ulpinFloorBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1567,6 +1787,7 @@ function init(): void {
     link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     engine?.triggerTransmissionVCard();
+    engine?.triggerDeskCelebration();
     StudioAudio.playConfirm();
   };
 
@@ -1808,6 +2029,9 @@ function init(): void {
         },
         openResume: () => {
           document.getElementById('open-resume-btn')?.click();
+        },
+        openRecruiterBrief: () => {
+          openRecruiterBrief();
         },
         openAntiCheatLab: () => {
           void openAntiCheatLab();

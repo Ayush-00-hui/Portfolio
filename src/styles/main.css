@@ -54,6 +54,16 @@ body.intro-active #nexus-canvas {
   z-index: 40;
 }
 
+body[data-gfx-tier='ultra']::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(circle at 50% 42%, transparent 56%, rgba(4, 5, 8, 0.34) 100%);
+  opacity: 0.72;
+}
+
 /* Header (.top-bar / .site-nav) — zero right-edge clipping across 360..1920px */
 .top-bar,
 .site-nav {
@@ -1639,6 +1649,105 @@ body.webgl-fallback .transmission-fallback-card {
   font-size: 10.5px;
   color: #9be8b8;
 }
+.exp-xray-bar {
+  margin: 0 0 12px;
+}
+.exp-xray-toggle {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 5px 10px;
+}
+.exp-xray-drawer {
+  margin: 0 0 14px;
+  padding: 12px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(10, 12, 16, 0.85);
+}
+.exp-xray-nodes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 10px;
+}
+.exp-node {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border: 1px solid rgba(181, 155, 117, 0.26);
+  background: rgba(18, 21, 27, 0.9);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-paper);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.exp-node-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4ade80;
+}
+.exp-edge {
+  position: relative;
+  width: 18px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.exp-packet {
+  position: absolute;
+  top: 0;
+  left: -6px;
+  width: 8px;
+  height: 2px;
+  background: #4ade80;
+  animation: exp-packet-flow 1.3s linear infinite;
+}
+@keyframes exp-packet-flow {
+  from { left: -8px; }
+  to { left: 18px; }
+}
+.exp-xray-drawer.is-fault [data-node-idx='2'] {
+  border-color: #ef4444;
+  background: rgba(127, 29, 29, 0.35);
+}
+.exp-xray-drawer.is-fault [data-node-idx='2'] .exp-node-dot,
+.exp-xray-drawer.is-fault .exp-packet {
+  background: #ef4444;
+}
+.exp-xray-drawer.is-retrying [data-node-idx='2'],
+.exp-xray-drawer.is-retrying [data-node-idx='3'] {
+  border-color: #f59e0b;
+  background: rgba(120, 53, 15, 0.35);
+}
+.exp-xray-drawer.is-retrying .exp-node-dot,
+.exp-xray-drawer.is-retrying .exp-packet {
+  background: #f59e0b;
+}
+.exp-xray-drawer.is-recovered [data-node-idx='2'] {
+  border-color: #10b981;
+}
+.exp-xray-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.exp-xray-status {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+.exp-xray-drawer.is-fault .exp-xray-status { color: #fca5a5; }
+.exp-xray-drawer.is-retrying .exp-xray-status { color: #fcd34d; }
+.exp-xray-drawer.is-recovered .exp-xray-status { color: #6ee7b7; }
+.exp-fault-btn {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  padding: 5px 10px;
+}
 .exp-pipe-dot {
   width: 6px;
   height: 6px;
@@ -2395,6 +2504,20 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
 .terr-pipeline-strip strong {
   color: var(--mineral-green);
   font-weight: 600;
+}
+.ctrl-btn.is-spoof-on {
+  border-color: #ef4444;
+  background: rgba(127, 29, 29, 0.35);
+  color: #fca5a5;
+}
+.terr-anticheat-banner {
+  margin-top: 8px;
+  padding: 7px 10px;
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  background: rgba(44, 12, 16, 0.85);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #fecaca;
 }
 
 .studio-floating-bar {

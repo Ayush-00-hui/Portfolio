@@ -14,6 +14,7 @@ export interface CommandPaletteCallbacks {
   navigateSection: (sectionId: string) => void;
   openCaseStudy: (id: 'territory-runner' | '3d-ulpin') => void;
   openResume: () => void;
+  openRecruiterBrief: () => void;
   openAntiCheatLab: () => void;
   openNeuralPlayground: () => void;
   startDirectorTour: () => void;
@@ -113,6 +114,14 @@ export class CommandPalette {
         subtitle: 'Experience timeline, education at PIET, and credentials summary',
         keywords: 'resume cv experience education piet',
         run: () => cb.openResume(),
+      },
+      {
+        id: 'act-hiring-brief',
+        category: 'Recruiter',
+        title: '15-Second Hiring Brief · Engineering Spec Sheet',
+        subtitle: 'Scannable verified summary, systems built & one-click team intro',
+        keywords: 'recruiter hiring brief spec sheet summary tldr team share copy',
+        run: () => cb.openRecruiterBrief(),
       },
       {
         id: 'act-contact',

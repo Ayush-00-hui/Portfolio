@@ -816,6 +816,9 @@ export class NexusEngine {
       void this.ensureVault().then((s) => s.selectAchievement(credId));
     }
   }
+  public setVaultAutoSpin(enabled: boolean): void {
+    void this.ensureVault().then((s) => s.setAutoSpin(enabled));
+  }
 
   public getGraphicsQuality(): GraphicsQuality {
     return this.sharedRenderer.getGraphicsQuality();
@@ -861,6 +864,12 @@ export class NexusEngine {
   public triggerDeskKeystroke(rawKey: string): boolean {
     return this.buildersDesk.handlePhysicalKeystroke(rawKey);
   }
+  public syncDeskProject(project: WorkChapterId): void {
+    this.buildersDesk.syncProjectSlide(project);
+  }
+  public triggerDeskCelebration(): void {
+    this.buildersDesk.triggerHappyCelebration();
+  }
   public subscribeDeskInspect(cb: (spec: InspectObjectSpec | null) => void): () => void {
     return this.buildersDesk.subscribeInspect(cb);
   }
@@ -883,6 +892,12 @@ export class NexusEngine {
   }
   public resetTerritory(): void {
     this.territoryScene?.reset();
+  }
+  public setTerritorySpoofTest(enabled: boolean): void {
+    void this.ensureTerritory().then((s) => s.setSpoofTest(enabled));
+  }
+  public isTerritorySpoofActive(): boolean {
+    return this.territoryScene?.isSpoofTestActive() ?? false;
   }
   public extrudeCustomPolygon(coords: [number, number][]): number {
     if (this.territoryScene) {
@@ -933,6 +948,12 @@ export class NexusEngine {
   }
   public setUlpinSectionCut(ratio: number | null): void {
     void this.ensureUlpin().then((s) => s.setSectionCut(ratio));
+  }
+  public setUlpinSunHour(hour: number): void {
+    void this.ensureUlpin().then((s) => s.setSunHour(hour));
+  }
+  public cycleUlpinMeasureEdge(): void {
+    void this.ensureUlpin().then((s) => s.cycleMeasuredEdge());
   }
   public resetUlpin(): void {
     this.ulpinScene?.reset();

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { StudioAudio } from '../../audio/StudioAudio';
 import type { EmotionId } from '../../ui/EmotionKnob';
 import { fitCameraToBounds } from '../core/CameraFraming';
 import { ResourceTracker } from '../core/ResourceTracker';
@@ -120,6 +121,8 @@ export class CompanionRobot implements RobotExhibitionScene {
   private pokeCooldownTimer = 0;
   private torchChaseEnergy = 0;
   private torchChaseCooldown = 0;
+  private hasIdleKnocked = false;
+  private knockTimer = 0;
   private disposed = false;
 
   constructor(onBubbleOrOptions?: ((msg: string | null) => void) | CompanionRobotOptions) {
@@ -601,6 +604,9 @@ export class CompanionRobot implements RobotExhibitionScene {
     if (!this.isActive) return;
 
     this.inactivityTimer = 0;
+    if (movedSignificantly && nonCenterReset) {
+      this.hasIdleKnocked = false;
+    }
     if (this.expression === 'sleepy' && movedSignificantly && nonCenterReset) {
       this.applyExpression('curious', true);
       this.showBubble("Hey, you're still here!");
@@ -645,6 +651,8 @@ export class CompanionRobot implements RobotExhibitionScene {
       return this.expression;
     }
     this.inactivityTimer = 0;
+    this.hasIdleKnocked = false;
+    this.knockTimer = 0;
     this.pokeCount++;
     this.pokeResetTimer = 6.5;
     this.bounceVel = 2.6;
@@ -885,9 +893,25 @@ export class CompanionRobot implements RobotExhibitionScene {
 
     if (this.isActive && this.entranceProgress >= 0.88) {
       this.inactivityTimer += dt;
-      if (this.inactivityTimer > 11 && this.expression !== 'sleepy') {
+      if (this.inactivityTimer > 11 && !this.hasIdleKnocked && this.expression !== 'sleepy') {
         this.applyExpression('sleepy', true);
+      } else if (
+        this.inactivityTimer > 19.5 &&
+        !this.hasIdleKnocked &&
+        this.warningTimer === 0 &&
+        this.pokeCount < 3
+      ) {
+        this.hasIdleKnocked = true;
+        this.knockTimer = 0.72;
+        this.bounceVel = 1.65;
+        this.applyExpression('curious', true);
+        this.showBubble('Still exploring? Drag the dial!');
+        StudioAudio.playGlassTap();
       }
+    }
+
+    if (this.knockTimer > 0) {
+      this.knockTimer = Math.max(0, this.knockTimer - dt);
     }
 
     if (this.pokeCooldownTimer > 0) {
@@ -937,6 +961,11 @@ export class CompanionRobot implements RobotExhibitionScene {
 
     const idleBob = Math.sin(elapsed * 1.4 * m) * 0.025 * smoothstep(0.68, 1.0, this.entranceProgress);
     this.robotRoot.position.y = Math.max(0, this.bounceY) + idleBob;
+    if (this.knockTimer > 0 && !reducedMotion) {
+      this.robotRoot.position.z = Math.sin((this.knockTimer / 0.72) * Math.PI) * 0.24;
+    } else {
+      this.robotRoot.position.z *= Math.exp(-8 * dt);
+    }
 
     // Gentle wake-up nod when entrance crosses >= 0.88
     const scrubNod =

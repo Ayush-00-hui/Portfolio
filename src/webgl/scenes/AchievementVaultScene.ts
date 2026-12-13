@@ -192,6 +192,7 @@ export class AchievementVaultScene implements SectionViewportScene {
   private selectedId: string | null = null;
   private torchWorldTarget = new THREE.Vector3(0, 0.85, 0.35);
   private torchFloorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.95);
+  private autoSpin = false;
   private modelsRequested = false;
   private disposed = false;
 
@@ -250,11 +251,15 @@ export class AchievementVaultScene implements SectionViewportScene {
   }
 
   public applyQuality(tier: Exclude<GraphicsQuality, 'auto'>): void {
-    this.envIntensity = tier === 'low' ? 0.85 : tier === 'medium' ? 0.98 : 1.12;
+    this.envIntensity = tier === 'ultra' ? 1.24 : tier === 'high' ? 1.12 : tier === 'medium' ? 0.98 : 0.85;
     this.keyLight.castShadow = tier !== 'low';
+    const aniso = tier === 'ultra' ? 8 : tier === 'high' ? 4 : 1;
     this.scene.traverse((obj) => {
       if (obj instanceof THREE.Mesh && obj.material instanceof THREE.MeshStandardMaterial) {
         obj.material.envMapIntensity = this.envIntensity;
+        if (obj.material.map) {
+          obj.material.map.anisotropy = aniso;
+        }
       }
     });
   }
@@ -285,6 +290,10 @@ export class AchievementVaultScene implements SectionViewportScene {
 
     this.goalOrbitYaw = THREE.MathUtils.clamp(this.goalOrbitYaw - dx * sensX, -yawLimit, yawLimit);
     this.goalOrbitPitch = THREE.MathUtils.clamp(this.goalOrbitPitch + dy * sensY, minPitch, maxPitch);
+  }
+
+  public setAutoSpin(enabled: boolean): void {
+    this.autoSpin = enabled;
   }
 
   public getSelectedAchievementId(): string | null {
@@ -753,10 +762,10 @@ export class AchievementVaultScene implements SectionViewportScene {
     let effectivePitch = this.goalOrbitPitch;
     if (!reducedMotion && this.pointerInside && !this.isDragging) {
       if (!this.selectedId) {
-        effectiveYaw += this.pointerNdc.x * 0.06;
-        effectivePitch += this.pointerNdc.y * 0.025;
+        effectiveYaw += (this.pointerInside && !this.isDragging ? this.pointerNdc.x * 0.06 : 0) + (this.autoSpin ? Math.sin(elapsed * 0.42) * 0.14 : 0);
+        effectivePitch += this.pointerInside && !this.isDragging ? this.pointerNdc.y * 0.025 : 0;
       } else {
-        effectiveYaw += this.pointerNdc.x * 0.08 + Math.sin(elapsed * 0.45) * 0.04;
+        effectiveYaw += (this.pointerInside && !this.isDragging ? this.pointerNdc.x * 0.08 : 0) + Math.sin(elapsed * 0.45) * 0.04;
       }
     } else if (!reducedMotion && this.selectedId && !this.isDragging) {
       effectiveYaw += Math.sin(elapsed * 0.45) * 0.05;
@@ -835,9 +844,21 @@ export class AchievementVaultScene implements SectionViewportScene {
 
       ex.crownMesh.position.y = ex.spec.plinthHeight - 0.014 + lift * 0.65;
       ex.modelRoot.position.y = ex.spec.plinthHeight + 0.008 + lift;
+      if (this.autoSpin && !reducedMotion && (isFocused || !this.selectedId)) {
+        ex.modelRoot.rotation.y += dt * (isFocused ? 0.65 : 0.35);
+      } else {
+        ex.modelRoot.rotation.y *= Math.exp(-6 * dt);
+      }
+
+      const distToTorch = Math.hypot(
+        this.torchWorldTarget.x - ex.spec.pos[0],
+        this.torchWorldTarget.z - ex.spec.pos[2]
+      );
+      const torchSweep = Math.max(0, 1 - distToTorch / 2.25);
 
       ex.trimMat.emissive.setHex(ex.spec.featured ? 0x768090 : 0x7a5c36);
-      ex.trimMat.emissiveIntensity = ex.hoverAmount * 0.28 + ex.focusAmount * 0.36;
+      ex.trimMat.emissiveIntensity =
+        ex.hoverAmount * 0.28 + ex.focusAmount * 0.36 + torchSweep * 0.24;
 
       // Gentle ambient idle + accelerated tactile motion when hovered/focused
       const rate = reducedMotion ? 0 : 0.16 + ex.hoverAmount * 0.52 + ex.focusAmount * 0.75;

@@ -82,9 +82,10 @@ export class SharedRenderer {
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.localClippingEnabled = true;
     this.renderer.autoClear = false;
+    document.body.dataset.gfxTier = this.getEffectiveTier();
 
     this.syncRendererSize();
 
@@ -138,18 +139,23 @@ export class SharedRenderer {
     if (quality === 'ultra' || quality === 'high') {
       this.adaptiveScale = 1.0;
       this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = THREE.PCFShadowMap;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.toneMappingExposure = quality === 'ultra' ? 1.11 : 1.06;
     } else if (quality === 'medium') {
       this.adaptiveScale = 0.9;
       this.renderer.shadowMap.enabled = true;
       this.renderer.shadowMap.type = THREE.BasicShadowMap;
+      this.renderer.toneMappingExposure = 1.04;
     } else if (quality === 'low') {
       this.adaptiveScale = 1.0;
       this.renderer.shadowMap.enabled = false;
+      this.renderer.toneMappingExposure = 1.02;
     } else {
       this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = THREE.PCFShadowMap;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.toneMappingExposure = 1.06;
     }
+    document.body.dataset.gfxTier = this.getEffectiveTier();
     this.syncRendererSize();
   }
 
@@ -283,6 +289,7 @@ export class SharedRenderer {
         this.adaptiveScale = Math.max(0.65, Number((this.adaptiveScale - 0.15).toFixed(2)));
         this.slowFrameCount = 0;
         this.lastQualityShiftAt = now;
+        document.body.dataset.gfxTier = this.getEffectiveTier();
         this.syncRendererSize();
       }
     } else if (renderMs < 8.5) {
@@ -292,6 +299,7 @@ export class SharedRenderer {
         this.adaptiveScale = Math.min(1.0, Number((this.adaptiveScale + 0.15).toFixed(2)));
         this.fastFrameCount = 0;
         this.lastQualityShiftAt = now;
+        document.body.dataset.gfxTier = this.getEffectiveTier();
         this.syncRendererSize();
       }
     } else {

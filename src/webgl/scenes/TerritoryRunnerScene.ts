@@ -257,6 +257,7 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
   private readonly beaconCoreMat: THREE.MeshBasicMaterial;
   private parkLampLight!: THREE.PointLight;
   private beaconGlowLight!: THREE.PointLight;
+  private spoofTestActive = false;
 
   // Dual Drivers: Manual vs Deterministic Scroll Story + ULPIN Transition
   private scrollStoryProgress = 0;
@@ -1254,7 +1255,24 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
     return this.sim.isManualPlayActive();
   }
 
+  public setSpoofTest(enabled: boolean): void {
+    this.spoofTestActive = enabled;
+    if (!enabled) {
+      this.runnerModelHolder.position.x = 0;
+      this.routeMat.color.setHex(0x34d399);
+      this.beaconGlowLight?.color.setHex(0x10b981);
+    }
+  }
+
+  public isSpoofTestActive(): boolean {
+    return this.spoofTestActive;
+  }
+
   public reset(): void {
+    this.spoofTestActive = false;
+    this.runnerModelHolder.position.x = 0;
+    this.routeMat.color.setHex(0x34d399);
+    this.beaconGlowLight?.color.setHex(0x10b981);
     this.scrollStoryProgress = 0;
     this.storyMotionTimer = 0;
     this.storyActiveSpeed = 0;
@@ -1520,13 +1538,31 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
     this.currentTurnBank += (desiredBank - this.currentTurnBank) * (1 - Math.exp(-9 * safeDt));
     this.runnerModelHolder.rotation.z = this.currentTurnBank;
 
+    if (this.spoofTestActive) {
+      this.runnerModelHolder.position.x = reducedMotion ? 0.03 : Math.sin(elapsed * 28) * 0.085;
+      this.routeMat.color.setHex(Math.sin(elapsed * 12) > 0 ? 0xf59e0b : 0xef4444);
+    } else {
+      this.runnerModelHolder.position.x *= Math.exp(-10 * safeDt);
+      this.routeMat.color.setHex(0x34d399);
+    }
+
     // 4. Snap-to-Close beacon pulse
-    if (snapBeaconActive) {
+    if (this.spoofTestActive) {
+      const spoofPulse = 1.15 + Math.sin(elapsed * 11) * 0.3;
+      this.beaconRing.scale.setScalar(spoofPulse);
+      this.beaconMat.color.setHex(0xef4444);
+      this.beaconMat.opacity = 0.94 * (1 - smoothstep(0.0, 0.36, this.transitionToUlpin));
+      if (this.beaconGlowLight) {
+        this.beaconGlowLight.color.setHex(0xef4444);
+        this.beaconGlowLight.intensity = 2.1 + Math.sin(elapsed * 11) * 0.6;
+      }
+    } else if (snapBeaconActive) {
       const pulse = 1 + Math.sin(elapsed * 8) * 0.28;
       this.beaconRing.scale.setScalar(pulse);
       this.beaconMat.color.setHex(0xfafafa);
       this.beaconMat.opacity = 0.92 * (1 - smoothstep(0.0, 0.36, this.transitionToUlpin));
       if (this.beaconGlowLight) {
+        this.beaconGlowLight.color.setHex(0x10b981);
         this.beaconGlowLight.intensity = 1.9 + Math.sin(elapsed * 8) * 0.6;
       }
     } else {
@@ -1535,6 +1571,7 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
       this.beaconMat.color.setHex(0x10b981);
       this.beaconMat.opacity = 0.68 * (1 - smoothstep(0.0, 0.36, this.transitionToUlpin));
       if (this.beaconGlowLight) {
+        this.beaconGlowLight.color.setHex(0x10b981);
         this.beaconGlowLight.intensity =
           (state.phase === 'COMPLETE' ? 1.5 : 0.65) * (1 - smoothstep(0.0, 0.4, this.transitionToUlpin));
       }

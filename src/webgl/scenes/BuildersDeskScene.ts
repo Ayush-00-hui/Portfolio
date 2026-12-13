@@ -441,6 +441,21 @@ export class BuildersDeskScene implements SectionViewportScene {
       this.keyWaveTimer = Math.max(this.keyWaveTimer, 0.55);
     }
     this.drawMonitorScreen(this.slideTimer / this.slideDuration, this.localElapsed);
+    this.drawLaptopScreen(this.localElapsed);
+  }
+
+  public syncProjectSlide(project: WorkChapterId): void {
+    const idx = this.slides.findIndex((s) => s.id === project);
+    if (idx < 0 || idx === this.slideIndex) return;
+    this.slideIndex = idx;
+    this.slideTimer = 0;
+    this.lastScreenDraw = -1;
+    this.drawMonitorScreen(0, this.localElapsed);
+  }
+
+  public triggerHappyCelebration(): void {
+    this.robotExcitedTimer = Math.max(this.robotExcitedTimer, 2.4);
+    this.rgbBurstTimer = Math.max(this.rgbBurstTimer, 1.4);
   }
 
   public getTerminalBuffer(): readonly { text: string; tone: string }[] {
@@ -921,6 +936,33 @@ export class BuildersDeskScene implements SectionViewportScene {
 
   private loadAssets(): void {
     const loader = new GLTFLoader();
+    const texLoader = new THREE.TextureLoader();
+
+    // Blender 5.3 Cycles GPU baked 1024x1024 soft contact ambient occlusion decal
+    texLoader.load('./assets/desk_contact_ao.webp', (aoTex) => {
+      if (this.disposed) {
+        aoTex.dispose();
+        return;
+      }
+      this.tracker.trackTexture(aoTex);
+      aoTex.anisotropy = 4;
+      const aoGeo = this.tracker.trackGeometry(new THREE.PlaneGeometry(4.12, 2.18));
+      aoGeo.rotateX(-Math.PI / 2);
+      const aoMat = this.tracker.trackMaterial(
+        new THREE.MeshBasicMaterial({
+          map: aoTex,
+          color: 0xffffff,
+          blending: THREE.MultiplyBlending,
+          transparent: true,
+          opacity: 0.46,
+          depthWrite: false,
+        })
+      );
+      const aoMesh = new THREE.Mesh(aoGeo, aoMat);
+      aoMesh.position.y = 0.0014;
+      aoMesh.renderOrder = 2;
+      this.deskHolder.add(aoMesh);
+    });
 
     // 1. Handcrafted Blender Desk (cache-busted so returning visitors always get updated GLB geometry)
     loader.load('./models/builders_desk.glb?v=20261213-2', (gltf) => {
@@ -1347,6 +1389,56 @@ export class BuildersDeskScene implements SectionViewportScene {
       ctx.textAlign = 'center';
       ctx.fillText('CLICK LAPTOP -> OPEN GITHUB.COM/AYUSH-00-HUI ->', W * 0.5, H - 14);
       ctx.textAlign = 'left';
+
+      this.laptopTex.needsUpdate = true;
+      return;
+    }
+
+    if (this.terminalActive) {
+      // Mirrored Studio Shell telemetry on secondary 3D laptop display
+      ctx.fillStyle = '#090B0E';
+      ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = '#12151B';
+      ctx.fillRect(0, 0, W, 38);
+      ctx.fillStyle = '#B59B75';
+      ctx.fillRect(0, 38, W, 1);
+
+      ctx.fillStyle = '#4ADE80';
+      ctx.beginPath();
+      ctx.arc(20, 19, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '700 13px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#E8E6E0';
+      ctx.textAlign = 'left';
+      ctx.fillText('SHELL MIRROR // LIVE BUFFER', 34, 24);
+      ctx.fillStyle = '#858990';
+      ctx.textAlign = 'right';
+      ctx.fillText(`KEY WAVE ${this.keyWaveTimer > 0 ? 'ACTIVE' : 'READY'}`, W - 20, 24);
+      ctx.textAlign = 'left';
+
+      const tail = this.terminalLines.slice(-7);
+      let ty = 74;
+      ctx.font = '500 13px "IBM Plex Mono", monospace';
+      for (const entry of tail) {
+        ctx.fillStyle =
+          entry.tone === 'green'
+            ? '#4ADE80'
+            : entry.tone === 'bronze'
+              ? '#C49A62'
+              : entry.tone === 'muted'
+                ? '#858990'
+                : '#E8E6E0';
+        ctx.fillText(entry.text.slice(0, 52), 24, ty);
+        ty += 38;
+      }
+
+      const blink = Math.floor(t * 2.4) % 2 === 0;
+      ctx.fillStyle = '#4ADE80';
+      ctx.fillText('>_', 24, H - 24);
+      if (blink) {
+        ctx.fillStyle = '#E8E6E0';
+        ctx.fillRect(46, H - 36, 9, 15);
+      }
 
       this.laptopTex.needsUpdate = true;
       return;
@@ -1985,6 +2077,13 @@ export class BuildersDeskScene implements SectionViewportScene {
     ctx.textAlign = 'right';
     ctx.fillText('CLICK SCREEN TO OPEN →', W - 30, 28);
 
+    // Subtle pulsing webcam status indicator dot centered in bezel chrome
+    const camPulse = 0.55 + Math.sin(t * 2.6) * 0.35;
+    ctx.fillStyle = `rgba(74, 222, 128, ${camPulse.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(W * 0.5 - 120, 22, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
     // Crossfade transition near end of slide
     const crossAlpha = slideProgress > 0.88 ? (slideProgress - 0.88) / 0.12 : 0;
 
@@ -2094,6 +2193,19 @@ export class BuildersDeskScene implements SectionViewportScene {
     ctx.fillRect(0, H - 5, W, 5);
     ctx.fillStyle = slide.accentHex;
     ctx.fillRect(0, H - 5, W * slideProgress, 5);
+
+    // Razor-subtle glass reflection + OLED micro-scanline sheen
+    const glassGrad = ctx.createLinearGradient(0, 0, W * 0.72, H);
+    glassGrad.addColorStop(0, 'rgba(255,255,255,0.032)');
+    glassGrad.addColorStop(0.42, 'rgba(255,255,255,0.004)');
+    glassGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glassGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.fillStyle = 'rgba(255,255,255,0.016)';
+    for (let sy = 46; sy < H - 6; sy += 6) {
+      ctx.fillRect(0, sy, W, 1);
+    }
 
     this.screenTex.needsUpdate = true;
   }
@@ -2456,6 +2568,12 @@ export class BuildersDeskScene implements SectionViewportScene {
     if (isGameVis) {
       const lapBucket = Math.floor(this.localElapsed * 16);
       const lapKey = `game_${lapBucket}`;
+      if (lapKey !== this.lastLaptopIdleKey || this.lastScreenDraw < 0) {
+        this.lastLaptopIdleKey = lapKey;
+        this.drawLaptopScreen(this.localElapsed);
+      }
+    } else if (this.terminalActive) {
+      const lapKey = `term_${this.terminalLines.length}_${Math.floor(this.localElapsed * 3)}`;
       if (lapKey !== this.lastLaptopIdleKey || this.lastScreenDraw < 0) {
         this.lastLaptopIdleKey = lapKey;
         this.drawLaptopScreen(this.localElapsed);

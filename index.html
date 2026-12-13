@@ -390,6 +390,10 @@
                     <button type="button" class="ctrl-btn" id="terr-view-btn">View: Overview</button>
                     <button type="button" class="ctrl-btn" id="terr-reset-btn">Reset</button>
                     <button type="button" class="ctrl-btn" id="terr-draw-btn">Draw Route</button>
+                    <button type="button" class="ctrl-btn" id="terr-spoof-btn" aria-pressed="false" title="Inject synthetic GPS teleport spike to test live anti-cheat validation">Spoof Test</button>
+                  </div>
+                  <div class="terr-anticheat-banner" id="terr-anticheat-banner" hidden aria-live="polite">
+                    REJECTED // Δv 28.4 m/s &gt; 11.4 m/s cap · Straight-Line GPS Teleport Flagged
                   </div>
 
                   <div class="play-dpad" id="terr-play-pad" hidden aria-label="Touch direction controls">
@@ -464,6 +468,10 @@
                     <label for="ulpin-cut">Section Cut</label>
                     <input id="ulpin-cut" type="range" min="0.05" max="1" step="0.05" value="1" />
                   </div>
+                  <div class="slider-inline">
+                    <label for="ulpin-sun">Solar Angle</label>
+                    <input id="ulpin-sun" type="range" min="6" max="18" step="0.5" value="13.5" />
+                  </div>
 
                   <div class="btn-row">
                     <button type="button" class="ctrl-btn active" data-ulpin-floor="all">All</button>
@@ -477,6 +485,7 @@
                     <button type="button" class="ctrl-btn" id="ulpin-2d-btn">2D Parcel</button>
                     <button type="button" class="ctrl-btn active" id="ulpin-ug-btn">Underground</button>
                     <button type="button" class="ctrl-btn" id="ulpin-xray-btn">X-Ray</button>
+                    <button type="button" class="ctrl-btn" id="ulpin-measure-btn" aria-pressed="false">Measure</button>
                     <button type="button" class="ctrl-btn" id="ulpin-rot-btn">Rotate</button>
                     <button type="button" class="ctrl-btn" id="ulpin-reset-btn">Reset</button>
                   </div>
@@ -693,6 +702,7 @@
                   <button type="button" class="pill-btn" id="vault-prev-btn" aria-label="Previous exhibit">‹ Prev</button>
                   <span class="vault-stage-pos" id="vault-stage-pos">01 – 06</span>
                   <button type="button" class="pill-btn" id="vault-next-btn" aria-label="Next exhibit">Next ›</button>
+                  <button type="button" class="pill-btn" id="vault-spin-btn" aria-pressed="false" title="Toggle 360° sculpture turntable spin">360° Spin</button>
                 </div>
                 <span class="vault-stage-hint" id="vault-stage-hint">Click any sculpture to inspect · Drag to orbit · Esc returns to overview</span>
               </div>
@@ -803,6 +813,9 @@
                   aria-controls="transmission-composer"
                 >
                   Compose Draft
+                </button>
+                <button type="button" class="pill-btn" id="open-hiring-brief-btn" title="Open 15-second engineering spec sheet for hiring teams">
+                  15s Brief
                 </button>
               </div>
 
