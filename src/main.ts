@@ -17,6 +17,7 @@ import { DirectorController } from './core/DirectorController';
 import { DiscoveryTracker } from './core/DiscoveryTracker';
 import { StudioAudio } from './audio/StudioAudio';
 import { PlaylistPlayer } from './services/PlaylistPlayer';
+import { CatThumbsUpToast } from './ui/CatThumbsUpToast';
 import { CatVibeCanvas } from './ui/CatVibeCanvas';
 import { CursorParticles } from './ui/CursorParticles';
 import { EmotionKnob } from './ui/EmotionKnob';
@@ -1562,6 +1563,7 @@ function init(): void {
     })
   );
 
+  const catThumbsToast = new CatThumbsUpToast();
   const copyBtn = document.getElementById('copy-email-btn');
   const copyLabel = copyBtn?.querySelector<HTMLElement>('.copy-label');
   const copySrStatus = document.getElementById('copy-sr-status');
@@ -1579,6 +1581,8 @@ function init(): void {
       else copyBtn.textContent = 'Copied ✓';
       if (copySrStatus) copySrStatus.textContent = `Copied ${IDENTITY.email} to clipboard.`;
       engine?.triggerTransmissionCopy();
+      engine?.triggerDeskCelebration();
+      catThumbsToast.trigger();
       StudioAudio.playConfirm();
       copyResetTimer = window.setTimeout(() => {
         copyBtn.dataset.copied = 'false';
@@ -2135,6 +2139,7 @@ function init(): void {
     emotionKnob?.dispose();
     playlistPlayer?.dispose();
     catVibe?.dispose();
+    catThumbsToast.dispose();
     engine?.dispose();
   });
 }

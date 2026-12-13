@@ -3419,4 +3419,68 @@ body.plain-view .chapter-mobile-viewport {
     color: #111316 !important;
     max-width: 100% !important;
   }
+  .cat-copy-toast-host {
+    display: none !important;
+  }
+}
+
+/* Email-copy slide-in Cartoon Thumbs-Up Cat ("YEAH!!") */
+.cat-copy-toast-host {
+  position: fixed;
+  inset: auto 0 18px 0;
+  z-index: 95;
+  pointer-events: none;
+  overflow: hidden;
+  height: 184px;
+}
+.cat-copy-runner {
+  position: absolute;
+  bottom: 0;
+  width: 204px;
+  height: 178px;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    transform 0.44s cubic-bezier(0.22, 1.18, 0.36, 1),
+    opacity 0.28s ease;
+}
+.cat-copy-runner.is-right {
+  right: 22px;
+  transform: translateX(128%);
+}
+.cat-copy-runner.is-left {
+  left: 22px;
+  transform: translateX(-128%);
+}
+.cat-copy-runner.is-right.is-visible,
+.cat-copy-runner.is-left.is-visible {
+  transform: translateX(0);
+  opacity: 1;
+}
+.cat-copy-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.55));
+}
+@media (max-width: 640px) {
+  .cat-copy-toast-host {
+    bottom: 12px;
+    height: 152px;
+  }
+  .cat-copy-runner {
+    width: 168px;
+    height: 146px;
+  }
+  .cat-copy-runner.is-right { right: 10px; }
+  .cat-copy-runner.is-left { left: 10px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cat-copy-runner {
+    transition: opacity 0.2s ease;
+  }
+  .cat-copy-runner.is-right,
+  .cat-copy-runner.is-left {
+    transform: translateX(0);
+  }
 }
