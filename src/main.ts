@@ -62,7 +62,7 @@ function renderStaticContent(): void {
   if (expList) {
     expList.innerHTML = EXPERIENCE.map(
       (e, i) => `
-      <article class="timeline-item${i === 0 ? ' is-current' : ''}">
+      <article class="timeline-item${i === 0 ? ' is-current' : ''}" data-exp-text="${`${e.role} ${e.organization} ${e.technologies.join(' ')}`.toLowerCase()}">
         <div class="timeline-rail" aria-hidden="true">
           <span class="timeline-node"></span>
           <span class="timeline-stem"></span>
@@ -74,6 +74,7 @@ function renderStaticContent(): void {
           </div>
           <h3 class="timeline-role">${e.role}</h3>
           <p class="timeline-sum">${e.summary}</p>
+          ${i === 0 ? `<div class="exp-pipeline-trace" aria-hidden="true"><span class="exp-pipe-dot"></span><span>TRIGGER → PROMPT LOGIC → FASTAPI → DAILY DISPATCH (ACTIVE)</span></div>` : ''}
           <div class="timeline-foot">
             <div class="timeline-tags">
               ${e.highlight ? `<span class="exp-hl">${e.highlight}</span>` : ''}
@@ -89,7 +90,7 @@ function renderStaticContent(): void {
   if (skillsGrid) {
     skillsGrid.innerHTML = TECHNICAL_SKILLS.map(
       (s) => `
-      <div class="skill-col">
+      <div class="skill-col" data-skill-text="${`${s.group} ${s.items.join(' ')}`.toLowerCase()}">
         <div class="skill-col-head">
           <span class="skill-icon">${SKILL_ICONS[s.icon]}</span>
           <h4>${s.group}</h4>
@@ -598,12 +599,41 @@ function init(): void {
   vaultNextBtn?.addEventListener('click', () => stepVault(1));
 
   window.addEventListener('keydown', (e) => {
-    if (e.key !== 'Escape') return;
     const certOpen = Boolean(document.getElementById('cert-modal-backdrop')?.classList.contains('is-open'));
     const studyOpen = Boolean(backdrop && !backdrop.hidden);
     const paletteOpen = Boolean(document.getElementById('cmd-palette-backdrop')?.classList.contains('is-open'));
-    if (!certOpen && !studyOpen && !paletteOpen && activeVaultCredId) {
-      engine?.selectVaultAchievement(null);
+    if (e.key === 'Escape') {
+      if (!certOpen && !studyOpen && !paletteOpen && activeVaultCredId) {
+        engine?.selectVaultAchievement(null);
+      }
+      return;
+    }
+
+    if (certOpen || studyOpen || paletteOpen) return;
+    const active = document.activeElement as HTMLElement | null;
+    if (
+      active &&
+      (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable)
+    ) {
+      return;
+    }
+    if (currentTopStage !== 'credentials' && !activeVaultCredId) return;
+
+    if (e.key === 'ArrowLeft') {
+      e.preventDefault();
+      stepVault(-1);
+    } else if (e.key === 'ArrowRight') {
+      e.preventDefault();
+      stepVault(1);
+    } else if (
+      e.key === 'Enter' &&
+      activeVaultCredId &&
+      !(active instanceof HTMLButtonElement || active instanceof HTMLAnchorElement)
+    ) {
+      const certBtn = document.querySelector<HTMLButtonElement>(
+        `[data-view-cert="${activeVaultCredId}"]`
+      );
+      certBtn?.click();
     }
   });
 
@@ -681,6 +711,50 @@ function init(): void {
     // Ignore storage restrictions
   }
 
+  // Interactive Skill Constellation Filter (#who-i-am -> #experience & #skills-grid)
+  const whoConstellationStatus = document.getElementById('who-constellation-status');
+  let activeSkillFilter: string | null = null;
+  const applySkillConstellation = (term: string | null) => {
+    activeSkillFilter = term;
+    const pills = document.querySelectorAll<HTMLElement>('.who-skill-pill');
+    pills.forEach((p) => p.classList.toggle('is-active', p.dataset.skillFilter === term));
+
+    const expItems = document.querySelectorAll<HTMLElement>('#exp-list .timeline-item');
+    const skillCols = document.querySelectorAll<HTMLElement>('#skills-grid .skill-col');
+    let matchCount = 0;
+
+    for (const el of expItems) {
+      const txt = el.dataset.expText || '';
+      const isMatch = Boolean(term && txt.includes(term));
+      el.classList.toggle('is-constellation-match', isMatch);
+      el.classList.toggle('is-constellation-dim', Boolean(term && !isMatch));
+      if (isMatch) matchCount++;
+    }
+    for (const el of skillCols) {
+      const txt = el.dataset.skillText || '';
+      const isMatch = Boolean(term && txt.includes(term));
+      el.classList.toggle('is-constellation-match', isMatch);
+      el.classList.toggle('is-constellation-dim', Boolean(term && !isMatch));
+      if (isMatch) matchCount++;
+    }
+
+    if (whoConstellationStatus) {
+      if (term) {
+        whoConstellationStatus.textContent = `${matchCount} matched card${matchCount === 1 ? '' : 's'} highlighted below ↓`;
+        whoConstellationStatus.hidden = false;
+      } else {
+        whoConstellationStatus.hidden = true;
+      }
+    }
+  };
+  document.getElementById('who-constellation-pills')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-skill-filter]');
+    if (!btn) return;
+    const key = btn.dataset.skillFilter || null;
+    StudioAudio.playToggleClick();
+    applySkillConstellation(activeSkillFilter === key ? null : key);
+  });
+
   // Header & Hero actions
   skipBtn?.addEventListener('click', () => {
     engine?.skipIntro();
@@ -728,22 +802,42 @@ function init(): void {
 
   // Optional Procedural Sound Toggle (Default OFF)
   const soundBtn = document.getElementById('studio-sound-btn');
+  const headerSoundBtn = document.getElementById('header-sound-btn');
   const syncSoundBtn = () => {
-    if (!soundBtn) return;
     const on = StudioAudio.isEnabled();
-    soundBtn.setAttribute('aria-pressed', String(on));
-    soundBtn.textContent = on ? 'Audio: On' : 'Audio: Off';
+    if (soundBtn) {
+      soundBtn.setAttribute('aria-pressed', String(on));
+      soundBtn.textContent = on ? 'Audio: On' : 'Audio: Off';
+    }
+    if (headerSoundBtn) {
+      headerSoundBtn.setAttribute('aria-pressed', String(on));
+      headerSoundBtn.textContent = on ? '♪ On' : '♪ Off';
+    }
   };
   syncSoundBtn();
   soundBtn?.addEventListener('click', () => {
     StudioAudio.setEnabled(!StudioAudio.isEnabled());
     syncSoundBtn();
   });
+  headerSoundBtn?.addEventListener('click', () => {
+    soundBtn?.click();
+  });
 
-  // Restrained Local Discovery Toast Subscriber
+  // Restrained Local Discovery Toast + Header Explorer Counter Subscriber
+  const headerExplorerBtn = document.getElementById('header-explorer-btn');
+  const syncHeaderExplorer = () => {
+    if (!headerExplorerBtn) return;
+    const count = DiscoveryTracker.getUnlockedIds().length;
+    headerExplorerBtn.textContent = `${count}/5`;
+    headerExplorerBtn.classList.toggle('is-complete', count >= 5);
+    headerExplorerBtn.title = `Studio Secrets Discovered (${count}/5) — Click to inspect`;
+  };
+  syncHeaderExplorer();
+
   const toastEl = document.getElementById('discovery-toast');
   let toastTimer: number | null = null;
   const unsubDiscovery = DiscoveryTracker.subscribe((meta) => {
+    syncHeaderExplorer();
     if (!toastEl || document.body.classList.contains('plain-view')) return;
     if (toastTimer !== null) window.clearTimeout(toastTimer);
     toastEl.textContent = `DISCOVERY UNLOCKED // ${meta.title}`;
@@ -834,6 +928,28 @@ function init(): void {
       if (githubPromptEl && !githubPromptEl.hidden) githubPromptEl.hidden = true;
       else if (photoModeActive) setPhotoMode(false);
       else if (engine?.getInspectedDeskObject()) engine.inspectDeskObject(null);
+      return;
+    }
+
+    const active = document.activeElement as HTMLElement | null;
+    const isTypingInput =
+      active &&
+      (active.tagName === 'INPUT' ||
+        active.tagName === 'TEXTAREA' ||
+        active.tagName === 'SELECT' ||
+        active.isContentEditable);
+    if (
+      !isTypingInput &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      e.key.length === 1
+    ) {
+      if (currentTopStage === 'hero' || window.scrollY < 420) {
+        engine?.triggerDeskKeystroke(e.key);
+      } else if (currentTopStage === 'contact' && (e.key === '.' || e.key === '-')) {
+        engine?.transmitMorseSymbol(e.key);
+      }
     }
   });
 
@@ -848,6 +964,46 @@ function init(): void {
   const terrLabelEl = document.getElementById('terr-stage-label');
   const terrAreaEl = document.getElementById('terr-area');
   const terrPipelineMetrics = document.getElementById('terr-pipeline-metrics');
+  const terrRadarCanvas = document.getElementById('terr-radar-canvas') as HTMLCanvasElement | null;
+  const terrRadarCtx = terrRadarCanvas?.getContext('2d') ?? null;
+  const drawTerritoryRadar = (trail: readonly [number, number][], runnerPos: readonly [number, number], captured: boolean) => {
+    const ctx = terrRadarCtx;
+    if (!ctx) return;
+    const S = 76;
+    const mapX = (wx: number) => S * 0.5 + (wx - 1.68) * 7.2;
+    const mapY = (wz: number) => S * 0.5 + (wz - 1.68) * 7.2;
+    ctx.clearRect(0, 0, S, S);
+    ctx.fillStyle = '#070a09';
+    ctx.beginPath();
+    ctx.arc(S * 0.5, S * 0.5, S * 0.49, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(52, 211, 153, 0.22)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(S * 0.5, S * 0.5, 16, 0, Math.PI * 2);
+    ctx.stroke();
+
+    if (trail.length > 1) {
+      ctx.strokeStyle = captured ? '#34d399' : '#6ee7b7';
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      trail.forEach(([px, pz], idx) => {
+        const rx = mapX(px);
+        const ry = mapY(pz);
+        if (idx === 0) ctx.moveTo(rx, ry);
+        else ctx.lineTo(rx, ry);
+      });
+      if (captured) ctx.closePath();
+      ctx.stroke();
+      if (captured) ctx.fill();
+    }
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.arc(mapX(runnerPos[0]), mapY(runnerPos[1]), 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  };
   const terrStartBtn = document.getElementById('terr-start-btn');
   const terrPlayBtn = document.getElementById('terr-play-btn');
   const terrPlayPad = document.getElementById('terr-play-pad');
@@ -904,6 +1060,7 @@ function init(): void {
       const snapLabel = state.snapToCloseActive ? ' · SNAP READY' : state.areaSqM > 0 ? ' · CLOSED LOOP' : '';
       terrPipelineMetrics.textContent = `${state.distanceMeters.toFixed(0)} m · Gap ${state.distanceToStartMeters.toFixed(0)} m${snapLabel}`;
     }
+    drawTerritoryRadar(state.routeTrail, state.runnerWorldPos, state.areaSqM > 0);
     if (state.phase === 'COMPLETE' && state.areaSqM > 0) {
       DiscoveryTracker.unlock('territory-explorer');
     }
@@ -967,6 +1124,7 @@ function init(): void {
   const ulpinUgBtn = document.getElementById('ulpin-ug-btn');
   const ulpinXrayBtn = document.getElementById('ulpin-xray-btn');
   const ulpinUnitNote = document.getElementById('ulpin-unit-note');
+  const ulpinTelemetryMetrics = document.getElementById('ulpin-telemetry-metrics');
   const ulpinFloorBtns = document.querySelectorAll<HTMLElement>('[data-ulpin-floor]');
   const floorLabelMap = [
     'Ground Level (Illustrative): Commercial Lobby · 240 m² parcel strata',
@@ -986,6 +1144,19 @@ function init(): void {
         st.selectedFloor !== null && floorLabelMap[st.selectedFloor]
           ? floorLabelMap[st.selectedFloor]
           : 'Illustrative sample twin · Click any floor or unit';
+    }
+    if (ulpinTelemetryMetrics) {
+      const floorName =
+        st.selectedFloor === null
+          ? 'All Floors'
+          : st.selectedFloor === 0
+            ? 'Ground'
+            : st.selectedFloor === 3
+              ? 'Penthouse'
+              : `Floor ${st.selectedFloor}`;
+      const cutRatio = st.sectionCut ?? 1;
+      const cutText = cutRatio >= 0.99 ? 'Full Cut' : `${(cutRatio * 12).toFixed(1)}m Elev`;
+      ulpinTelemetryMetrics.textContent = `${floorName} · +${(st.explode * 1.1).toFixed(2)}m · ${cutText}${st.isXRay ? ' · X-Ray' : ''}`;
     }
     ulpinFloorBtns.forEach((btn) => {
       const v = btn.getAttribute('data-ulpin-floor');
@@ -1049,6 +1220,22 @@ function init(): void {
   // AFTER HOURS — Interactive Cats + Official YouTube Music Lounge Player
   const catCanvas = document.getElementById('cat-vibe-canvas') as HTMLCanvasElement | null;
   const catVibe = catCanvas ? new CatVibeCanvas(catCanvas) : null;
+  catVibe?.setOnTurntableScratch(() => StudioAudio.playVinylScratch());
+
+  const afterHoursRainBtn = document.getElementById('after-hours-rain-btn');
+  afterHoursRainBtn?.addEventListener('click', () => {
+    const next = !StudioAudio.isRainActive();
+    const active = StudioAudio.setRainAmbience(next);
+    afterHoursRainBtn.textContent = `Rain Ambience: ${active ? 'On' : 'Off'}`;
+    afterHoursRainBtn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    afterHoursRainBtn.classList.toggle('is-active', active);
+    catVibe?.setRainActive(active);
+    const soundBtnEl = document.getElementById('studio-sound-btn');
+    if (soundBtnEl) {
+      soundBtnEl.textContent = `Audio: ${StudioAudio.isEnabled() ? 'On' : 'Off'}`;
+      soundBtnEl.setAttribute('aria-pressed', StudioAudio.isEnabled() ? 'true' : 'false');
+    }
+  });
   const ytMount = document.getElementById('yt-player-mount');
   const ytPanel = document.getElementById('yt-player-panel');
   const playMusicBtn = document.getElementById('play-music-btn');
@@ -1392,6 +1579,27 @@ function init(): void {
   document.getElementById('return-to-studio-btn')?.addEventListener('click', returnToStudio);
   document.getElementById('colophon-return-btn')?.addEventListener('click', returnToStudio);
 
+  const morseTapBtn = document.getElementById('morse-tap-btn');
+  let morseDownAt = 0;
+  let morseHandledPointer = false;
+  morseTapBtn?.addEventListener('pointerdown', () => {
+    morseDownAt = performance.now();
+  });
+  morseTapBtn?.addEventListener('pointerup', () => {
+    if (!morseDownAt) return;
+    const heldMs = performance.now() - morseDownAt;
+    morseDownAt = 0;
+    morseHandledPointer = true;
+    engine?.transmitMorseSymbol(heldMs >= 175 ? '-' : '.');
+  });
+  morseTapBtn?.addEventListener('click', () => {
+    if (morseHandledPointer) {
+      morseHandledPointer = false;
+      return;
+    }
+    engine?.transmitMorseSymbol('demo');
+  });
+
   const handlePhysicalTerminalAction = (action: TerminalPhysicalAction) => {
     if (action === 'mail') {
       StudioAudio.playTerminalChime();
@@ -1483,6 +1691,11 @@ function init(): void {
     const next = termPanel ? termPanel.hidden : true;
     if (next) nav?.scrollToSection('hero', 'smooth');
     setTerminalOpen(next);
+  });
+  headerExplorerBtn?.addEventListener('click', () => {
+    nav?.scrollToSection('hero', 'smooth');
+    setTerminalOpen(true);
+    submitTerminalCmd('secrets');
   });
   termClose?.addEventListener('click', () => setTerminalOpen(false));
   termForm?.addEventListener('submit', (e) => {

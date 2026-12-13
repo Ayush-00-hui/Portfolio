@@ -801,6 +801,14 @@ export class NexusEngine {
     this.transmissionScene?.setFarewellStandby(enabled);
   }
 
+  public transmitMorseSymbol(symbol: '.' | '-' | 'demo'): void {
+    if (this.transmissionScene) {
+      this.transmissionScene.transmitMorse(symbol);
+    } else if (window.innerWidth > 900 && !this.reducedMotion) {
+      void this.ensureTransmission().then((s) => s.transmitMorse(symbol));
+    }
+  }
+
   public selectVaultAchievement(credId: string | null): void {
     if (this.vaultScene) {
       this.vaultScene.selectAchievement(credId);
@@ -849,6 +857,9 @@ export class NexusEngine {
   }
   public getInspectedDeskObject(): InspectObjectSpec | null {
     return this.buildersDesk.getInspectedObject();
+  }
+  public triggerDeskKeystroke(rawKey: string): boolean {
+    return this.buildersDesk.handlePhysicalKeystroke(rawKey);
   }
   public subscribeDeskInspect(cb: (spec: InspectObjectSpec | null) => void): () => void {
     return this.buildersDesk.subscribeInspect(cb);

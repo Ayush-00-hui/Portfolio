@@ -8,6 +8,9 @@ class StudioAudioEngine {
   private ctx: AudioContext | null = null;
   private enabled = false;
   private lastPlayed = 0;
+  private rainNode: AudioBufferSourceNode | null = null;
+  private rainGain: GainNode | null = null;
+  private rainOn = false;
 
   constructor() {
     try {
@@ -34,6 +37,8 @@ class StudioAudioEngine {
     if (next) {
       this.ensureContext();
       this.playConfirm();
+    } else if (this.rainOn) {
+      this.setRainAmbience(false);
     }
   }
 
@@ -238,6 +243,117 @@ class StudioAudioEngine {
       osc.start(start);
       osc.stop(start + 0.1);
     });
+  }
+  /** Tactile vinyl turntable scratch chirp (~90ms). */
+  public playVinylScratch(): void {
+    if (!this.canTrigger(60)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(190, now);
+    osc.frequency.exponentialRampToValueAtTime(520, now + 0.04);
+    osc.frequency.exponentialRampToValueAtTime(135, now + 0.09);
+
+    gain.gain.setValueAtTime(0.022, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.1);
+  }
+
+  public isRainActive(): boolean {
+    return this.rainOn;
+  }
+
+  /** Soft procedural late-night filtered rain ambience (explicit user toggle only). */
+  public setRainAmbience(next: boolean): boolean {
+    this.rainOn = next;
+    if (!next) {
+      if (this.rainGain && this.ctx) {
+        this.rainGain.gain.setTargetAtTime(0.0001, this.ctx.currentTime, 0.08);
+      }
+      const node = this.rainNode;
+      this.rainNode = null;
+      this.rainGain = null;
+      if (node) {
+        window.setTimeout(() => {
+          try {
+            node.stop();
+            node.disconnect();
+          } catch {}
+        }, 180);
+      }
+      return false;
+    }
+
+    if (typeof window === 'undefined') return false;
+    // Enabling rain explicitly opts in audio safely on direct user interaction
+    if (!this.enabled) {
+      this.enabled = true;
+      try {
+        localStorage.setItem('nexus_sound_enabled', '1');
+      } catch {}
+    }
+    const ctx = this.ensureContext();
+    if (!ctx) return false;
+    if (this.rainNode) return true;
+
+    const len = ctx.sampleRate * 2;
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let lastOut = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      lastOut = (lastOut + 0.045 * white) / 1.045;
+      data[i] = lastOut * 2.8;
+    }
+
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 540;
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0001, ctx.currentTime);
+    gain.gain.setTargetAtTime(0.032, ctx.currentTime, 0.25);
+
+    src.connect(lp);
+    lp.connect(gain);
+    gain.connect(ctx.destination);
+    src.start();
+
+    this.rainNode = src;
+    this.rainGain = gain;
+    return true;
+  }
+
+  /** Crisp CW Morse telegraph beep (~60ms dot, ~160ms dash). */
+  public playMorseTone(isDash = false): void {
+    if (!this.canTrigger(32)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const dur = isDash ? 0.16 : 0.06;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(680, now);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.036, now + 0.008);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.01);
   }
 }
 

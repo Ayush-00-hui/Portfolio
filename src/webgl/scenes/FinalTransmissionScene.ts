@@ -1,8 +1,20 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { ResourceTracker } from '../core/ResourceTracker';
+import { StudioAudio } from '../../audio/StudioAudio';
 import type { GraphicsQuality } from '../core/SharedRenderer';
 import type { SectionViewportScene, StageId, ViewportContext } from '../core/types';
+
+const MORSE_DICT: Record<string, string> = {
+  '.-': 'A', '-...': 'B', '-.-.': 'C', '-..': 'D', '.': 'E',
+  '..-.': 'F', '--.': 'G', '....': 'H', '..': 'I', '.---': 'J',
+  '-.-': 'K', '.-..': 'L', '--': 'M', '-.': 'N', '---': 'O',
+  '.--.': 'P', '--.-': 'Q', '.-.': 'R', '...': 'S', '-': 'T',
+  '..-': 'U', '...-': 'V', '.--': 'W', '-..-': 'X', '-.--': 'Y',
+  '--..': 'Z', '-----': '0', '.----': '1', '..---': '2', '...--': '3',
+  '....-': '4', '.....': '5', '-....': '6', '--...': '7', '---..': '8',
+  '----.': '9',
+};
 
 export type TransmissionMode = 'hire' | 'collab' | 'hello';
 export type TerminalPhysicalAction = 'mail' | 'copy' | 'vcard' | 'return';
@@ -98,6 +110,13 @@ export class FinalTransmissionScene implements SectionViewportScene {
   private statusFlashText: string | null = null;
   private statusFlashTimer = 0;
   private farewellStandby = false;
+  private morseBuffer = '';
+  private morseDecoded = '';
+  private morseCommitTimer = 0;
+  private morseResetTimer = 0;
+  private morsePulse = 0;
+  private morseDemoQueue: string[] = [];
+  private morseDemoStepTimer = 0;
   private farewellPulse = 0;
   private loaded = false;
   private modelRequested = false;
@@ -234,6 +253,23 @@ export class FinalTransmissionScene implements SectionViewportScene {
     if (enabled) {
       this.farewellPulse = 1.0;
     }
+    this.redrawScreen(0);
+  }
+
+  public transmitMorse(symbol: '.' | '-' | 'demo'): void {
+    if (symbol === 'demo') {
+      this.morseBuffer = '';
+      this.morseDecoded = '';
+      this.morseDemoQueue = ['.', '.', '.', '.', ' ', '.', '.'];
+      this.morseDemoStepTimer = 0.02;
+      return;
+    }
+    this.farewellStandby = false;
+    this.morsePulse = symbol === '-' ? 1.0 : 0.65;
+    this.morseBuffer = (this.morseBuffer + symbol).slice(0, 6);
+    this.morseCommitTimer = 0.78;
+    this.morseResetTimer = 7.5;
+    StudioAudio.playMorseTone(symbol === '-');
     this.redrawScreen(0);
   }
 
@@ -503,6 +539,23 @@ export class FinalTransmissionScene implements SectionViewportScene {
       ctx.font = '500 28px monospace';
       ctx.fillStyle = '#a4a6aa';
       ctx.fillText('LOCAL ACTION VERIFIED · ZERO EXTERNAL STORAGE', 52, 324);
+    } else if (this.morseBuffer || this.morseDecoded) {
+      ctx.font = '600 28px monospace';
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText('> CW MORSE DECODER // LIVE', 52, 176);
+
+      ctx.font = '700 54px monospace';
+      ctx.fillStyle = '#edeae2';
+      ctx.fillText(`${this.morseDecoded || '_'}${this.morseBuffer ? '' : '_'}`, 52, 258);
+
+      ctx.font = '600 32px monospace';
+      ctx.fillStyle = '#c49a62';
+      const prettySig = this.morseBuffer.replace(/\./g, '· ').replace(/-/g, '— ');
+      ctx.fillText(`KEY: ${prettySig || 'PAUSE'}`, 52, 330);
+
+      ctx.font = '500 22px monospace';
+      ctx.fillStyle = '#858990';
+      ctx.fillText('PRESS . / - OR HOLD MORSE KEY', 52, 386);
     } else if (this.farewellStandby) {
       ctx.font = '700 52px monospace';
       ctx.fillStyle = '#edeae2';
@@ -577,7 +630,47 @@ export class FinalTransmissionScene implements SectionViewportScene {
       }
     }
 
-    // Mechanical envelope capsule snap sequence on Open Email Draft
+    // Mechanical envelope capsule snap sequence on Open Email Draft + CW Morse tap pulse
+    if (this.morsePulse > 0) {
+      this.morsePulse = reducedMotion ? 0 : Math.max(0, this.morsePulse - dt * 5.0);
+    }
+    if (this.morseDemoQueue.length > 0) {
+      this.morseDemoStepTimer -= dt;
+      if (this.morseDemoStepTimer <= 0) {
+        const next = this.morseDemoQueue.shift();
+        if (next === '.' || next === '-') {
+          this.transmitMorse(next);
+          this.morseDemoStepTimer = next === '-' ? 0.28 : 0.16;
+        } else {
+          if (this.morseBuffer) {
+            const ch = MORSE_DICT[this.morseBuffer] ?? '?';
+            this.morseDecoded = (this.morseDecoded + ch).slice(-12);
+            this.morseBuffer = '';
+            this.redrawScreen(0);
+          }
+          this.morseDemoStepTimer = 0.28;
+        }
+      }
+    }
+    if (this.morseCommitTimer > 0) {
+      this.morseCommitTimer -= dt;
+      if (this.morseCommitTimer <= 0 && this.morseBuffer) {
+        const ch = MORSE_DICT[this.morseBuffer] ?? '?';
+        this.morseDecoded = (this.morseDecoded + ch).slice(-12);
+        this.morseBuffer = '';
+        this.redrawScreen(0);
+      }
+    }
+    if (this.morseResetTimer > 0) {
+      this.morseResetTimer -= dt;
+      if (this.morseResetTimer <= 0) {
+        this.morseBuffer = '';
+        this.morseDecoded = '';
+        this.morseResetTimer = 0;
+        this.redrawScreen(0);
+      }
+    }
+
     if (this.capsuleTimer > 0) {
       this.capsuleTimer = reducedMotion ? 0 : Math.max(0, this.capsuleTimer - dt);
       const norm = 1 - this.capsuleTimer / 1.25;
@@ -589,7 +682,12 @@ export class FinalTransmissionScene implements SectionViewportScene {
         this.sealObj.position.y = this.sealBaseY + (1 - snap) * 0.016;
       }
     } else if (this.flapObj) {
-      this.flapObj.rotation.x += (this.flapBaseRotX - this.flapObj.rotation.x) * damp;
+      const targetFlap = this.flapBaseRotX - this.morsePulse * 0.28;
+      this.flapObj.rotation.x += (targetFlap - this.flapObj.rotation.x) * damp;
+      if (this.sealObj) {
+        const targetSeal = this.sealBaseY - this.morsePulse * 0.012;
+        this.sealObj.position.y += (targetSeal - this.sealObj.position.y) * damp;
+      }
     }
 
     // Timed OLED confirmation flash revert
@@ -612,7 +710,7 @@ export class FinalTransmissionScene implements SectionViewportScene {
         this.redrawScreen(Math.sin(this.farewellPulse * Math.PI));
       }
     } else if (this.ledMat) {
-      const calm = this.farewellStandby ? 0.85 : 1.35 + (this.hoveredId ? 0.35 : 0);
+      const calm = (this.farewellStandby ? 0.85 : 1.35 + (this.hoveredId ? 0.35 : 0)) + this.morsePulse * 2.1;
       this.ledMat.emissiveIntensity += (calm - this.ledMat.emissiveIntensity) * damp;
     }
 

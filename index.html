@@ -153,6 +153,8 @@
 
       <div class="header-actions">
         <button type="button" class="pill-btn" id="skip-intro-btn">Skip</button>
+        <button type="button" class="pill-btn header-sound-btn" id="header-sound-btn" aria-pressed="false" title="Toggle Web Audio soundscape">♪ Off</button>
+        <button type="button" class="pill-btn header-explorer-btn" id="header-explorer-btn" title="Studio Secrets Discovered — Click to inspect">0/5</button>
         <button type="button" class="pill-btn cmd-header-btn" id="cmd-palette-btn" title="Open Command Palette (Ctrl+K / Cmd+K)">Search ⌘K</button>
         <button type="button" class="pill-btn" id="plain-view-btn" aria-pressed="false">Plain View</button>
         <button type="button" class="mobile-menu-btn" id="mobile-menu-btn" aria-label="Menu" aria-expanded="false">☰</button>
@@ -295,6 +297,17 @@
               <button type="button" class="text-btn" id="who-resume-btn">View Résumé →</button>
             </div>
           </div>
+          <div class="who-constellation-bar" aria-label="Filter applied systems and experience by capability">
+            <span class="who-constellation-label">CAPABILITY TRACE //</span>
+            <div class="who-constellation-pills" id="who-constellation-pills">
+              <button type="button" class="pill-btn who-skill-pill" data-skill-filter="python">Python</button>
+              <button type="button" class="pill-btn who-skill-pill" data-skill-filter="llm">LLM Agents</button>
+              <button type="button" class="pill-btn who-skill-pill" data-skill-filter="fastapi">FastAPI</button>
+              <button type="button" class="pill-btn who-skill-pill" data-skill-filter="docker">Docker &amp; CI/CD</button>
+              <button type="button" class="pill-btn who-skill-pill" data-skill-filter="three">Three.js &amp; WebGL</button>
+            </div>
+            <a href="#experience" class="who-constellation-status" id="who-constellation-status" hidden></a>
+          </div>
         </div>
       </section>
 
@@ -363,8 +376,11 @@
                   <span id="terr-area">0 m² · Ready</span>
                 </div>
                 <div class="terr-pipeline-strip" id="terr-pipeline-strip" aria-live="polite">
-                  <span>GPS Trace → Loop Snap → Polygon Area</span>
-                  <strong id="terr-pipeline-metrics">0 m · Gap 0 m</strong>
+                  <div class="terr-pipe-copy">
+                    <span>GPS Trace → Loop Snap → Polygon Area</span>
+                    <strong id="terr-pipeline-metrics">0 m · Gap 0 m</strong>
+                  </div>
+                  <canvas id="terr-radar-canvas" class="terr-radar-canvas" width="76" height="76" aria-hidden="true"></canvas>
                 </div>
 
                 <div class="chapter-controls" data-chapter-controls="territory">
@@ -432,6 +448,11 @@
                   <p class="product-sub">
                     Turns flat 2D cadastral land records into layered 3D building twins distinguishing individual floors, volumetric units, and subsurface utilities.
                   </p>
+                </div>
+
+                <div class="ulpin-telemetry-strip" id="ulpin-telemetry-strip" aria-live="polite">
+                  <span>CAD STRATA TELEMETRY</span>
+                  <strong id="ulpin-telemetry-metrics">All Floors · +0.20m · Full Cut</strong>
                 </div>
 
                 <div class="chapter-controls" data-chapter-controls="ulpin">
@@ -599,18 +620,27 @@
           </div>
 
           <div class="lounge-embed-row">
+            <div style="display:flex;justify-content:center;gap:10px;align-items:center;flex-wrap:wrap;">
+              <button
+                type="button"
+                class="pill-btn"
+                id="after-hours-rain-btn"
+                aria-pressed="false"
+                title="Toggle procedural late-night rain ambience"
+              >Rain Ambience: Off</button>
+              <a
+                id="open-yt-music-link"
+                class="ext-link lounge-yt-link"
+                href="https://music.youtube.com/playlist?list=PLUEgsaImtsUk&si=BkioxR_5562ou-hK&drli=1"
+                target="_blank"
+                rel="noopener noreferrer"
+                hidden
+              >Open in YouTube Music ↗</a>
+            </div>
             <p class="playlist-note" id="playlist-note" hidden></p>
             <div class="yt-player-panel" id="yt-player-panel" hidden>
               <div id="yt-player-mount" class="yt-player-mount"></div>
             </div>
-            <a
-              id="open-yt-music-link"
-              class="ext-link lounge-yt-link"
-              href="https://music.youtube.com/playlist?list=PLUEgsaImtsUk&si=BkioxR_5562ou-hK&drli=1"
-              target="_blank"
-              rel="noopener noreferrer"
-              hidden
-            >Open in YouTube Music ↗</a>
           </div>
         </div>
       </section>
@@ -889,7 +919,10 @@
                 </div>
                 <div class="transmission-station-bar">
                   <span class="station-code">STATION // MK-IV</span>
-                  <button type="button" class="pill-btn" id="return-to-studio-btn">Return to Studio ↑</button>
+                  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                    <button type="button" class="pill-btn" id="morse-tap-btn" title="Tap for dot (.) · Hold for dash (-) · Or press . and - keys">Morse · / -</button>
+                    <button type="button" class="pill-btn" id="return-to-studio-btn">Return to Studio ↑</button>
+                  </div>
                 </div>
               </div>
 

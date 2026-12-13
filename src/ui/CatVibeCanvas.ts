@@ -92,6 +92,11 @@ export class CatVibeCanvas {
   private partyTimer = 0;
   private partyBlend = 0;
   private partyNotesOpacity = 0;
+  private scratchTimer = 0;
+  private scratchAngle = 0;
+  private rainBlend = 0;
+  private rainActive = false;
+  private onTurntableScratchCb?: () => void;
 
   private pointerActive = false;
   private pointerX = LOGICAL_W * 0.5;
@@ -283,13 +288,19 @@ export class CatVibeCanvas {
     return best;
   }
 
+  private findTurntableAt(x: number, y: number): boolean {
+    const tx = 76 - 20 * this.partyBlend;
+    const ty = 236;
+    return Math.hypot(x - tx, y - ty) <= 32;
+  }
+
   private onPointerMove = (e: PointerEvent): void => {
     const { x, y } = this.toLogical(e.clientX, e.clientY);
     this.pointerActive = true;
     this.pointerX = x;
     this.pointerY = y;
     const hit = this.findCatAt(x, y);
-    if (hit !== null) {
+    if (hit !== null || this.findTurntableAt(x, y)) {
       this.canvas.setAttribute('data-cursor', 'interactive');
     } else {
       this.canvas.removeAttribute('data-cursor');
@@ -303,11 +314,33 @@ export class CatVibeCanvas {
 
   private onClick = (e: MouseEvent): void => {
     const { x, y } = this.toLogical(e.clientX, e.clientY);
+    if (this.findTurntableAt(x, y)) {
+      this.scratchTimer = 0.72;
+      this.scratchAngle += 1.55;
+      for (const rt of this.runtimes) {
+        rt.adjustTimer = 0.55;
+        rt.happyTimer = Math.max(rt.happyTimer, 1.15);
+      }
+      this.onTurntableScratchCb?.();
+      this.renderFrame(performance.now());
+      this.syncLoop();
+      return;
+    }
     const catIdx = this.findCatAt(x, y);
     if (catIdx !== null) {
       this.triggerCatInteraction(catIdx);
     }
   };
+
+  public setOnTurntableScratch(cb: () => void): void {
+    this.onTurntableScratchCb = cb;
+  }
+
+  public setRainActive(active: boolean): void {
+    this.rainActive = active;
+    this.renderFrame(performance.now());
+    this.syncLoop();
+  }
 
   /** Interactive click/tap state transitions without interrupting music playback. */
   public triggerCatInteraction(catIdx: 0 | 1): CharacterMood {
@@ -394,6 +427,9 @@ export class CatVibeCanvas {
     const hasActiveBurst =
       this.partyTimer > 0 ||
       this.partyBlend > 0.01 ||
+      this.scratchTimer > 0 ||
+      this.rainBlend > 0.01 ||
+      this.rainActive ||
       this.runtimes.some(
         (r) => r.happyTimer > 0 || r.annoyedTimer > 0 || r.adjustTimer > 0 || r.bubbleTimer > 0
       );
@@ -493,7 +529,35 @@ export class CatVibeCanvas {
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-    // Subtle matte charcoal studio floor pad under characters
+    // Subtle late-night rain streaks when Rain Ambience is toggled ON
+    if (this.rainBlend > 0.02) {
+      const nowSec = performance.now() * 0.001;
+      ctx.save();
+      ctx.strokeStyle = `rgba(186, 210, 238, ${(0.20 * this.rainBlend).toFixed(3)})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let i = 0; i < 22; i++) {
+        const rx = ((i * 53 + nowSec * 42) % (LOGICAL_W + 40)) - 20;
+        const ry = ((i * 37 + nowSec * 190) % 270);
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx - 5, ry + 13);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Subtle matte charcoal studio floor pad + audio-reactive beat halo ring
+    const beatHalo = this.playEnergy * (0.28 + Math.sin(performance.now() * 0.0075) * 0.14) + this.scratchTimer * 0.45;
+    if (beatHalo > 0.04) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(196, 154, 98, ${Math.min(0.65, beatHalo).toFixed(3)})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(278 - 4 * this.partyBlend, 266, 214 + 28 * this.partyBlend + beatHalo * 8, 21, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.fillStyle = '#141416';
     ctx.strokeStyle = this.partyBlend > 0.15 ? 'rgba(181, 155, 117, 0.42)' : '#282B30';
     ctx.lineWidth = 1;
@@ -520,7 +584,8 @@ export class CatVibeCanvas {
     // Spinning dark vinyl platter + bronze label
     ctx.save();
     ctx.translate(-3, 10);
-    const spin = this.reducedMotion ? 0 : performance.now() * 0.0022 * this.playEnergy;
+    const spin =
+      (this.reducedMotion ? 0 : performance.now() * 0.0022 * this.playEnergy) + this.scratchAngle;
     ctx.rotate(spin);
     ctx.fillStyle = '#090A0C';
     ctx.strokeStyle = this.playEnergy > 0.2 ? 'rgba(180, 154, 118, 0.5)' : '#282B30';
@@ -1329,6 +1394,9 @@ export class CatVibeCanvas {
     const hasActiveBurst =
       this.partyTimer > 0 ||
       this.partyBlend > 0.01 ||
+      this.scratchTimer > 0 ||
+      this.rainBlend > 0.01 ||
+      this.rainActive ||
       this.runtimes.some(
         (r) => r.happyTimer > 0 || r.annoyedTimer > 0 || r.adjustTimer > 0 || r.bubbleTimer > 0
       );
@@ -1361,6 +1429,14 @@ export class CatVibeCanvas {
     if (targetParty === 0 && this.partyBlend < 0.004) {
       this.partyBlend = 0;
     }
+
+    if (this.scratchTimer > 0) {
+      this.scratchTimer = Math.max(0, this.scratchTimer - dt);
+      if (!this.reducedMotion) {
+        this.scratchAngle += Math.sin(this.scratchTimer * 28) * dt * 16;
+      }
+    }
+    this.rainBlend += ((this.rainActive ? 1 : 0) - this.rainBlend) * Math.min(1, dt * 5);
 
     const targetPlay = this.state === 'PLAYING' ? 1 : 0;
     const targetWait = this.state === 'WAITING' ? 1 : 0;

@@ -255,6 +255,8 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
   private readonly beaconMat: THREE.MeshBasicMaterial;
   private readonly beaconCore: THREE.Mesh;
   private readonly beaconCoreMat: THREE.MeshBasicMaterial;
+  private parkLampLight!: THREE.PointLight;
+  private beaconGlowLight!: THREE.PointLight;
 
   // Dual Drivers: Manual vs Deterministic Scroll Story + ULPIN Transition
   private scrollStoryProgress = 0;
@@ -520,6 +522,16 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
     const rim = new THREE.DirectionalLight(0xb59b75, 0.44);
     rim.position.set(-7, 5, -6);
     this.scene.add(rim);
+
+    // Warm urban plaza streetlamp pool + emerald turf capture beacon light
+    this.parkLampLight = new THREE.PointLight(0xffb86c, 1.55, 9.0, 1.5);
+    this.parkLampLight.position.set(1.68, 2.25, 1.68);
+    this.scene.add(this.parkLampLight);
+
+    const startPt = DEFAULT_PARK_LOOP_WAYPOINTS[0];
+    this.beaconGlowLight = new THREE.PointLight(0x10b981, 0.7, 4.2, 1.6);
+    this.beaconGlowLight.position.set(startPt[0], 0.65, startPt[1]);
+    this.scene.add(this.beaconGlowLight);
   }
 
   private recordMaterialEntry(mat: THREE.Material, target: TrackedMaterialEntry[]): void {
@@ -1514,11 +1526,21 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
       this.beaconRing.scale.setScalar(pulse);
       this.beaconMat.color.setHex(0xfafafa);
       this.beaconMat.opacity = 0.92 * (1 - smoothstep(0.0, 0.36, this.transitionToUlpin));
+      if (this.beaconGlowLight) {
+        this.beaconGlowLight.intensity = 1.9 + Math.sin(elapsed * 8) * 0.6;
+      }
     } else {
       const idlePulse = 1 + Math.sin(elapsed * 2.2) * 0.08;
       this.beaconRing.scale.setScalar(idlePulse);
       this.beaconMat.color.setHex(0x10b981);
       this.beaconMat.opacity = 0.68 * (1 - smoothstep(0.0, 0.36, this.transitionToUlpin));
+      if (this.beaconGlowLight) {
+        this.beaconGlowLight.intensity =
+          (state.phase === 'COMPLETE' ? 1.5 : 0.65) * (1 - smoothstep(0.0, 0.4, this.transitionToUlpin));
+      }
+    }
+    if (this.parkLampLight) {
+      this.parkLampLight.intensity = 1.55 * (1 - smoothstep(0.0, 0.45, this.transitionToUlpin));
     }
 
     // 5. Phone subtle float

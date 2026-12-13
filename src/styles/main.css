@@ -115,9 +115,13 @@ html.intro-pending .section-hero .hero-bottom-strip {
 html.intro-pending .top-bar #plain-view-btn,
 html.intro-pending .top-bar .mobile-menu-btn,
 html.intro-pending .top-bar .cmd-header-btn,
+html.intro-pending .top-bar .header-sound-btn,
+html.intro-pending .top-bar .header-explorer-btn,
 body.intro-active .top-bar #plain-view-btn,
 body.intro-active .top-bar .mobile-menu-btn,
-body.intro-active .top-bar .cmd-header-btn {
+body.intro-active .top-bar .cmd-header-btn,
+body.intro-active .top-bar .header-sound-btn,
+body.intro-active .top-bar .header-explorer-btn {
   display: none;
 }
 html.intro-pending #skip-intro-btn,
@@ -1574,6 +1578,77 @@ body.webgl-fallback .transmission-fallback-card {
   padding: 2px 8px;
   border: 1px solid var(--hairline);
   color: var(--ink-muted);
+  transition: border-color 0.2s ease, color 0.2s ease, background-color 0.2s ease;
+}
+
+/* Interactive Skill Constellation & Live Production Agent Pipeline Trace */
+.who-constellation-bar {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.who-constellation-label {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  letter-spacing: 0.1em;
+  color: var(--ink-dim);
+}
+.who-constellation-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.who-skill-pill.is-active {
+  border-color: var(--accent-bronze-border);
+  background: var(--accent-bronze-tint);
+  color: var(--accent-bronze);
+}
+.who-constellation-status {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #4ade80;
+  text-decoration: none;
+  margin-left: auto;
+}
+.who-constellation-status:hover { text-decoration: underline; }
+
+.timeline-item.is-constellation-match .timeline-card,
+.skill-col.is-constellation-match {
+  border-color: rgba(196, 154, 98, 0.72);
+  background: rgba(25, 22, 18, 0.92);
+}
+.timeline-item.is-constellation-dim,
+.skill-col.is-constellation-dim {
+  opacity: 0.44;
+  transition: opacity 0.22s ease;
+}
+.exp-pipeline-trace {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 12px;
+  padding: 8px 10px;
+  border: 1px solid rgba(74, 222, 128, 0.22);
+  background: rgba(14, 22, 18, 0.55);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: #9be8b8;
+}
+.exp-pipe-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #4ade80;
+  animation: expPipePulse 1.8s ease-in-out infinite;
+}
+@keyframes expPipePulse {
+  0%, 100% { opacity: 0.45; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.2); }
 }
 
 /* Technical Skills Band */
@@ -2280,13 +2355,42 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid 
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
   padding: 7px 11px;
   border: 1px solid var(--border-subtle);
   background: rgba(16, 17, 20, 0.65);
   font-family: var(--font-mono);
   font-size: 10.5px;
   color: var(--ink-muted);
+}
+.terr-pipe-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.terr-radar-canvas {
+  width: 56px;
+  height: 56px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  background: #070a09;
+}
+.ulpin-telemetry-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 11px;
+  margin-bottom: 10px;
+  border: 1px solid rgba(196, 154, 98, 0.25);
+  background: rgba(19, 17, 15, 0.72);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+.ulpin-telemetry-strip strong {
+  color: var(--accent-bronze);
 }
 .terr-pipeline-strip strong {
   color: var(--mineral-green);
@@ -2566,6 +2670,27 @@ body.plain-view .work-chapter {
 }
 body.plain-view .chapter-mobile-viewport {
   display: none;
+}
+
+.header-sound-btn,
+.header-explorer-btn {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.header-sound-btn[aria-pressed='true'] {
+  color: var(--ink-paper);
+  border-color: var(--accent-bronze-border);
+}
+.header-explorer-btn.is-complete {
+  color: var(--accent-bronze-light);
+  border-color: var(--accent-bronze-border);
+}
+@media (max-width: 1100px) {
+  .header-sound-btn,
+  .header-explorer-btn {
+    display: none;
+  }
 }
 
 @media (max-width: 760px) {

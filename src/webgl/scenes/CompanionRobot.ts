@@ -118,6 +118,8 @@ export class CompanionRobot implements RobotExhibitionScene {
   private bubbleTimer = 0;
   private warningTimer = 0;
   private pokeCooldownTimer = 0;
+  private torchChaseEnergy = 0;
+  private torchChaseCooldown = 0;
   private disposed = false;
 
   constructor(onBubbleOrOptions?: ((msg: string | null) => void) | CompanionRobotOptions) {
@@ -587,6 +589,7 @@ export class CompanionRobot implements RobotExhibitionScene {
   public setPointer(nx: number, ny: number): void {
     const cx = Math.max(-1, Math.min(1, nx));
     const cy = Math.max(-1, Math.min(1, ny));
+    const sweepDist = Math.hypot(cx - this.lastPointerNx, cy - this.lastPointerNy);
     const movedSignificantly =
       Math.abs(cx - this.lastPointerNx) > 0.01 || Math.abs(cy - this.lastPointerNy) > 0.01;
     const nonCenterReset = Math.abs(cx) > 0.005 || Math.abs(cy) > 0.005;
@@ -601,6 +604,26 @@ export class CompanionRobot implements RobotExhibitionScene {
     if (this.expression === 'sleepy' && movedSignificantly && nonCenterReset) {
       this.applyExpression('curious', true);
       this.showBubble("Hey, you're still here!");
+      return;
+    }
+
+    if (
+      sweepDist > 0.14 &&
+      nonCenterReset &&
+      this.expression !== 'angry' &&
+      this.warningTimer === 0 &&
+      this.pokeCount < 3
+    ) {
+      this.torchChaseEnergy = Math.min(1, this.torchChaseEnergy + 0.48);
+      if (
+        this.torchChaseEnergy >= 0.72 &&
+        this.torchChaseCooldown <= 0 &&
+        (this.expression === 'neutral' || this.expression === 'curious')
+      ) {
+        this.applyExpression('excited', true);
+        this.showBubble('Ooh, shiny flame!');
+        this.torchChaseCooldown = 6.5;
+      }
     }
   }
 
@@ -893,11 +916,19 @@ export class CompanionRobot implements RobotExhibitionScene {
       if (this.bubbleTimer === 0) this.onBubble?.(null);
     }
 
+    if (this.torchChaseEnergy > 0) {
+      this.torchChaseEnergy = Math.max(0, this.torchChaseEnergy - dt * 0.85);
+    }
+    if (this.torchChaseCooldown > 0) {
+      this.torchChaseCooldown = Math.max(0, this.torchChaseCooldown - dt);
+    }
+
     this.blinkTimer = elapsed % 4.2;
 
-    // Smooth eye tracking + head follow
+    // Smooth eye tracking + head follow (amplified playfully when chasing fast torch sweeps)
     const lerp = 1 - Math.exp(-7 * dt);
-    this.eyeOffset.lerp(this.pointerTarget, lerp);
+    const chaseLerp = Math.min(1, lerp * (1 + this.torchChaseEnergy * 0.55));
+    this.eyeOffset.lerp(this.pointerTarget, chaseLerp);
 
     // Spring bounce on poke
     this.bounceVel += -28 * this.bounceY * dt;
@@ -924,9 +955,9 @@ export class CompanionRobot implements RobotExhibitionScene {
       this.robotRoot.rotation.x += (-0.06 - this.robotRoot.rotation.x) * Math.min(1, lerp * 1.8);
       this.robotRoot.rotation.z = Math.sin(elapsed * 22 * m) * 0.04;
     } else {
-      this.robotRoot.rotation.y += (this.eyeOffset.x * 0.35 - this.robotRoot.rotation.y) * lerp;
+      this.robotRoot.rotation.y += (this.eyeOffset.x * 0.35 - this.robotRoot.rotation.y) * chaseLerp;
       this.robotRoot.rotation.x +=
-        (-this.eyeOffset.y * 0.12 + wakeNodPitch - this.robotRoot.rotation.x) * lerp;
+        (-this.eyeOffset.y * 0.12 + wakeNodPitch - this.robotRoot.rotation.x) * chaseLerp;
       if (this.expression === 'angry' && this.pokeCount >= 4) {
         this.robotRoot.rotation.z = Math.sin(elapsed * 9 * m) * 0.06;
       } else if (this.expression === 'curious' || this.expression === 'confused') {

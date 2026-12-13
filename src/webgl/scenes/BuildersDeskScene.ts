@@ -213,6 +213,9 @@ export class BuildersDeskScene implements SectionViewportScene {
   private readonly padButtons: Array<{ mesh: THREE.Mesh; baseZ: number; mat: THREE.MeshBasicMaterial; phase: number }> = [];
   private gyroSpinBoost = 0;
   private rgbBurstTimer = 0;
+  private coffeeBoostTimer = 0;
+  private recentTyped = '';
+  private lastTypedMs = 0;
   private fxGlowLight!: THREE.PointLight;
   private hemiLight!: THREE.HemisphereLight;
   private warmKeyLight!: THREE.DirectionalLight;
@@ -233,7 +236,8 @@ export class BuildersDeskScene implements SectionViewportScene {
   private readonly notebookHitMeshes: THREE.Object3D[] = [];
   private readonly pcHitMeshes: THREE.Object3D[] = [];
   private readonly gyroHitMeshes: THREE.Object3D[] = [];
-  private readonly keycapEntries: Array<{ mesh: THREE.Mesh; baseY: number; phaseOffset: number }> = [];
+  private readonly coffeeHitMeshes: THREE.Object3D[] = [];
+  private readonly keycapEntries: Array<{ mesh: THREE.Mesh; baseY: number; phaseOffset: number; hitTimer: number }> = [];
   private isLampOn = true;
   private lampBlend = 1;
   private isGameMode = false;
@@ -726,6 +730,14 @@ export class BuildersDeskScene implements SectionViewportScene {
       return null;
     }
 
+    if (this.coffeeHitMeshes.length > 0 && this.raycaster.intersectObjects(this.coffeeHitMeshes, true).length > 0) {
+      this.coffeeBoostTimer = 3.4;
+      this.lastScreenDraw = -1;
+      DiscoveryTracker.unlock('midnight-engineer');
+      StudioAudio.playConfirm();
+      return null;
+    }
+
     if (this.keyboardHitMeshes.length > 0 && this.raycaster.intersectObjects(this.keyboardHitMeshes, true).length > 0) {
       this.keyWaveTimer = 1.8;
       this.rgbBurstTimer = 1.6;
@@ -798,6 +810,7 @@ export class BuildersDeskScene implements SectionViewportScene {
       ...this.notebookHitMeshes,
       ...this.pcHitMeshes,
       ...this.gyroHitMeshes,
+      ...this.coffeeHitMeshes,
     ];
     return hardware.length > 0 && this.raycaster.intersectObjects(hardware, true).length > 0
       ? 'interactive'
@@ -870,7 +883,7 @@ export class BuildersDeskScene implements SectionViewportScene {
         side: THREE.DoubleSide,
       })
     );
-    this.steamMesh = new THREE.InstancedMesh(geo, this.steamMat, 6);
+    this.steamMesh = new THREE.InstancedMesh(geo, this.steamMat, 14);
     this.steamMesh.count = 0;
     this.steamMesh.frustumCulled = false;
     this.workspaceRoot.add(this.steamMesh);
@@ -993,6 +1006,9 @@ export class BuildersDeskScene implements SectionViewportScene {
           else if (n.includes('ringinner')) this.gyroRingInner = obj;
           else if (n.includes('rotor')) this.gyroRotor = obj;
         }
+        if (n.startsWith('coffee')) {
+          this.coffeeHitMeshes.push(obj);
+        }
         if (n.startsWith('keytype_') && obj instanceof THREE.Mesh) {
           const idxMatch = n.match(/keytype_(\d+)/);
           const idxNum = idxMatch ? Number(idxMatch[1]) : this.keycapEntries.length;
@@ -1000,6 +1016,7 @@ export class BuildersDeskScene implements SectionViewportScene {
             mesh: obj,
             baseY: obj.position.y,
             phaseOffset: idxNum * 1.63,
+            hitTimer: 0,
           });
         }
 
@@ -1063,6 +1080,14 @@ export class BuildersDeskScene implements SectionViewportScene {
       laptopVolumeHit.position.set(1.05, 0.24, -0.44);
       this.deskHolder.add(laptopVolumeHit);
       this.laptopHitMeshes.push(laptopVolumeHit);
+
+      const coffeeVolumeHit = new THREE.Mesh(
+        this.tracker.trackGeometry(new THREE.CylinderGeometry(0.16, 0.16, 0.28, 12)),
+        invMat
+      );
+      coffeeVolumeHit.position.set(-1.68, 0.12, 0.26);
+      this.deskHolder.add(coffeeVolumeHit);
+      this.coffeeHitMeshes.push(coffeeVolumeHit);
 
       this.tracker.trackObject(gltf.scene);
       this.deskHolder.add(gltf.scene);
@@ -2197,6 +2222,44 @@ export class BuildersDeskScene implements SectionViewportScene {
     this.camera.lookAt(deskLook);
   }
 
+  /** Depresses matching 3D keycaps live as the visitor types and triggers "gg" Game Mode shortcut. */
+  public handlePhysicalKeystroke(rawKey: string): boolean {
+    if (!this.isActive || this.disposed || this.terminalActive) return false;
+    if (this.keycapEntries.length > 0 && rawKey.length === 1) {
+      const code = rawKey.charCodeAt(0);
+      const idx = code % this.keycapEntries.length;
+      this.keycapEntries[idx].hitTimer = 0.22;
+      const neighbor = this.keycapEntries[(idx + 1) % this.keycapEntries.length];
+      neighbor.hitTimer = Math.max(neighbor.hitTimer, 0.12);
+      this.rgbBurstTimer = Math.max(this.rgbBurstTimer, 0.85);
+      StudioAudio.playKeyTap();
+    }
+
+    if (/^[a-zA-Z]$/.test(rawKey)) {
+      const now = performance.now();
+      if (now - this.lastTypedMs > 1400) {
+        this.recentTyped = '';
+      }
+      this.lastTypedMs = now;
+      this.recentTyped = (this.recentTyped + rawKey.toLowerCase()).slice(-8);
+      if (this.recentTyped.endsWith('gg')) {
+        this.recentTyped = '';
+        this.isGameMode = !this.isGameMode;
+        this.terminalActive = false;
+        this.lastScreenDraw = -1;
+        this.keyWaveTimer = 1.4;
+        this.rgbBurstTimer = 1.6;
+        DiscoveryTracker.unlock('midnight-engineer');
+        StudioAudio.playSwitchThrow();
+        if (this.isGameMode) {
+          StudioAudio.playRobotChirp(true);
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
   public update(_elapsed: number, dt: number, reducedMotion: boolean): void {
     this.reducedMotion = reducedMotion;
 
@@ -2240,6 +2303,7 @@ export class BuildersDeskScene implements SectionViewportScene {
     const slide = this.slides[this.slideIndex];
     if (this.keyWaveTimer > 0) this.keyWaveTimer = Math.max(0, this.keyWaveTimer - dt);
     if (this.rgbBurstTimer > 0) this.rgbBurstTimer = Math.max(0, this.rgbBurstTimer - dt);
+    if (this.coffeeBoostTimer > 0) this.coffeeBoostTimer = Math.max(0, this.coffeeBoostTimer - dt);
 
     const targetGame = this.isGameMode ? 1 : 0;
     this.gameModeBlend = reducedMotion
@@ -2291,7 +2355,10 @@ export class BuildersDeskScene implements SectionViewportScene {
 
     if (this.keycapEntries.length > 0 && !reducedMotion) {
       for (const k of this.keycapEntries) {
-        if (isTypingBurst) {
+        if (k.hitTimer > 0) {
+          k.hitTimer = Math.max(0, k.hitTimer - dt);
+          k.mesh.position.y = k.baseY - 0.011 * Math.min(1, k.hitTimer * 8);
+        } else if (isTypingBurst) {
           const strike = Math.max(0, Math.sin(this.localElapsed * (this.isGameMode ? 17.0 : 13.5) + k.phaseOffset));
           const tap = Math.pow(strike, 6);
           k.mesh.position.y = k.baseY - tap * 0.007;
@@ -2346,22 +2413,27 @@ export class BuildersDeskScene implements SectionViewportScene {
       this.fxGlowLight.intensity = THREE.MathUtils.lerp(0.78, 2.35, gEase) * pulse;
     }
 
-    // Restrained procedural coffee steam wisps above stoneware mug (-1.68, y, 0.26)
+    // Restrained procedural coffee steam wisps above stoneware mug (-1.68, y, 0.26) — surges on espresso click
     if (this.steamMesh) {
       if (!this.isActive || reducedMotion) {
         this.steamMesh.count = 0;
       } else {
-        this.steamMesh.count = 6;
-        for (let i = 0; i < 6; i++) {
-          const cycle = (this.localElapsed * 0.32 + i / 6) % 1;
+        const boosting = this.coffeeBoostTimer > 0;
+        const wispCount = boosting ? 14 : 6;
+        const speedMult = boosting ? 0.68 : 0.32;
+        const riseHeight = boosting ? 0.34 : 0.17;
+        this.steamMesh.count = wispCount;
+        this.steamMat.opacity = boosting ? 0.34 : 0.16;
+        for (let i = 0; i < wispCount; i++) {
+          const cycle = (this.localElapsed * speedMult + i / wispCount) % 1;
           const fade = Math.sin(cycle * Math.PI);
           this.dummy.position.set(
-            -1.68 + Math.sin(cycle * 5.2 + i * 1.7) * 0.024,
-            0.175 + cycle * 0.17,
-            0.26 + Math.cos(cycle * 4.1 + i * 1.1) * 0.018
+            -1.68 + Math.sin(cycle * 5.6 + i * 1.7) * (boosting ? 0.042 : 0.024),
+            0.175 + cycle * riseHeight,
+            0.26 + Math.cos(cycle * 4.4 + i * 1.1) * (boosting ? 0.032 : 0.018)
           );
           this.dummy.rotation.set(0, this.camera.rotation.y, cycle * 0.8 + i);
-          this.dummy.scale.setScalar(Math.max(0.01, (0.55 + cycle * 0.85) * fade));
+          this.dummy.scale.setScalar(Math.max(0.01, ((boosting ? 0.85 : 0.55) + cycle * 0.95) * fade));
           this.dummy.updateMatrix();
           this.steamMesh.setMatrixAt(i, this.dummy.matrix);
         }
