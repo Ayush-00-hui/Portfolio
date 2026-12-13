@@ -14,12 +14,29 @@ const TRACK_MATCHERS: Record<TrackFilter, (item: ExperienceItem, idx: number) =>
     /data science|pandas|pytorch|scikit/i.test(`${item.role} ${item.technologies.join(' ')}`),
 };
 
+const ROLE_FLOWS: readonly { label: string; steps: readonly string[] }[] = [
+  {
+    label: 'PRODUCTION ARCHITECTURE // WORKFLOW',
+    steps: ['Event Trigger', 'Prompt Logic', 'FastAPI Service', 'Daily Monitoring'],
+  },
+  {
+    label: 'TRAINING PIPELINE // MLOPS',
+    steps: ['CI/CD Hooks', 'Docker Image', 'Model Lifecycle', 'Cloud Deploy'],
+  },
+  {
+    label: 'ENGINEERING WORKFLOW // AI',
+    steps: ['Workflow Input', 'Automation Core', 'AI Routing', 'System Output'],
+  },
+  {
+    label: 'APPLIED ML // 45-DAY TRAINING',
+    steps: ['Data Analysis', 'Feature Prep', 'Model Training', 'Validation'],
+  },
+];
+
 export class ExperienceChronology {
   private readonly sectionEl: HTMLElement;
   private readonly listEl: HTMLElement;
   private readonly spineFill: HTMLElement | null;
-  private readonly inspectorCanvas: HTMLCanvasElement | null;
-  private readonly inspectorCtx: CanvasRenderingContext2D | null;
 
   private readonly items: HTMLElement[];
   private readonly scrimNodes: HTMLButtonElement[];
@@ -31,8 +48,6 @@ export class ExperienceChronology {
   private activeTrack: TrackFilter = 'all';
   private activeTechTag: string | null = null;
   private autoPlayTimer: number | null = null;
-  private rafId = 0;
-  private inViewport = false;
   private reducedMotion = false;
   private disposed = false;
   private observer: IntersectionObserver | null = null;
@@ -41,10 +56,6 @@ export class ExperienceChronology {
     this.sectionEl = sectionEl;
     this.listEl = listEl;
     this.spineFill = document.getElementById('exp-spine-fill');
-    this.inspectorCanvas = document.getElementById(
-      'exp-inspector-canvas'
-    ) as HTMLCanvasElement | null;
-    this.inspectorCtx = this.inspectorCanvas?.getContext('2d') ?? null;
 
     this.reducedMotion =
       typeof window !== 'undefined' &&
@@ -71,14 +82,8 @@ export class ExperienceChronology {
       this.observer = new IntersectionObserver(
         (entries) => {
           const vis = entries.some((e) => e.isIntersecting);
-          this.inViewport = vis;
-          if (vis) {
-            this.startLoop();
-          } else {
-            this.stopLoop();
-            if (this.autoPlayTimer !== null) {
-              this.setAutoTrace(false);
-            }
+          if (!vis && this.autoPlayTimer !== null) {
+            this.setAutoTrace(false);
           }
         },
         { threshold: 0.05 }
@@ -223,6 +228,7 @@ export class ExperienceChronology {
     const kEl = document.getElementById('exp-insp-kicker');
     const orgEl = document.getElementById('exp-insp-org');
     const roleEl = document.getElementById('exp-insp-role');
+    const flowEl = document.getElementById('exp-insp-flow');
     const sumEl = document.getElementById('exp-insp-summary');
     const hlEl = document.getElementById('exp-insp-highlight');
     const tagsEl = document.getElementById('exp-insp-tags');
@@ -230,6 +236,19 @@ export class ExperienceChronology {
     if (kEl) kEl.textContent = `MILESTONE 0${clamped + 1} // ${item.period.toUpperCase()}`;
     if (orgEl) orgEl.textContent = `${item.organization} · ${item.location}`;
     if (roleEl) roleEl.textContent = item.role;
+    if (flowEl) {
+      const flow = ROLE_FLOWS[clamped] ?? ROLE_FLOWS[0];
+      flowEl.innerHTML = `
+        <div class="exp-insp-flow-kicker">${flow.label}</div>
+        <div class="exp-insp-flow-steps">
+          ${flow.steps
+            .map(
+              (s, si) =>
+                `<span class="exp-flow-step"><span class="exp-flow-idx">0${si + 1}</span><span>${s}</span></span>`
+            )
+            .join('<span class="exp-flow-arrow" aria-hidden="true">→</span>')}
+        </div>`;
+    }
     if (sumEl) sumEl.textContent = item.summary;
     if (hlEl) {
       hlEl.textContent = item.highlight ? item.highlight : `Stack: ${item.technologies.slice(0, 3).join(' · ')}`;
@@ -256,7 +275,6 @@ export class ExperienceChronology {
     if (playAudio) {
       StudioAudio.playDetentClick();
     }
-    this.drawBlueprint(performance.now() * 0.001);
   }
 
   private applyFilters(): void {
@@ -349,177 +367,8 @@ export class ExperienceChronology {
     });
   };
 
-  private startLoop(): void {
-    if (this.rafId || this.reducedMotion || document.body.classList.contains('plain-view')) {
-      this.drawBlueprint(0);
-      return;
-    }
-    const step = (now: number) => {
-      if (this.disposed || !this.inViewport || document.body.classList.contains('plain-view')) {
-        this.rafId = 0;
-        return;
-      }
-      this.drawBlueprint(now * 0.001);
-      this.rafId = requestAnimationFrame(step);
-    };
-    this.rafId = requestAnimationFrame(step);
-  }
-
-  private stopLoop(): void {
-    if (this.rafId) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = 0;
-    }
-  }
-
-  /** Renders crisp animated domain telemetry inside the Sticky Chronology Inspector canvas. */
-  private drawBlueprint(t: number): void {
-    const ctx = this.inspectorCtx;
-    if (!ctx) return;
-
-    const W = 320;
-    const H = 136;
-    ctx.clearRect(0, 0, W, H);
-
-    ctx.fillStyle = '#090B0E';
-    ctx.fillRect(0, 0, W, H);
-
-    // Subtle CAD grid
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
-    ctx.lineWidth = 1;
-    for (let x = 20; x < W; x += 28) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, H);
-      ctx.stroke();
-    }
-    for (let y = 18; y < H; y += 28) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
-    }
-
-    const idx = this.selectedIdx;
-    if (idx === 0) {
-      // Production AI Agent Dispatch Waveform + 300+ req/day telemetry pulse
-      ctx.strokeStyle = '#4ADE80';
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      for (let x = 14; x <= W - 14; x += 4) {
-        const wave =
-          Math.sin(x * 0.065 - t * 3.8) * 14 +
-          Math.cos(x * 0.14 + t * 2.2) * 7;
-        const y = H * 0.56 + wave;
-        if (x === 14) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-
-      const px = 14 + ((t * 78) % (W - 28));
-      const py = H * 0.56 + Math.sin(px * 0.065 - t * 3.8) * 14 + Math.cos(px * 0.14 + t * 2.2) * 7;
-      ctx.fillStyle = '#E8E6E0';
-      ctx.beginPath();
-      ctx.arc(px, py, 3.8, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.font = '600 10px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#4ADE80';
-      ctx.fillText('LIVE AGENT DISPATCH // 300+ REQ/DAY', 14, 20);
-    } else if (idx === 1) {
-      // DevOps & MLOps Container Stage Pipeline
-      const stages = ['GIT', 'DOCKER', 'BUILD', 'EVAL', 'DEPLOY'];
-      stages.forEach((lbl, si) => {
-        const bx = 18 + si * 58;
-        const by = 46;
-        const active = Math.floor(t * 2.1) % stages.length === si;
-        ctx.fillStyle = active ? 'rgba(181, 155, 117, 0.24)' : 'rgba(20, 23, 29, 0.9)';
-        ctx.strokeStyle = active ? '#C49A62' : '#2C313A';
-        ctx.lineWidth = 1.4;
-        ctx.beginPath();
-        ctx.roundRect(bx, by, 48, 38, 4);
-        ctx.fill();
-        ctx.stroke();
-        ctx.font = '700 9.5px "IBM Plex Mono", monospace';
-        ctx.fillStyle = active ? '#E8E6E0' : '#858990';
-        ctx.textAlign = 'center';
-        ctx.fillText(lbl, bx + 24, by + 23);
-      });
-      ctx.textAlign = 'left';
-      ctx.font = '600 10px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#C49A62';
-      ctx.fillText('CI/CD // CONTAINERIZED ML LIFECYCLE', 14, 20);
-    } else if (idx === 2) {
-      // Swaptech AI Workflow DAG Node Routing
-      const pts: [number, number][] = [
-        [44, 72],
-        [124, 46],
-        [124, 98],
-        [206, 72],
-        [278, 72],
-      ];
-      const edges: [number, number][] = [
-        [0, 1],
-        [0, 2],
-        [1, 3],
-        [2, 3],
-        [3, 4],
-      ];
-      ctx.strokeStyle = 'rgba(181, 155, 117, 0.45)';
-      ctx.lineWidth = 1.6;
-      edges.forEach(([a, b]) => {
-        ctx.beginPath();
-        ctx.moveTo(pts[a][0], pts[a][1]);
-        ctx.lineTo(pts[b][0], pts[b][1]);
-        ctx.stroke();
-      });
-      const pulseT = (t * 0.85) % 1;
-      const dotX = 44 + (278 - 44) * pulseT;
-      const dotY = 72 + Math.sin(pulseT * Math.PI * 2) * -14;
-      ctx.fillStyle = '#4ADE80';
-      ctx.beginPath();
-      ctx.arc(dotX, dotY, 4, 0, Math.PI * 2);
-      ctx.fill();
-
-      pts.forEach(([px, py]) => {
-        ctx.fillStyle = '#151820';
-        ctx.strokeStyle = '#B59B75';
-        ctx.beginPath();
-        ctx.arc(px, py, 9, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.stroke();
-      });
-      ctx.font = '600 10px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#C49A62';
-      ctx.fillText('AUTOMATION DAG // AI SYSTEMS', 14, 20);
-    } else {
-      // Data Science & ML Epoch Convergence Curve
-      ctx.strokeStyle = '#B59B75';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath();
-      for (let x = 20; x <= W - 20; x += 4) {
-        const u = (x - 20) / (W - 40);
-        const y = 112 - Math.exp(-u * 3.4) * 66 + Math.sin(u * 14 + t * 2.5) * 2.5;
-        if (x === 20) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.stroke();
-      const prog = ((t * 0.42) % 1);
-      const cx = 20 + prog * (W - 40);
-      const cy = 112 - Math.exp(-prog * 3.4) * 66;
-      ctx.fillStyle = '#4ADE80';
-      ctx.beginPath();
-      ctx.arc(cx, cy, 4.2, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.font = '600 10px "IBM Plex Mono", monospace';
-      ctx.fillStyle = '#C49A62';
-      ctx.fillText('TRAINING LOSS // PYTORCH + SCIKIT-LEARN', 14, 20);
-    }
-  }
-
   public dispose(): void {
     this.disposed = true;
-    this.stopLoop();
     this.observer?.disconnect();
     window.removeEventListener('scroll', this.syncSpineScroll);
     if (this.autoPlayTimer !== null) {

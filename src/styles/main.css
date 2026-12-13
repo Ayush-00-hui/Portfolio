@@ -1757,16 +1757,43 @@ body.webgl-fallback .transmission-fallback-card {
   color: var(--ink-muted);
   margin: 0 0 14px;
 }
-.exp-insp-canvas-wrap {
+.exp-insp-flow {
+  padding: 12px;
   border: 1px solid var(--border-subtle);
-  background: #090b0e;
+  background: rgba(11, 13, 17, 0.9);
   margin-bottom: 14px;
-  overflow: hidden;
 }
-#exp-inspector-canvas {
-  display: block;
-  width: 100%;
-  height: auto;
+.exp-insp-flow-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  color: var(--accent-bronze);
+  margin-bottom: 10px;
+}
+.exp-insp-flow-steps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.exp-flow-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 1px solid rgba(181, 155, 117, 0.25);
+  background: rgba(20, 22, 28, 0.95);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-paper);
+}
+.exp-flow-idx {
+  color: #4ade80;
+  font-weight: 700;
+}
+.exp-flow-arrow {
+  color: var(--ink-dim);
+  font-size: 11px;
 }
 .exp-insp-summary {
   font-size: 13.5px;
