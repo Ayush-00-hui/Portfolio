@@ -908,8 +908,8 @@ export class BuildersDeskScene implements SectionViewportScene {
   private loadAssets(): void {
     const loader = new GLTFLoader();
 
-    // 1. Handcrafted Blender Desk
-    loader.load('./models/builders_desk.glb', (gltf) => {
+    // 1. Handcrafted Blender Desk (cache-busted so returning visitors always get updated GLB geometry)
+    loader.load('./models/builders_desk.glb?v=20261213-2', (gltf) => {
       if (this.disposed) return;
       gltf.scene.traverse((obj) => {
         if (!(obj instanceof THREE.Mesh)) return;
