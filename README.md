@@ -2,17 +2,19 @@
 
 # Ayush Arya — Portfolio
 
-Interactive 3D developer portfolio built with **TypeScript**, **Three.js**, **Blender**, and **Vite** — featuring **The Builder's Desk**, a sticky scroll-driven work exhibition, a stateful OLED companion robot, and a lazy-loaded credentials gallery.
+**Midnight Studio · Interactive 3D Engineering Portfolio**
 
-**[Visit Live Portfolio — www.ayusharya.online](https://www.ayusharya.online)**
+Built with **TypeScript**, **Three.js**, **GSAP**, **Blender**, and **Vite** — pairing a single shared-context WebGL2 pipeline and a reactive **Obsidian Spatial Field** background with an interactive desk diorama, scroll-choreographed project stages, real client-side ML playgrounds, and a click-to-load credentials vault.
+
+**[www.ayusharya.online](https://www.ayusharya.online)** · **[Territory Runner Case Study](https://www.ayusharya.online/projects/territory-runner)** · **[3D ULPIN Case Study](https://www.ayusharya.online/projects/3d-ulpin)**
 
 <p>
-  <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
-  <img src="https://img.shields.io/badge/Three.js-0.174-000000?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js" />
-  <img src="https://img.shields.io/badge/Vite-6.2-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite" />
-  <img src="https://img.shields.io/badge/Blender-GLB_Assets-F5792A?style=flat-square&logo=blender&logoColor=white" alt="Blender" />
-  <img src="https://img.shields.io/badge/Playwright-E2E-2EAD33?style=flat-square&logo=playwright&logoColor=white" alt="Playwright" />
-  <img src="https://img.shields.io/badge/Vercel-Deployed-000000?style=flat-square&logo=vercel&logoColor=white" alt="Vercel" />
+  <img src="https://img.shields.io/badge/TypeScript-5.7-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript 5.7" />
+  <img src="https://img.shields.io/badge/Three.js-0.174-111316?style=flat-square&logo=threedotjs&logoColor=white" alt="Three.js 0.174" />
+  <img src="https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=white" alt="Vite 6" />
+  <img src="https://img.shields.io/badge/Blender-GLB_Pipeline-F5792A?style=flat-square&logo=blender&logoColor=white" alt="Blender GLB Pipeline" />
+  <img src="https://img.shields.io/badge/Playwright-E2E-2EAD33?style=flat-square&logo=playwright&logoColor=white" alt="Playwright E2E" />
+  <img src="https://img.shields.io/badge/Vercel-Hosted-111316?style=flat-square&logo=vercel&logoColor=white" alt="Vercel Hosted" />
 </p>
 
 </div>
@@ -20,59 +22,77 @@ Interactive 3D developer portfolio built with **TypeScript**, **Three.js**, **Bl
 ---
 
 <p align="center">
-  <img src="docs/media/intro-preview.gif" alt="Creeper opening cinematic and voxel blast reveal into The Builder's Desk hero" width="840" />
+  <img src="docs/media/intro-preview.gif" alt="Creeper opening encounter and voxel blast reveal into The Builder's Desk hero" width="880" />
 </p>
 
-## Architecture & Interactive Experience
+## Highlights
 
-Instead of managing separate WebGL contexts per section, the application runs a single persistent WebGL2 canvas (`SharedRenderer`) clipped deterministically to DOM viewport containers via `ViewportRegistry`. Only scenes currently inside or near the viewport execute render passes, while **Plain View** or `prefers-reduced-motion: reduce` cleanly pauses the 3D pipeline.
+- **Single-Context WebGL2 Engine (`SharedRenderer`)** — One persistent `WebGLRenderer` clipped cleanly to DOM viewport containers via `ViewportRegistry`. Only visible scenes render each frame, pausing automatically for **Plain View**, off-screen stages, or `prefers-reduced-motion: reduce`.
+- **Obsidian Spatial Field & 45° Torch Cursor** — Coordinated 2D backdrop canvas (`ObsidianSpatialField`) shifting geometric motifs per section (voxel contours, neural traces, GPS parcels, CAD gridlines, waveform, blueprint arcs) with localized warm illumination around crisp 32×32 PNG Minecraft torch cursors and ember click particles.
+- **Code-Split Studio & Client-Side ML** — Interactive modules (`CommandPalette`, `CertificateViewer`, `neuralPlayground`, `antiCheatLab`, and each stage scene) load on demand while prerendered SEO HTML (`scripts/prerender-seo.mjs`) keeps initial markup crawlable.
 
-### 1. Opening Cinematic & The Builder's Desk Hero
-- **Creeper Encounter:** Fresh root visits launch a wall-clock timed 3.85s WebGL sequence built around `creeper.glb` — approach, charge, GPU-instanced voxel blast fragments, feathered dissolve shader, and staggered typography reveal into the hero (never replayed on internal navigation, skippable via **Skip**, and bypassed cleanly on reduced motion or direct section hashes).
-- **The Builder's Desk:** Custom Blender diorama (`builders_desk.glb`) featuring a dual-character setup (mini companion robot + Creeper figurine), illuminated mechanical keyboard, architect lamp, pointer parallax, and a live 3D monitor cycling previews of the featured projects. Clicking the monitor navigates directly to the active project chapter.
+---
+
+## Experience Walkthrough
+
+### 1. Opening Cinematic & The Builder's Desk
+- **Creeper Encounter:** Fresh root visits play a wall-clock-timed WebGL sequence built around `creeper.glb` — approach, charge, instanced voxel fragments, and feathered dissolve into the hero (never replayed on internal navigation, instantly skippable via **Skip**, and bypassed cleanly on direct hash routes or reduced motion).
+- **The Builder's Desk:** Custom Blender workspace (`builders_desk.glb`) featuring a dual-character vignette (companion robot + Creeper figurine), backlit mechanical keyboard, articulated architect lamp, and a live 3D monitor cycling featured projects or switching into the read-only **Studio Terminal** (`help`, `whoami`, `projects`, `skills`, `resume`, `inspect`, `clear`). Clicking desk props smoothly orbits the camera to inspect individual objects.
 
 <p align="center">
-  <img src="docs/media/hero-desk.png" alt="The Builder's Desk 3D workspace hero at www.ayusharya.online" width="840" />
+  <img src="docs/media/hero-desk.png" alt="The Builder's Desk interactive 3D hero at www.ayusharya.online" width="880" />
 </p>
 
-### 2. Selected Work — Sticky Scroll Exhibition
-`WorkExhibitionController` maps vertical scroll progress cleanly across a pinned single-stage exhibition on desktop (`> 900px`) and gracefully falls back to stacked cards with dedicated per-chapter viewports on mobile (`<= 900px`):
+---
 
-| Chapter | Project | Interactive Capabilities |
+### 2. Selected Work — Sticky Scroll Exhibition
+On desktop (`> 900px`), `WorkExhibitionController` choreographs vertical scroll across a sticky single-stage showcase and degrades cleanly into stacked project chapters below `900px`:
+
+| Chapter | Project | Engineering & Interactive Capabilities |
 | :--- | :--- | :--- |
-| **01** | **Territory Runner** ([Repo](https://github.com/Ayush-00-hui/Territory-Runner-Game)) | GPS multiplayer territory conquest simulation in a custom Blender park (`human_runner.glb`, `territory_park.glb`, `smartphone.glb`), closed-loop turf capture, camera presets (`Overview`, `Follow Runner`, `Mobile App`), and freehand GPS route drawing canvas. |
-| **02** | **3D ULPIN** ([Repo](https://github.com/Ayush-00-hui/3D-ULPIN)) | Volumetric cadastral land-record architectural twin (`ulpin_building.glb`) with smooth floor explosion slider, strata isolation (`Ground`, `Floor 1`, `Floor 2`, `Penthouse`, `2D Parcel`, `Underground`), and deterministic bounding-box camera framing. |
+| **01** | **Territory Runner** ([GitHub](https://github.com/Ayush-00-hui/Territory-Runner-Game) · [Case Study](https://www.ayusharya.online/projects/territory-runner)) | GPS multiplayer territory conquest demo (`human_runner.glb`, `territory_park.glb`, `smartphone.glb`) with live `Start Run` / WASD `Play Demo` movement, closed-loop polygon turf capture telemetry, camera presets (`Overview`, `Follow Runner`, `Mobile App`), freehand route canvas (`Draw Route`), and a lazy **GPS Anti-Cheat ML Lab** (`antiCheatLab.ts`). |
+| **02** | **3D ULPIN** ([GitHub](https://github.com/Ayush-00-hui/3D-ULPIN) · [Case Study](https://www.ayusharya.online/projects/3d-ulpin)) | Volumetric cadastral digital twin (`ulpin_building.glb`) with floor explosion slider, horizontal `Section Cut` clipping plane, strata isolation (`All`, `Ground`, `Floor 1`, `Floor 2`, `Penthouse`), `2D Parcel`, `Underground` conduits, and `X-Ray` inspection. |
 | **03** | **Companion Robotics Concept** | In-progress physical robotics concept paired with an interactive OLED companion (`companion_robot.glb`). |
 
 <p align="center">
-  <img src="docs/media/territory-runner.png" alt="Territory Runner 3D GPS conquest simulation" width="49%" />
-  <img src="docs/media/ulpin-twin.png" alt="3D ULPIN exploded architectural land twin" width="49%" />
+  <img src="docs/media/territory-runner.png" alt="Territory Runner 3D GPS territory capture simulation" width="49%" />
+  <img src="docs/media/ulpin-twin.png" alt="3D ULPIN exploded architectural land twin with section cut" width="49%" />
 </p>
+
+---
 
 ### 3. Companion Robot & Stateful Expressions
-- **Rotary EmotionKnob:** Accessible 10-expression dial (`role="slider"`, mouse/touch drag, click, and arrow-key navigation) synced bidirectionally with the robot's canvas OLED display (`Neutral`, `Happy`, `Excited`, `Curious`, `Confused`, `Shy`, `Suspicious`, `Annoyed`, `Angry`, `Sleepy`).
-- **World-Anchored Speech & 5th-Poke Sequence:** A 3D head anchor projects onto the stage so speech bubbles follow head tilt and bounce directly above the robot. Poking five consecutive times escalates across custom lines (`Heyyy!`, `You again?`, `Bro, seriously?`, `I'm warning you...`) and triggers a timed red `STOP IT BROOO!` warning overlay; inactivity eases the robot into `Sleepy`.
+- **Rotary EmotionKnob:** Accessible 10-expression dial (`role="slider"`, drag, click, and arrow keys) synced bidirectionally with the robot's live OLED canvas (`Neutral`, `Happy`, `Excited`, `Curious`, `Confused`, `Shy`, `Suspicious`, `Annoyed`, `Angry`, `Sleepy`).
+- **World-Anchored Speech & 5-Poke Sequence:** A projected 3D head anchor keeps speech bubbles locked above head tilt and idle bounce. Five consecutive pokes escalate dialog (`Heyyy!`, `You again?`, `Bro, seriously?`, `I'm warning you...`) into a timed red `STOP IT BROOO!` warning sequence, while inactivity gently transitions into `Sleepy`.
 
 <p align="center">
-  <img src="docs/media/companion-robot.png" alt="Companion Robot with rotary EmotionKnob and world-anchored speech bubble" width="840" />
+  <img src="docs/media/companion-robot.png" alt="Companion Robot stage with EmotionKnob and world-anchored speech bubble" width="880" />
 </p>
 
-### 4. After Hours & Click-to-Load Credentials Gallery
-- **After Hours:** Embedded YouTube Music playlist integration (`PlaylistPlayer`) paired with a 2D headphone-wearing cat duo (`CatVibeCanvas`) synced strictly to user-initiated player state.
-- **Credentials & Achievements (`Beyond the code.`):** Six verified credential cards rendered with category icons, competition gold accenting, staggered `IntersectionObserver` scroll reveals, and a strict **click-to-load** `CertificateViewer` chunk (`src/ui/CertificateViewer.ts`). Certificate `.webp` assets under `public/certificates/` are never preloaded before clicking **View Certificate**, support zoom/fullscreen/Escape/focus restoration/scroll restoration, and use redacted public display copies where team metadata appears in the original scan.
+---
+
+### 4. Interactive Labs, Navigation & Closing Sections
+- **Command Palette (`Ctrl+K` / `Cmd+K`):** Instant search across sections, projects, skills, credentials, **Director Tour** guided exhibition, **Photo Mode** PNG capture, graphics presets (`Auto`, `Medium`, `High`, `Ultra`, `Low`), and opt-in Web Audio tactile cues (`StudioAudio`).
+- **2D Neural Playground (`neuralPlayground.ts`):** Lazy-loaded client-side binary MLP classifier training live on `XOR Quadrants`, `Two Clusters`, `Concentric Rings`, or custom points with real-time decision boundaries and loss curves.
+- **After Hours Lounge:** User-initiated shuffled YouTube Music embed (`PlaylistPlayer`) paired with animated headphone-wearing cats on a vinyl turntable (`CatVibeCanvas`) and a hidden 7-click Easter egg.
+- **Credentials & Achievements (`Beyond the code.`):** Six verified credential cards with **strict click-to-load** original assets (`CertificateViewer`, lazy-loaded only on click with zoom, pan, fullscreen, `Escape` close, and focus/scroll restoration; redacted display copies used where team identifiers appear).
+- **Contact CTA:** Closing availability panel with one-click email copy, résumé preview modal, social tiles, and torch-reactive dotted architectural canvas (`VoxelContactBg`).
 
 <p align="center">
-  <img src="docs/media/credentials-gallery.png" alt="Credentials and Achievements click-to-load gallery" width="840" />
+  <img src="docs/media/credentials-gallery.png" alt="Credentials and Achievements click-to-load archive" width="49%" />
+  <img src="docs/media/contact-cta.png" alt="Midnight Studio contact section and footer controls" width="49%" />
 </p>
 
 ---
 
 ## Tech Stack
 
-- **Core & 3D:** TypeScript 5.7, Three.js 0.174 (`GLTF`, `PMREMGenerator`, `InstancedMesh`, custom GLSL dissolve shaders), GSAP 3.15
-- **Build & Tooling:** Vite 6.2 (`es2022`, `three` manual chunk + dynamic `CertificateViewer` split), Blender Python asset pipeline (`scripts/*.py`)
-- **Verification:** Playwright (`accessibility`, `credentials`, `intro`, `music`, `navigation`, `performance`, `responsive`, `robot`, `territory-runner`, `ulpin`, `work-exhibition`)
-- **Hosting & Edge Config:** Vercel (`vercel.json` security/caching headers, `noindex` header + `robots.txt` exclusion for raw `/certificates/` files, SPA rewrite preserving static 404s)
+| Layer | Technologies |
+| :--- | :--- |
+| **Frontend & Motion** | TypeScript `5.7`, Three.js `0.174` (`GLTFLoader`, `PMREMGenerator`, `InstancedMesh`, custom GLSL dissolve/clipping shaders), GSAP `3.15`, Canvas 2D |
+| **3D & Tooling** | Blender Python GLB asset generators (`scripts/*.py`), Vite `6`, client-side MLP + synthetic GPS anti-cheat scorer (`src/ml/`) |
+| **Verification** | Playwright `1.66` (`accessibility`, `contact`, `credentials`, `cursor`, `intro`, `music`, `navigation`, `performance`, `responsive`, `robot`, `territory-runner`, `ulpin`, `unreal-edition`, `v2-features`, `work-exhibition`) |
+| **Hosting & SEO** | Vercel (`vercel.json` CSP/caching headers, `/certificates/*` `noindex`, static `/projects/*` rewrites), prerendered semantic snapshot (`scripts/prerender-seo.mjs`), `robots.txt` & `sitemap.xml` |
 
 ---
 
@@ -80,9 +100,9 @@ Instead of managing separate WebGL contexts per section, the application runs a 
 
 ### Prerequisites
 - Node.js `20+` and npm
-- Blender `5.x` (optional — only required if regenerating `.glb` assets from `scripts/`)
+- Blender `5.x` *(optional — only needed to regenerate `.glb` assets from `scripts/`)*
 
-### Setup & Commands
+### Commands
 
 ```bash
 # 1. Clone the repository
@@ -92,66 +112,67 @@ cd Portfolio
 # 2. Install dependencies
 npm ci
 
-# 3. Start local dev server (http://localhost:5173)
+# 3. Start development server (http://localhost:5173)
 npm run dev
 
-# 4. Type-check & build production bundle into dist/
+# 4. Type-check, bundle, and prerender SEO markup into dist/
 npm run build
 
-# 5. Preview the production bundle locally (http://localhost:4173)
+# 5. Preview the production build (http://localhost:4173)
 npm run preview
 ```
 
-### Automated Verification
+### End-to-End Verification
 
 ```bash
-# Install Playwright browser binaries if running E2E tests for the first time
+# Install Chromium once if running Playwright for the first time
 npx playwright install chromium
 
-# Run full Playwright suite against the dev server
-npx playwright test
-
-# Run full Playwright suite against the built production preview
-PW_PREVIEW=1 npx playwright test   # PowerShell: $env:PW_PREVIEW='1'; npx playwright test
+# Run E2E suite against the built production preview
+PW_PREVIEW=1 npx playwright test    # PowerShell: $env:PW_PREVIEW='1'; npx playwright test
 ```
 
 ---
 
 ## Deployment Workflow (GitHub -> Vercel)
 
-This repository is configured for zero-config static deployment on **Vercel** connected to `https://github.com/Ayush-00-hui/Portfolio` (`main` branch):
+Pushes to `main` automatically deploy to **https://www.ayusharya.online** via Vercel:
 
-1. Pushes to `main` trigger a Vercel build running `npm run build` (`tsc && vite build`), outputting static assets into `dist/`.
-2. `vite.config.ts` uses `base: '/'`, serving root domain assets cleanly for **https://www.ayusharya.online**.
-3. `vercel.json` applies strict security headers (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`), immutable caching for `/assets/*`, cache directives for `/models/*`, `X-Robots-Tag: noindex, nofollow, noimageindex` on `/certificates/*`, and an SPA fallback rewrite that avoids masking missing static assets.
-4. `public/robots.txt`, `public/sitemap.xml`, `public/favicon.svg`, `public/og-image.png`, standalone `/projects/territory-runner` & `/projects/3d-ulpin` pages, and `<link rel="canonical" href="https://www.ayusharya.online/" />` are bundled automatically.
+1. Build step executes `npm run build` (`tsc && vite build && node scripts/prerender-seo.mjs`) into `dist/`.
+2. `vite.config.ts` bundles multi-entry outputs for `/` alongside standalone case studies (`/projects/territory-runner`, `/projects/3d-ulpin`) and isolated lazy chunks (`three`, `antiCheatLab`, `neuralPlayground`, `CertificateViewer`, `CommandPalette`, and individual 3D stages).
+3. `vercel.json` enforces strict CSP and security headers, immutable caching for hashed `/assets/*`, `X-Robots-Tag: noindex, nofollow, noimageindex` on `/certificates/*`, and clean rewrites for static case-study routes.
 
 ---
 
 ## Project Structure
 
 ```text
-├── index.html                  # Document shell, SEO/OG metadata, section layout
-├── vite.config.ts              # Vite production build & manual chunk config
-├── vercel.json                 # Vercel headers, certificate noindex, & SPA routing
+├── index.html                  # Primary portfolio shell, semantic sections & Open Graph metadata
+├── projects/                   # Standalone SEO case-study pages (territory-runner, 3d-ulpin)
+├── vite.config.ts              # Multi-entry Vite build & manual chunk config
+├── vercel.json                 # CSP, security/caching headers, certificate noindex & rewrites
 ├── public/
-│   ├── assets/                 # Verified app snapshots & textures
-│   ├── certificates/           # Public click-to-load .webp display certificates
-│   ├── models/                 # Optimized Blender .glb scenes & characters
-│   ├── favicon.svg / og-image.png / robots.txt / sitemap.xml
-├── scripts/                    # Blender procedural/rigged GLB build scripts
+│   ├── assets/                 # App snapshots & UI textures (.webp)
+│   ├── certificates/           # Public click-to-load credentials (.webp, lazy on interaction)
+│   ├── cursors/                # Crisp 32x32 45-deg Minecraft torch cursor frames (.png)
+│   ├── models/                 # Optimized Blender GLB scenes, props & characters
+│   └── favicon.svg / og-image.png / robots.txt / sitemap.xml
+├── scripts/                    # Blender Python GLB pipelines, ML training & prerender-seo.mjs
 ├── src/
-│   ├── core/                   # IntroController, WorkExhibitionController, Navigation, Lifecycle
-│   ├── data/                   # Typed verified portfolio, credentials & music config
-│   ├── services/               # YouTube Music player wrapper (user-initiated)
-│   ├── styles/                 # Design tokens & responsive styles
-│   ├── ui/                     # EmotionKnob, CertificateViewer, CatVibeCanvas, VoxelContactBg
-│   └── webgl/                  # SharedRenderer, ViewportRegistry, SceneManager & 3D scenes
-└── tests/                      # Playwright E2E, responsiveness, performance & accessibility specs
+│   ├── audio/                  # StudioAudio (opt-in Web Audio API feedback, default OFF)
+│   ├── core/                   # Intro, WorkExhibition, Navigation, Director, Discovery & Lifecycle
+│   ├── data/                   # Typed portfolio profile, credentials & music metadata
+│   ├── ml/                     # antiCheatLab (synthetic scorer) & interactive neuralPlayground
+│   ├── services/               # YouTube Music player wrapper (user-initiated, auto-shuffled)
+│   ├── styles/                 # Midnight Studio design tokens & responsive layouts
+│   ├── ui/                     # ObsidianSpatialField, CommandPalette, EmotionKnob, CertificateViewer,
+│   │                           # CatVibeCanvas, CursorParticles, RobotWarningOverlay, VoxelContactBg
+│   └── webgl/                  # SharedRenderer, ViewportRegistry, SceneManager, CameraFraming & 3D scenes
+└── tests/                      # Playwright E2E specs (desktop, mobile, accessibility, performance)
 ```
 
 ---
 
 <p align="center">
-  Built by <strong>Ayush Arya</strong> · <a href="https://www.ayusharya.online">www.ayusharya.online</a> · <a href="https://github.com/Ayush-00-hui">GitHub</a> · <a href="https://linkedin.com/in/ayush-arya-0b7b89331">LinkedIn</a>
+  Built by <strong>Ayush Arya</strong> · <a href="https://www.ayusharya.online">www.ayusharya.online</a> · <a href="https://github.com/Ayush-00-hui">GitHub</a> · <a href="https://linkedin.com/in/ayush-arya-0b7b89331">LinkedIn</a> · <a href="mailto:ayusharya.25a@gmail.com">Email</a>
 </p>
