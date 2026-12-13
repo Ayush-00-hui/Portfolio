@@ -1497,57 +1497,316 @@ body.webgl-fallback .transmission-fallback-card {
   display: block;
 }
 
-/* Interactive Professional Timeline */
+/* Interactive Professional Timeline — Chronology Console */
+.exp-wide-wrap {
+  max-width: 1180px;
+}
+.exp-header-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  margin-bottom: 18px;
+}
+.exp-header-row .clean-title { margin-bottom: 0; }
+.exp-header-telemetry {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.exp-active-filter-label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--accent-bronze);
+}
+.exp-control-deck {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  margin-bottom: 14px;
+}
+.exp-track-pills,
+.exp-stepper-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.exp-track-btn.is-active,
+#exp-autostep-btn.is-active {
+  border-color: var(--accent-bronze-border);
+  background: var(--accent-bronze-tint);
+  color: var(--ink-paper);
+}
+.exp-step-pos {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+  padding: 0 4px;
+}
+.exp-scrubber {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 24px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(13, 15, 19, 0.86);
+}
+.exp-scrubber::before {
+  content: '';
+  position: absolute;
+  left: 28px;
+  right: 28px;
+  top: 22px;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(181, 155, 117, 0.2), rgba(74, 222, 128, 0.5));
+  pointer-events: none;
+}
+.exp-scrub-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-muted);
+  cursor: pointer;
+  text-align: center;
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+.exp-scrub-node:hover {
+  color: var(--ink-paper);
+  transform: translateY(-1px);
+}
+.exp-scrub-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: #0d0f13;
+  transition: border-color 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
+}
+.exp-scrub-node.is-active .exp-scrub-dot {
+  border-color: #4ade80;
+  background: #4ade80;
+  box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.16);
+}
+.exp-scrub-date {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--accent-bronze);
+}
+.exp-scrub-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: inherit;
+}
+
+.exp-console-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(300px, 0.88fr);
+  gap: 24px;
+  align-items: start;
+  margin-bottom: 52px;
+}
+.exp-spine-col {
+  position: relative;
+}
+.exp-spine-track {
+  position: absolute;
+  left: 13px;
+  top: 22px;
+  bottom: 30px;
+  width: 2px;
+  background: rgba(40, 43, 48, 0.72);
+  pointer-events: none;
+}
+.exp-spine-fill {
+  width: 100%;
+  height: 18%;
+  background: linear-gradient(to bottom, #4ade80, var(--accent-bronze));
+  transition: height 0.18s linear;
+}
 .exp-timeline {
   display: flex;
   flex-direction: column;
-  margin-bottom: 52px;
+  margin-bottom: 0;
 }
 .timeline-item {
   display: grid;
   grid-template-columns: 28px 1fr;
-  gap: 16px;
+  gap: 14px;
+  transition: opacity 0.24s ease;
+}
+.timeline-item.is-filter-dim {
+  opacity: 0.36;
 }
 .timeline-rail {
   display: flex;
   flex-direction: column;
   align-items: center;
+  position: relative;
+  z-index: 2;
 }
 .timeline-node {
-  width: 11px;
-  height: 11px;
-  margin-top: 18px;
+  width: 13px;
+  height: 13px;
+  margin-top: 20px;
   border-radius: 50%;
-  border: 2px solid var(--arch-ivory-border);
-  background: var(--bg-graphite);
+  border: 2px solid var(--border-strong);
+  background: #0d0f13;
   flex-shrink: 0;
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.22s ease, border-color 0.22s ease, background-color 0.22s ease, box-shadow 0.22s ease;
 }
-.timeline-item.is-current .timeline-node {
+.timeline-item.is-spine-lit .timeline-node {
   border-color: var(--accent-bronze);
-  background: var(--accent-bronze);
+}
+.timeline-item.is-current .timeline-node,
+.timeline-item.is-selected .timeline-node {
+  border-color: #4ade80;
+  background: #4ade80;
+  box-shadow: 0 0 0 4px rgba(74, 222, 128, 0.16);
 }
 .timeline-item:hover .timeline-node {
-  transform: scale(1.18);
+  transform: scale(1.22);
   border-color: var(--ink-paper);
 }
-.timeline-stem {
-  flex: 1;
-  width: 1px;
-  margin-top: 6px;
-  background: linear-gradient(to bottom, var(--border-strong), rgba(40, 43, 48, 0.2));
-}
-.timeline-item:last-child .timeline-stem { display: none; }
+.timeline-stem { display: none; }
 .timeline-card {
-  margin-bottom: 20px;
-  padding: 20px 24px;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 16px;
+  padding: 20px 22px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
-  transition: border-color 0.22s ease, background-color 0.22s ease;
+  cursor: pointer;
+  transition: border-color 0.22s ease, background-color 0.22s ease, transform 0.22s ease;
 }
+.timeline-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(240px circle at var(--exp-mx, 50%) var(--exp-my, 50%), rgba(196, 154, 98, 0.14), transparent 70%);
+  transition: opacity 0.22s ease;
+}
+.timeline-card:hover::before { opacity: 1; }
 .timeline-item:hover .timeline-card {
   border-color: var(--border-strong);
   background: var(--bg-charcoal);
+}
+.timeline-item.is-selected .timeline-card {
+  border-color: var(--accent-bronze-border);
+  background: linear-gradient(180deg, rgba(24, 26, 31, 0.96), rgba(14, 16, 20, 0.98));
+  transform: translateX(3px);
+}
+.timeline-item.is-filter-match .timeline-card {
+  border-color: rgba(74, 222, 128, 0.55);
+}
+.tech-tag-btn {
+  background: transparent;
+  cursor: pointer;
+}
+.tech-tag-btn:hover,
+.tech-tag-btn.is-tag-active {
+  border-color: var(--accent-bronze-border);
+  background: var(--accent-bronze-tint);
+  color: var(--ink-paper);
+}
+
+/* Sticky Right Chronology Telemetry Inspector */
+.exp-inspector-panel {
+  position: sticky;
+  top: 94px;
+  padding: 22px;
+  border: 1px solid var(--accent-bronze-border);
+  background: linear-gradient(168deg, rgba(19, 21, 26, 0.96), rgba(11, 12, 16, 0.98));
+}
+.exp-insp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.exp-insp-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4ade80;
+  box-shadow: 0 0 0 3px rgba(74, 222, 128, 0.18);
+}
+.exp-insp-role {
+  font-family: var(--font-display);
+  font-size: 1.28rem;
+  color: var(--ink-paper);
+  margin: 0 0 4px;
+}
+.exp-insp-org {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  margin: 0 0 14px;
+}
+.exp-insp-canvas-wrap {
+  border: 1px solid var(--border-subtle);
+  background: #090b0e;
+  margin-bottom: 14px;
+  overflow: hidden;
+}
+#exp-inspector-canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.exp-insp-summary {
+  font-size: 13.5px;
+  color: var(--ink-muted);
+  line-height: 1.56;
+  margin: 0 0 12px;
+}
+.exp-insp-highlight {
+  padding: 7px 10px;
+  margin-bottom: 12px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(16, 18, 22, 0.85);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--accent-bronze);
+}
+.exp-insp-highlight.is-verified-hl {
+  border-color: rgba(74, 222, 128, 0.35);
+  color: #86efac;
+}
+.exp-insp-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+@media (max-width: 980px) {
+  .exp-console-grid {
+    grid-template-columns: 1fr;
+  }
+  .exp-inspector-panel {
+    position: static;
+    order: -1;
+  }
+}
+@media (max-width: 640px) {
+  .exp-scrubber {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .exp-scrubber::before { display: none; }
 }
 .timeline-meta {
   display: flex;

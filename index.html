@@ -656,10 +656,88 @@
 
       <!-- 05: EXPERIENCE TIMELINE & SKILLS -->
       <section id="experience" class="section-clean" data-stage="experience" aria-label="Experience and Skills">
-        <div class="clean-wrap">
-          <span class="sec-kicker">EXPERIENCE &amp; ENGINEERING</span>
-          <h2 class="clean-title">Professional Timeline</h2>
-          <div class="exp-timeline" id="exp-list"></div>
+        <div class="clean-wrap exp-wide-wrap">
+          <div class="exp-header-row">
+            <div>
+              <span class="sec-kicker">EXPERIENCE &amp; ENGINEERING</span>
+              <h2 class="clean-title">Professional Timeline</h2>
+            </div>
+            <div class="exp-header-telemetry">
+              <span class="exp-active-filter-label" id="exp-active-filter-label">CHRONOLOGY // 04 ROLES</span>
+              <button type="button" class="pill-btn" id="exp-tech-clear-btn" hidden>Reset Filter</button>
+            </div>
+          </div>
+
+          <div class="exp-control-deck" aria-label="Experience timeline controls">
+            <div class="exp-track-pills">
+              <button type="button" class="pill-btn exp-track-btn is-active" data-exp-track="all" aria-pressed="true">All Roles</button>
+              <button type="button" class="pill-btn exp-track-btn" data-exp-track="production" aria-pressed="false">Production</button>
+              <button type="button" class="pill-btn exp-track-btn" data-exp-track="automation" aria-pressed="false">AI &amp; Agents</button>
+              <button type="button" class="pill-btn exp-track-btn" data-exp-track="mlops" aria-pressed="false">MLOps &amp; DevOps</button>
+              <button type="button" class="pill-btn exp-track-btn" data-exp-track="datascience" aria-pressed="false">Data Science</button>
+            </div>
+
+            <div class="exp-stepper-group">
+              <button type="button" class="pill-btn" id="exp-prev-btn" aria-label="Previous role">‹ Prev</button>
+              <span class="exp-step-pos" id="exp-step-pos">01 / 04</span>
+              <button type="button" class="pill-btn" id="exp-next-btn" aria-label="Next role">Next ›</button>
+              <button type="button" class="pill-btn" id="exp-autostep-btn" aria-pressed="false">Auto-Trace</button>
+            </div>
+          </div>
+
+          <!-- Horizontal Era Scrubber Bar -->
+          <div class="exp-scrubber" role="tablist" aria-label="Chronological milestones">
+            <button type="button" class="exp-scrub-node" data-exp-scrub="3" aria-pressed="false">
+              <span class="exp-scrub-dot"></span>
+              <span class="exp-scrub-date">Jul 2025</span>
+              <span class="exp-scrub-name">The Brain Hub</span>
+            </button>
+            <button type="button" class="exp-scrub-node" data-exp-scrub="2" aria-pressed="false">
+              <span class="exp-scrub-dot"></span>
+              <span class="exp-scrub-date">Mar 2026</span>
+              <span class="exp-scrub-name">Swaptech</span>
+            </button>
+            <button type="button" class="exp-scrub-node" data-exp-scrub="1" aria-pressed="false">
+              <span class="exp-scrub-dot"></span>
+              <span class="exp-scrub-date">Jul 2026</span>
+              <span class="exp-scrub-name">PIET MLOps</span>
+            </button>
+            <button type="button" class="exp-scrub-node is-active" data-exp-scrub="0" aria-pressed="true">
+              <span class="exp-scrub-dot"></span>
+              <span class="exp-scrub-date">Aug 2026 – Now</span>
+              <span class="exp-scrub-name">Max Power</span>
+            </button>
+          </div>
+
+          <div class="exp-console-grid">
+            <div class="exp-spine-col">
+              <div class="exp-spine-track" aria-hidden="true">
+                <div class="exp-spine-fill" id="exp-spine-fill"></div>
+              </div>
+              <div class="exp-timeline" id="exp-list"></div>
+            </div>
+
+            <aside class="exp-inspector-panel" id="exp-inspector-card" aria-live="polite" aria-label="Selected role telemetry inspector">
+              <div class="exp-insp-head">
+                <span class="sec-kicker amber" id="exp-insp-kicker">MILESTONE 01 // AUGUST 2026 – PRESENT</span>
+                <span class="exp-insp-live-dot" aria-hidden="true"></span>
+              </div>
+              <h3 class="exp-insp-role" id="exp-insp-role">Freelance Automation Developer</h3>
+              <p class="exp-insp-org" id="exp-insp-org">Max Power Nutrition · Production</p>
+
+              <div class="exp-insp-canvas-wrap">
+                <canvas id="exp-inspector-canvas" width="320" height="136" aria-hidden="true"></canvas>
+              </div>
+
+              <p class="exp-insp-summary" id="exp-insp-summary"></p>
+              <div class="exp-insp-highlight" id="exp-insp-highlight"></div>
+              <div class="exp-insp-tags" id="exp-insp-tags"></div>
+
+              <div class="exp-insp-actions">
+                <button type="button" class="btn-solid sm" id="exp-insp-xray-btn">Inspect Live Pipeline →</button>
+              </div>
+            </aside>
+          </div>
 
           <div class="skills-band">
             <span class="sec-kicker">TECHNICAL CAPABILITIES</span>

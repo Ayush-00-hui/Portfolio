@@ -19,6 +19,7 @@ import { StudioAudio } from './audio/StudioAudio';
 import { PlaylistPlayer } from './services/PlaylistPlayer';
 import { CatThumbsUpToast } from './ui/CatThumbsUpToast';
 import { CatVibeCanvas } from './ui/CatVibeCanvas';
+import { ExperienceChronology } from './ui/ExperienceChronology';
 import { CursorParticles } from './ui/CursorParticles';
 import { EmotionKnob } from './ui/EmotionKnob';
 import { ObsidianSpatialField, type ObsidianEnvironment } from './ui/ObsidianSpatialField';
@@ -107,7 +108,7 @@ function renderStaticContent(): void {
           <div class="timeline-foot">
             <div class="timeline-tags">
               ${e.highlight ? `<span class="exp-hl">${e.highlight}</span>` : ''}
-              ${e.technologies.map((t) => `<span class="tech-tag">${t}</span>`).join('')}
+              ${e.technologies.map((t) => `<button type="button" class="tech-tag tech-tag-btn" data-exp-tag="${t.toLowerCase()}">${t}</button>`).join('')}
             </div>
           </div>
         </div>
@@ -343,6 +344,11 @@ function buildCaseStudyHtml(id: CaseStudyId): { title: string; html: string } {
 function init(): void {
   (window as unknown as { __nexusBooted?: boolean }).__nexusBooted = true;
   renderStaticContent();
+
+  const expSectionEl = document.getElementById('experience');
+  const expListEl = document.getElementById('exp-list');
+  const expChronology =
+    expSectionEl && expListEl ? new ExperienceChronology(expSectionEl, expListEl) : null;
   (window as unknown as { __nexusBooted?: boolean }).__nexusBooted = true;
 
   const canvas = document.getElementById('nexus-canvas') as HTMLCanvasElement | null;
@@ -2140,6 +2146,7 @@ function init(): void {
     playlistPlayer?.dispose();
     catVibe?.dispose();
     catThumbsToast.dispose();
+    expChronology?.dispose();
     engine?.dispose();
   });
 }
