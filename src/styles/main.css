@@ -1659,6 +1659,7 @@ body.plain-view .section-credentials {
 /* THE ACHIEVEMENT VAULT — Seamless Floating 3D Exhibition Stage */
 .vault-stage-shell {
   margin-bottom: 24px;
+  scroll-margin-top: 84px;
 }
 .vault-stage-frame {
   position: relative;
@@ -1669,7 +1670,7 @@ body.plain-view .section-credentials {
 .stage-viewport.vault-viewport,
 .vault-viewport {
   width: 100%;
-  height: clamp(430px, 54vh, 570px);
+  height: clamp(460px, 58vh, 600px);
   display: block;
   border: none;
   background: transparent;

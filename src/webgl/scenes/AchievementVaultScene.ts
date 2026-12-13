@@ -51,6 +51,8 @@ interface ExhibitRuntime {
   cipherWheel: THREE.Object3D | null;
   dataLayers: { obj: THREE.Object3D; baseY: number; idx: number }[];
   anchorLocal: THREE.Vector3;
+  measuredHeight: number;
+  measuredExtentXZ: number;
   drawerProgress: number;
   hoverAmount: number;
   focusAmount: number;
@@ -66,9 +68,9 @@ const EXHIBIT_SPECS: readonly ExhibitSpec[] = [
     scale: 1.18,
     plinthHeight: 0.64,
     plinthRadius: 0.88,
-    baseOrbitDist: 3.15,
-    baseOrbitPitch: 0.34,
-    baseOrbitYaw: 0.18,
+    baseOrbitDist: 4.15,
+    baseOrbitPitch: 0.24,
+    baseOrbitYaw: 0.10,
     targetYOffset: 1.02,
     featured: true,
   },
@@ -80,9 +82,9 @@ const EXHIBIT_SPECS: readonly ExhibitSpec[] = [
     scale: 1.05,
     plinthHeight: 0.56,
     plinthRadius: 0.72,
-    baseOrbitDist: 2.65,
-    baseOrbitPitch: 0.30,
-    baseOrbitYaw: 0.32,
+    baseOrbitDist: 3.35,
+    baseOrbitPitch: 0.24,
+    baseOrbitYaw: 0.20,
     targetYOffset: 0.72,
   },
   {
@@ -93,9 +95,9 @@ const EXHIBIT_SPECS: readonly ExhibitSpec[] = [
     scale: 1.05,
     plinthHeight: 0.56,
     plinthRadius: 0.72,
-    baseOrbitDist: 2.70,
-    baseOrbitPitch: 0.30,
-    baseOrbitYaw: -0.26,
+    baseOrbitDist: 3.45,
+    baseOrbitPitch: 0.24,
+    baseOrbitYaw: -0.14,
     targetYOffset: 0.76,
   },
   {
@@ -106,9 +108,9 @@ const EXHIBIT_SPECS: readonly ExhibitSpec[] = [
     scale: 1.02,
     plinthHeight: 0.72,
     plinthRadius: 0.76,
-    baseOrbitDist: 2.75,
-    baseOrbitPitch: 0.36,
-    baseOrbitYaw: 0.42,
+    baseOrbitDist: 3.15,
+    baseOrbitPitch: 0.30,
+    baseOrbitYaw: 0.14,
     targetYOffset: 0.56,
   },
   {
@@ -119,9 +121,9 @@ const EXHIBIT_SPECS: readonly ExhibitSpec[] = [
     scale: 1.04,
     plinthHeight: 0.68,
     plinthRadius: 0.70,
-    baseOrbitDist: 2.68,
-    baseOrbitPitch: 0.32,
-    baseOrbitYaw: -0.34,
+    baseOrbitDist: 3.45,
+    baseOrbitPitch: 0.24,
+    baseOrbitYaw: -0.14,
     targetYOffset: 0.78,
   },
   {
@@ -132,9 +134,9 @@ const EXHIBIT_SPECS: readonly ExhibitSpec[] = [
     scale: 1.0,
     plinthHeight: 0.80,
     plinthRadius: 0.72,
-    baseOrbitDist: 2.82,
-    baseOrbitPitch: 0.36,
-    baseOrbitYaw: -0.42,
+    baseOrbitDist: 3.45,
+    baseOrbitPitch: 0.26,
+    baseOrbitYaw: -0.04,
     targetYOffset: 0.76,
   },
 ] as const;
@@ -293,6 +295,10 @@ export class AchievementVaultScene implements SectionViewportScene {
     const valid = credId && this.exhibits.some((e) => e.spec.credId === credId) ? credId : null;
     if (this.selectedId === valid) return;
     this.selectedId = valid;
+    if (this.hoveredId !== null) {
+      this.hoveredId = null;
+      this.onHoverChange?.(null);
+    }
     this.transitionArc = 1.0;
     this.updateCameraGoalFromState(true);
     StudioAudio.playToggleClick();
@@ -315,7 +321,7 @@ export class AchievementVaultScene implements SectionViewportScene {
     if (hits.length > 0) {
       const hitCredId = (hits[0].object.userData.credId as string | undefined) ?? null;
       const runtime = this.exhibits.find((e) => e.spec.credId === hitCredId);
-      if (runtime) {
+      if (runtime && this.selectedId !== runtime.spec.credId) {
         this.hoveredId = runtime.spec.credId;
         this.tmpWorld.copy(runtime.anchorLocal).applyMatrix4(runtime.group.matrixWorld);
         this.tmpWorld.project(this.camera);
@@ -583,6 +589,8 @@ export class AchievementVaultScene implements SectionViewportScene {
           spec.plinthHeight + (spec.featured ? 2.40 : spec.targetYOffset + 1.05),
           0
         ),
+        measuredHeight: spec.featured ? 1.95 : 1.55,
+        measuredExtentXZ: spec.plinthRadius * 2.0,
         drawerProgress: 0,
         hoverAmount: 0,
         focusAmount: 0,
@@ -666,9 +674,16 @@ export class AchievementVaultScene implements SectionViewportScene {
           const box = new THREE.Box3().setFromObject(root);
           if (isFinite(box.min.y)) {
             root.position.y -= box.min.y;
+            ex.measuredHeight = Math.max(0.6, (box.max.y - box.min.y) * ex.spec.scale);
+            const sx = (box.max.x - box.min.x) * ex.spec.scale;
+            const sz = (box.max.z - box.min.z) * ex.spec.scale;
+            ex.measuredExtentXZ = Math.max(ex.spec.plinthRadius * 1.9, sx, sz);
           }
           ex.modelRoot.add(root);
           ex.loaded = true;
+          if (this.selectedId === ex.spec.credId) {
+            this.updateCameraGoalFromState(false);
+          }
         },
         undefined,
         () => {
@@ -709,13 +724,18 @@ export class AchievementVaultScene implements SectionViewportScene {
       return;
     }
 
-    const narrowFactor = this.aspect < 1.35 ? 1.35 / Math.max(0.8, this.aspect) : 1.0;
-    this.goalCamTarget.set(
-      ex.spec.pos[0],
-      ex.spec.plinthHeight + ex.spec.targetYOffset,
-      ex.spec.pos[2]
-    );
-    this.goalOrbitDist = ex.spec.baseOrbitDist * narrowFactor;
+    const bottomY = Math.max(0.08, ex.spec.plinthHeight - 0.34);
+    const topY = ex.spec.plinthHeight + 0.06 + ex.measuredHeight;
+    const midY = (bottomY + topY) * 0.5;
+    const spanY = (topY - bottomY) * 1.38;
+
+    const vTan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov * 0.5));
+    const hTan = vTan * Math.max(0.65, this.aspect);
+    const distForHeight = (spanY * 0.5) / vTan;
+    const distForWidth = (ex.measuredExtentXZ * 1.48 * 0.5) / hTan;
+
+    this.goalCamTarget.set(ex.spec.pos[0], midY, ex.spec.pos[2]);
+    this.goalOrbitDist = Math.max(distForHeight, distForWidth, ex.spec.baseOrbitDist);
     if (resetOrbit) {
       this.goalOrbitYaw = ex.spec.baseOrbitYaw;
       this.goalOrbitPitch = ex.spec.baseOrbitPitch;
