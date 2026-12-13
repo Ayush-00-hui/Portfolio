@@ -170,17 +170,214 @@ function renderStaticContent(): void {
 
   const skillsGrid = document.getElementById('skills-grid');
   if (skillsGrid) {
+    const SKILL_PROVENANCE: Record<string, { where: string; href: string; cta: string }> = {
+      python: {
+        where: 'Territory Runner anti-cheat telemetry · 3D ULPIN FastAPI backend · Max Power Nutrition agent (300+ req/day) · Swaptech & Brain Hub internships.',
+        href: '#experience',
+        cta: 'See Applied Roles ↑',
+      },
+      pytorch: {
+        where: 'Applied machine learning training pipelines during Data Science internship at The Brain Hub.',
+        href: '#experience',
+        cta: 'Brain Hub Role ↑',
+      },
+      'scikit-learn': {
+        where: 'Tabular feature evaluation and classical ML baselines alongside Territory Runner LightGBM benchmarking.',
+        href: '#territory',
+        cta: 'Territory Runner →',
+      },
+      'llm agents': {
+        where: 'Production marketing & content automation agent for Max Power Nutrition handling 300+ daily requests.',
+        href: '#experience',
+        cta: 'Max Power Role ↑',
+      },
+      flutter: {
+        where: 'Cross-platform GPS mobile client in Territory Runner (live trajectory stream, polygon loop capture & daily standings).',
+        href: '#territory',
+        cta: 'Inspect Territory →',
+      },
+      go: {
+        where: 'High-concurrency backend API & loop-closure adjudication engine powering Territory Runner.',
+        href: '#territory',
+        cta: 'Inspect Territory →',
+      },
+      fastapi: {
+        where: 'Volumetric extrusion spatial service in 3D ULPIN and production automation APIs at Max Power Nutrition.',
+        href: '#ulpin',
+        cta: 'Inspect 3D ULPIN →',
+      },
+      'three.js': {
+        where: 'Powering every 3D scene across this portfolio & 3D ULPIN’s multi-storey cadastral twin.',
+        href: '#ulpin',
+        cta: 'Open 3D ULPIN →',
+      },
+      'webgl / glsl': {
+        where: 'Single shared WebGL2 scissor/viewport renderer with custom Fresnel & shadow shader choreography.',
+        href: '#hero',
+        cta: 'Hero Desk ↑',
+      },
+      postgis: {
+        where: 'Polygon overlap checks in Territory Runner and 3D parcel envelope validation in 3D ULPIN.',
+        href: '#territory',
+        cta: 'Inspect Territory →',
+      },
+      'postgis 3.4': {
+        where: 'Spatial indexing and geometric containment queries inside PostgreSQL 16 for Territory Runner & 3D ULPIN.',
+        href: '#territory',
+        cta: 'Inspect Territory →',
+      },
+      'postgresql 16': {
+        where: 'Primary geospatial & transactional persistence layer paired with PostGIS 3.4.',
+        href: '#ulpin',
+        cta: 'Open 3D ULPIN →',
+      },
+      blender: {
+        where: 'Blender 5.3 OptiX Cycles modeling, rigging, and contact AO texture baking across all hero & vault 3D assets.',
+        href: '#credentials',
+        cta: 'Achievement Vault ↓',
+      },
+      docker: {
+        where: 'Containerized CI/CD pipelines and reproducible ML workflows built during PIET DevOps & MLOps training.',
+        href: '#experience',
+        cta: 'DevOps Role ↑',
+      },
+      'github actions': {
+        where: 'Automated build validation & deployment pipelines paired with Docker container workflows.',
+        href: '#experience',
+        cta: 'DevOps Role ↑',
+      },
+      playwright: {
+        where: 'End-to-end headless Chromium regression & multi-viewport visual suite verifying this portfolio.',
+        href: '#hero',
+        cta: 'Top of Studio ↑',
+      },
+    };
+
     skillsGrid.innerHTML = TECHNICAL_SKILLS.map(
-      (s) => `
-      <div class="skill-col" data-skill-text="${`${s.group} ${s.items.join(' ')}`.toLowerCase()}">
-        <div class="skill-col-head">
-          <span class="skill-icon">${SKILL_ICONS[s.icon]}</span>
-          <h4>${s.group}</h4>
+      (s, idx) => `
+      <div class="skill-col" data-skill-domain-idx="${idx}" data-skill-text="${`${s.group} ${s.items.join(' ')}`.toLowerCase()}">
+        <div class="skill-col-top">
+          <div class="skill-col-head">
+            <span class="skill-icon">${SKILL_ICONS[s.icon]}</span>
+            <h4>${s.group}</h4>
+          </div>
+          <span class="skill-col-idx">0${idx + 1}</span>
         </div>
-        <p class="skill-items">${s.items.join(' · ')}</p>
+        <div class="skill-chips">
+          ${s.items
+            .map(
+              (item) =>
+                `<button type="button" class="skill-chip" data-skill-chip="${item.toLowerCase()}" aria-pressed="false">${item}</button>`
+            )
+            .join('')}
+        </div>
         ${s.projectLink ? `<a href="${s.projectLink.href}" class="skill-link">${s.projectLink.label} →</a>` : ''}
       </div>`
     ).join('');
+
+    const domainBtns = document.querySelectorAll<HTMLButtonElement>('[data-skill-domain]');
+    const skillCols = Array.from(skillsGrid.querySelectorAll<HTMLElement>('.skill-col'));
+    const skillChips = Array.from(skillsGrid.querySelectorAll<HTMLButtonElement>('[data-skill-chip]'));
+    const provDock = document.getElementById('skills-provenance-dock');
+    const provKicker = document.getElementById('skills-prov-kicker');
+    const provText = document.getElementById('skills-prov-text');
+    const provLink = document.getElementById('skills-prov-link') as HTMLAnchorElement | null;
+    const clearBtn = document.getElementById('skills-clear-btn') as HTMLButtonElement | null;
+    const countLabel = document.getElementById('skills-count-label');
+
+    let activeDomain = 'all';
+    let activeToken: string | null = null;
+
+    const syncSkillsUi = () => {
+      domainBtns.forEach((b) => {
+        const match = b.getAttribute('data-skill-domain') === activeDomain;
+        b.classList.toggle('is-active', match);
+        b.setAttribute('aria-pressed', String(match));
+      });
+
+      let visibleTools = 0;
+      skillCols.forEach((col, cIdx) => {
+        const domainMatch = activeDomain === 'all' || Number(activeDomain) === cIdx;
+        const txt = col.getAttribute('data-skill-text') || '';
+        const tokenMatch = !activeToken || txt.includes(activeToken);
+        const lit = domainMatch && tokenMatch;
+        if (lit) visibleTools += TECHNICAL_SKILLS[cIdx].items.length;
+
+        col.classList.toggle('is-constellation-match', Boolean(activeToken && tokenMatch));
+        col.classList.toggle('is-skill-dim', !lit);
+      });
+
+      skillChips.forEach((chip) => {
+        const isHit = activeToken !== null && chip.getAttribute('data-skill-chip') === activeToken;
+        chip.classList.toggle('is-active', isHit);
+        chip.setAttribute('aria-pressed', String(isHit));
+      });
+
+      if (provDock && provKicker && provText && provLink) {
+        if (activeToken) {
+          const hitCol = TECHNICAL_SKILLS.find((s) =>
+            s.items.some((item) => item.toLowerCase() === activeToken)
+          );
+          const custom = SKILL_PROVENANCE[activeToken];
+          provKicker.textContent = `PROVENANCE // ${activeToken.toUpperCase()}`;
+          provText.textContent =
+            custom?.where ??
+            `Part of Ayush's ${hitCol?.group ?? 'engineering'} stack — shipped across verified portfolio projects & internships.`;
+          provLink.href = custom?.href ?? hitCol?.projectLink?.href ?? '#selected-work';
+          provLink.textContent = custom?.cta ?? `${hitCol?.projectLink?.label ?? 'Explore Work'} →`;
+          provDock.hidden = false;
+        } else {
+          provDock.hidden = true;
+        }
+      }
+
+      if (clearBtn) {
+        clearBtn.hidden = activeDomain === 'all' && activeToken === null;
+      }
+      if (countLabel) {
+        countLabel.textContent =
+          activeToken
+            ? `FOCUSED // ${activeToken.toUpperCase()}`
+            : activeDomain === 'all'
+              ? '06 DOMAINS // 34 TOOLS'
+              : `DOMAIN 0${Number(activeDomain) + 1} // ${visibleTools} TOOLS`;
+      }
+    };
+
+    domainBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        activeDomain = btn.getAttribute('data-skill-domain') || 'all';
+        activeToken = null;
+        StudioAudio.playToggleClick();
+        syncSkillsUi();
+      });
+    });
+
+    skillChips.forEach((chip) => {
+      chip.addEventListener('click', () => {
+        const tok = chip.getAttribute('data-skill-chip');
+        if (!tok) return;
+        activeToken = activeToken === tok ? null : tok;
+        StudioAudio.playDetentClick();
+        syncSkillsUi();
+      });
+    });
+
+    clearBtn?.addEventListener('click', () => {
+      activeDomain = 'all';
+      activeToken = null;
+      StudioAudio.playToggleClick();
+      syncSkillsUi();
+    });
+
+    // Subtle pointer radial spotlight across skill domain cards
+    skillCols.forEach((col) => {
+      col.addEventListener('pointermove', (e: PointerEvent) => {
+        const rect = col.getBoundingClientRect();
+        col.style.setProperty('--sk-mx', `${(((e.clientX - rect.left) / Math.max(1, rect.width)) * 100).toFixed(1)}%`);
+        col.style.setProperty('--sk-my', `${(((e.clientY - rect.top) / Math.max(1, rect.height)) * 100).toFixed(1)}%`);
+      });
+    });
   }
 
   const credGrid = document.getElementById('cred-grid');

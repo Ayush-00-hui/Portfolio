@@ -738,8 +738,35 @@
           </div>
 
           <div class="skills-band">
-            <span class="sec-kicker">TECHNICAL CAPABILITIES</span>
-            <h3 class="skills-heading">Stack &amp; Applied Systems</h3>
+            <div class="skills-band-head">
+              <div>
+                <span class="sec-kicker">TECHNICAL CAPABILITIES</span>
+                <h3 class="skills-heading">Stack &amp; Applied Systems</h3>
+              </div>
+              <div class="skills-head-meta">
+                <span class="skills-count-label" id="skills-count-label">06 DOMAINS // 34 TOOLS</span>
+                <button type="button" class="pill-btn" id="skills-clear-btn" hidden>Reset</button>
+              </div>
+            </div>
+
+            <div class="skills-domain-tabs" id="skills-domain-tabs" role="tablist" aria-label="Filter capability domains">
+              <button type="button" class="pill-btn is-active" data-skill-domain="all" aria-pressed="true">All Stack</button>
+              <button type="button" class="pill-btn" data-skill-domain="0" aria-pressed="false">Languages</button>
+              <button type="button" class="pill-btn" data-skill-domain="1" aria-pressed="false">AI &amp; ML</button>
+              <button type="button" class="pill-btn" data-skill-domain="2" aria-pressed="false">Backend &amp; Apps</button>
+              <button type="button" class="pill-btn" data-skill-domain="3" aria-pressed="false">Spatial &amp; 3D</button>
+              <button type="button" class="pill-btn" data-skill-domain="4" aria-pressed="false">DevOps &amp; Cloud</button>
+              <button type="button" class="pill-btn" data-skill-domain="5" aria-pressed="false">Databases</button>
+            </div>
+
+            <div class="skills-provenance-dock" id="skills-provenance-dock" hidden aria-live="polite">
+              <div class="skills-prov-copy">
+                <span class="sec-kicker amber" id="skills-prov-kicker">PROVENANCE // TOOL</span>
+                <p class="skills-prov-text" id="skills-prov-text"></p>
+              </div>
+              <a href="#selected-work" class="pill-btn skills-prov-link" id="skills-prov-link">Inspect Project →</a>
+            </div>
+
             <div class="skills-grid" id="skills-grid"></div>
           </div>
         </div>
