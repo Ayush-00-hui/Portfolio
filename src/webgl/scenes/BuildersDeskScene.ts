@@ -103,6 +103,7 @@ export const DESK_INSPECT_SPECS: Record<DeskInspectTarget, InspectObjectSpec> = 
 
 export interface BuildersDeskOptions {
   reducedMotion?: boolean;
+  deferAssets?: boolean;
   onSelectProject?: (chapter: WorkChapterId) => void;
   onPromptExternalLink?: (url: string) => void;
   onOpenResume?: () => void;
@@ -212,14 +213,16 @@ export class BuildersDeskScene implements SectionViewportScene {
   private readonly padButtons: Array<{ mesh: THREE.Mesh; baseZ: number; mat: THREE.MeshBasicMaterial; phase: number }> = [];
   private gyroSpinBoost = 0;
   private rgbBurstTimer = 0;
-  private screenGlowLight!: THREE.PointLight;
-  private mouseRgbLight!: THREE.PointLight;
-  private purpleVibeLight!: THREE.PointLight;
-  private purpleRimLight!: THREE.PointLight;
+  private fxGlowLight!: THREE.PointLight;
   private hemiLight!: THREE.HemisphereLight;
   private warmKeyLight!: THREE.DirectionalLight;
   private coolRimLight!: THREE.DirectionalLight;
   private lampPoolLight!: THREE.PointLight;
+  private assetsStarted = false;
+  private rendererRef: THREE.WebGLRenderer | null = null;
+  private lastMonitorKey = '';
+  private lastLaptopIdleKey = '';
+  private shadowFightBgCanvas: HTMLCanvasElement | null = null;
   private lampBulbMat: THREE.MeshStandardMaterial | null = null;
   private lampSwitchObj: THREE.Object3D | null = null;
   private readonly lampMeshes: THREE.Object3D[] = [];
@@ -327,22 +330,24 @@ export class BuildersDeskScene implements SectionViewportScene {
     this.preloadSlideScreenshots();
 
     this.screenCanvas = document.createElement('canvas');
-    this.screenCanvas.width = 1280;
-    this.screenCanvas.height = 540;
+    this.screenCanvas.width = 960;
+    this.screenCanvas.height = 405;
     this.screenCtx = this.screenCanvas.getContext('2d');
+    this.screenCtx?.scale(0.75, 0.75);
     this.screenTex = this.tracker.trackTexture(new THREE.CanvasTexture(this.screenCanvas));
     this.screenTex.flipY = false;
     this.screenTex.colorSpace = THREE.SRGBColorSpace;
-    this.screenTex.anisotropy = 8;
+    this.screenTex.anisotropy = 2;
 
     this.laptopCanvas = document.createElement('canvas');
-    this.laptopCanvas.width = 640;
-    this.laptopCanvas.height = 400;
+    this.laptopCanvas.width = 480;
+    this.laptopCanvas.height = 300;
     this.laptopCtx = this.laptopCanvas.getContext('2d');
+    this.laptopCtx?.scale(0.75, 0.75);
     this.laptopTex = this.tracker.trackTexture(new THREE.CanvasTexture(this.laptopCanvas));
     this.laptopTex.flipY = false;
     this.laptopTex.colorSpace = THREE.SRGBColorSpace;
-    this.laptopTex.anisotropy = 8;
+    this.laptopTex.anisotropy = 2;
 
     this.robotOledCanvas = document.createElement('canvas');
     this.robotOledCanvas.width = 256;
@@ -357,7 +362,9 @@ export class BuildersDeskScene implements SectionViewportScene {
     this.setupLighting();
     this.buildMiniBurstInstanced();
     this.buildCoffeeSteamInstanced();
-    this.loadAssets();
+    if (!options.deferAssets) {
+      this.ensureAssetsLoaded();
+    }
 
     this.drawMonitorScreen(0, 0);
     this.drawLaptopScreen(0);
@@ -366,12 +373,19 @@ export class BuildersDeskScene implements SectionViewportScene {
   }
 
   public init(ctx: ViewportContext): void {
+    this.rendererRef = ctx.renderer;
     this.reducedMotion = ctx.reducedMotion;
     if (ctx.envTexture) {
       this.scene.environment = ctx.envTexture;
       this.scene.environmentIntensity = 0.55;
     }
     this.applyCameraPose(0);
+  }
+
+  public ensureAssetsLoaded(): void {
+    if (this.assetsStarted || this.disposed) return;
+    this.assetsStarted = true;
+    this.loadAssets();
   }
 
   public resize(_width: number, _height: number, _dpr: number, aspect: number): void {
@@ -811,50 +825,37 @@ export class BuildersDeskScene implements SectionViewportScene {
   }
 
   private setupLighting(): void {
-    this.hemiLight = new THREE.HemisphereLight(0xedeae2, 0x16181f, 0.88);
+    this.hemiLight = new THREE.HemisphereLight(0xedeae2, 0x16181f, 0.92);
     this.warmKeyLight = new THREE.DirectionalLight(0xffe9ca, 1.45);
     this.warmKeyLight.position.set(1.4, 4.4, 2.5);
     this.warmKeyLight.castShadow = true;
-    this.warmKeyLight.shadow.mapSize.set(1024, 1024);
+    this.warmKeyLight.shadow.mapSize.set(512, 512);
     this.warmKeyLight.shadow.camera.near = 0.5;
-    this.warmKeyLight.shadow.camera.far = 12;
-    this.warmKeyLight.shadow.camera.left = -2.4;
-    this.warmKeyLight.shadow.camera.right = 2.4;
-    this.warmKeyLight.shadow.camera.top = 2.4;
-    this.warmKeyLight.shadow.camera.bottom = -2.0;
-    this.warmKeyLight.shadow.bias = -0.0004;
-    this.warmKeyLight.shadow.normalBias = 0.018;
+    this.warmKeyLight.shadow.camera.far = 11;
+    this.warmKeyLight.shadow.camera.left = -2.3;
+    this.warmKeyLight.shadow.camera.right = 2.3;
+    this.warmKeyLight.shadow.camera.top = 2.2;
+    this.warmKeyLight.shadow.camera.bottom = -1.8;
+    this.warmKeyLight.shadow.bias = -0.0005;
+    this.warmKeyLight.shadow.normalBias = 0.02;
 
-    this.coolRimLight = new THREE.DirectionalLight(0xc2d8f2, 0.76);
+    this.coolRimLight = new THREE.DirectionalLight(0xc2d8f2, 0.85);
     this.coolRimLight.position.set(3.4, 2.2, -2.8);
 
     // Warm industrial desk lamp pool over left desk corner, notebook & mug
     this.lampPoolLight = new THREE.PointLight(0xffcb84, 1.85, 3.8, 1.6);
     this.lampPoolLight.position.set(-1.32, 0.68, 0.04);
 
-    // Dynamic RGB glow casting real reflection onto mouse mat & stealth paddles
-    this.mouseRgbLight = new THREE.PointLight(0x22d3ee, 0.95, 1.45, 1.8);
-    this.mouseRgbLight.position.set(0.50, 0.12, 0.26);
-
-    // Soft ultrawide display bounce onto mechanical keyboard & obsidian deck
-    this.screenGlowLight = new THREE.PointLight(0x4ade80, 0.52, 3.0, 1.6);
-    this.screenGlowLight.position.set(-0.18, 0.72, -0.22);
-
-    // Cohesive purple gaming wash engaged when the bottom-right switch flips ON
-    this.purpleVibeLight = new THREE.PointLight(0xa855f7, 0, 5.6, 1.5);
-    this.purpleVibeLight.position.set(-0.15, 1.38, 0.48);
-    this.purpleRimLight = new THREE.PointLight(0x9333ea, 0, 5.2, 1.5);
-    this.purpleRimLight.position.set(0.35, 0.62, -0.98);
+    // Unified dynamic workspace light (handles RGB glow, screen bounce & purple gaming wash cleanly)
+    this.fxGlowLight = new THREE.PointLight(0x4ade80, 0.82, 4.8, 1.5);
+    this.fxGlowLight.position.set(0.08, 0.86, 0.14);
 
     this.scene.add(
       this.hemiLight,
       this.warmKeyLight,
       this.coolRimLight,
       this.lampPoolLight,
-      this.mouseRgbLight,
-      this.screenGlowLight,
-      this.purpleVibeLight,
-      this.purpleRimLight
+      this.fxGlowLight
     );
   }
 
@@ -944,7 +945,16 @@ export class BuildersDeskScene implements SectionViewportScene {
           n.includes('chargingpad') ||
           n.includes('plinth') ||
           n.includes('coffeecoaster');
-        obj.castShadow = !n.includes('deskmat') && !n.includes('window') && !n.includes('rgb');
+        const isPrimarySilhouette =
+          n.includes('monitorchassis') ||
+          n.includes('monitorarm') ||
+          n.includes('laptopbase') ||
+          n.includes('laptoplid') ||
+          n.includes('workstationpc') ||
+          n.includes('headphonecup') ||
+          n.includes('headphoneband') ||
+          n.includes('lampshade');
+        obj.castShadow = isPrimarySilhouette;
         obj.receiveShadow = isFlatSurface;
 
         if (n.startsWith('lamp')) {
@@ -997,7 +1007,7 @@ export class BuildersDeskScene implements SectionViewportScene {
         for (const m of mats) {
           if (m instanceof THREE.MeshStandardMaterial) {
             if (m.map) {
-              m.map.anisotropy = 8;
+              m.map.anisotropy = 2;
               m.map.needsUpdate = true;
             }
             if (m.name.includes('KeyboardRGB')) {
@@ -1057,6 +1067,7 @@ export class BuildersDeskScene implements SectionViewportScene {
       this.tracker.trackObject(gltf.scene);
       this.deskHolder.add(gltf.scene);
       this.recomputeBoundsAndFit();
+      void this.rendererRef?.compileAsync?.(this.scene, this.camera);
     });
 
     // 2. Miniature Companion Robot on futuristic magnetic dock pad (+ handheld mini Gamepad for Arcade mode!)
@@ -1596,15 +1607,18 @@ export class BuildersDeskScene implements SectionViewportScene {
     ctx.restore();
   }
 
-  private drawArcadeGameOnMonitor(t: number, activeSlide: ProjectSlide): void {
-    const ctx = this.screenCtx;
-    if (!ctx) return;
-
+  private getShadowFightBg(): HTMLCanvasElement {
+    if (this.shadowFightBgCanvas) return this.shadowFightBgCanvas;
     const W = 1280;
     const H = 540;
     const floorY = 442;
+    const bg = document.createElement('canvas');
+    bg.width = 960;
+    bg.height = 405;
+    const ctx = bg.getContext('2d');
+    if (!ctx) return bg;
+    ctx.scale(0.75, 0.75);
 
-    // 1. Twilight Shadow Fight Sky Backdrop
     const sky = ctx.createLinearGradient(0, 0, 0, floorY);
     sky.addColorStop(0, '#07080C');
     sky.addColorStop(0.45, '#1B1118');
@@ -1613,7 +1627,6 @@ export class BuildersDeskScene implements SectionViewportScene {
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, W, floorY);
 
-    // Giant Glowing Twilight Sun Disc
     const sunGrad = ctx.createRadialGradient(W * 0.5, 295, 18, W * 0.5, 295, 210);
     sunGrad.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
     sunGrad.addColorStop(0.35, 'rgba(245, 158, 11, 0.58)');
@@ -1624,20 +1637,18 @@ export class BuildersDeskScene implements SectionViewportScene {
     ctx.arc(W * 0.5, 295, 210, 0, Math.PI * 2);
     ctx.fill();
 
-    // Distant Dojo Pagoda & Bamboo Silhouettes
     ctx.fillStyle = 'rgba(10, 11, 16, 0.72)';
     ctx.fillRect(90, 270, 14, floorY - 270);
     ctx.fillRect(140, 230, 10, floorY - 230);
     ctx.fillRect(W - 140, 240, 12, floorY - 240);
     ctx.fillRect(W - 95, 280, 10, floorY - 280);
-    // Torii Arch Silhouette centered on horizon
+
     ctx.fillStyle = 'rgba(8, 9, 13, 0.82)';
     ctx.fillRect(W * 0.5 - 170, 228, 340, 18);
     ctx.fillRect(W * 0.5 - 140, 260, 280, 12);
     ctx.fillRect(W * 0.5 - 118, 228, 22, floorY - 228);
     ctx.fillRect(W * 0.5 + 96, 228, 22, floorY - 228);
 
-    // Obsidian Reflective Dojo Floor
     const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
     floorGrad.addColorStop(0, '#1C110E');
     floorGrad.addColorStop(1, '#060709');
@@ -1645,6 +1656,21 @@ export class BuildersDeskScene implements SectionViewportScene {
     ctx.fillRect(0, floorY, W, H - floorY);
     ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
     ctx.fillRect(0, floorY, W, 2);
+
+    this.shadowFightBgCanvas = bg;
+    return bg;
+  }
+
+  private drawArcadeGameOnMonitor(t: number, activeSlide: ProjectSlide): void {
+    const ctx = this.screenCtx;
+    if (!ctx) return;
+
+    const W = 1280;
+    const H = 540;
+    const floorY = 442;
+
+    // 1. Cached Twilight Shadow Fight Dojo Backdrop (zero per-frame gradient allocations)
+    ctx.drawImage(this.getShadowFightBg(), 0, 0, W, H);
 
     // 2. Combat Choreography Loop (4.0s cinematic martial-arts exchange)
     const cycle = t % 4.0;
@@ -2261,10 +2287,6 @@ export class BuildersDeskScene implements SectionViewportScene {
         this.mouseRgbMat.emissive.setHSL(hueMouse, 0.92, 0.55);
         this.mouseRgbMat.emissiveIntensity = 1.65 + Math.sin(this.localElapsed * (this.isGameMode ? 4.8 : 2.1)) * 0.28 + boost;
       }
-      if (this.mouseRgbLight) {
-        this.mouseRgbLight.color.setHSL(hueMouse, 0.90, 0.58);
-        this.mouseRgbLight.intensity = 0.85 + boost * 0.85 + Math.sin(this.localElapsed * 3.2) * 0.18;
-      }
     }
 
     if (this.keycapEntries.length > 0 && !reducedMotion) {
@@ -2287,12 +2309,12 @@ export class BuildersDeskScene implements SectionViewportScene {
     if (this.lampSwitchObj) {
       this.lampSwitchObj.rotation.y = (1 - this.lampBlend) * Math.PI * 0.75;
     }
-    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.16, 0.55, this.lampBlend) + gEase * 0.12;
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.16, 0.55, this.lampBlend) + gEase * 0.14;
     if (this.hemiLight && this.warmKeyLight && this.lampPoolLight && this.coolRimLight) {
-      this.hemiLight.intensity = THREE.MathUtils.lerp(0.24, 0.88, this.lampBlend) + gEase * 0.18;
+      this.hemiLight.intensity = THREE.MathUtils.lerp(0.24, 0.92, this.lampBlend) + gEase * 0.22;
       this.hemiLight.color.setRGB(
         THREE.MathUtils.lerp(0.929, 0.76, gEase),
-        THREE.MathUtils.lerp(0.918, 0.54, gEase),
+        THREE.MathUtils.lerp(0.918, 0.52, gEase),
         THREE.MathUtils.lerp(0.886, 0.98, gEase)
       );
       this.warmKeyLight.intensity = THREE.MathUtils.lerp(0.28, 1.45, this.lampBlend) * THREE.MathUtils.lerp(1.0, 0.52, gEase);
@@ -2301,31 +2323,27 @@ export class BuildersDeskScene implements SectionViewportScene {
         THREE.MathUtils.lerp(0.84, 0.914, this.lampBlend),
         THREE.MathUtils.lerp(0.98, 0.784, this.lampBlend)
       );
-      this.coolRimLight.intensity = THREE.MathUtils.lerp(0.45, 0.76, this.lampBlend) + gEase * 0.95;
+      this.coolRimLight.intensity = THREE.MathUtils.lerp(0.45, 0.82, this.lampBlend) + gEase * 1.45;
       this.coolRimLight.color.setRGB(
-        THREE.MathUtils.lerp(0.76, 0.72, gEase),
-        THREE.MathUtils.lerp(0.85, 0.42, gEase),
-        THREE.MathUtils.lerp(0.95, 0.98, gEase)
+        THREE.MathUtils.lerp(0.76, 0.74, gEase),
+        THREE.MathUtils.lerp(0.85, 0.36, gEase),
+        THREE.MathUtils.lerp(0.95, 1.0, gEase)
       );
-      // True 0% cutoff when lamp is turned OFF
-      this.lampPoolLight.intensity = 1.95 * this.lampBlend * THREE.MathUtils.lerp(1.0, 0.45, gEase);
+      // True 0% cutoff when lamp is turned OFF (also disable light shader branch when fully off)
+      const lampInt = 1.95 * this.lampBlend * THREE.MathUtils.lerp(1.0, 0.45, gEase);
+      this.lampPoolLight.intensity = lampInt;
+      this.lampPoolLight.visible = lampInt > 0.01;
       if (this.lampBulbMat) {
         this.lampBulbMat.emissiveIntensity = 2.8 * this.lampBlend;
         this.lampBulbMat.color.setScalar(0.18 + 0.82 * this.lampBlend);
       }
     }
 
-    if (this.purpleVibeLight && this.purpleRimLight) {
-      const vibePulse = reducedMotion ? 1 : 1 + Math.sin(this.localElapsed * 3.1) * 0.14;
-      this.purpleVibeLight.intensity = 2.15 * gEase * vibePulse;
-      this.purpleRimLight.intensity = 1.85 * gEase * (reducedMotion ? 1 : 1 + Math.cos(this.localElapsed * 2.5) * 0.12);
-    }
-
-    if (this.screenGlowLight) {
+    if (this.fxGlowLight) {
       this.hpTmpCol.setHex(slide.accentColor).lerp(new THREE.Color(0xa855f7), gEase);
-      this.screenGlowLight.color.copy(this.hpTmpCol);
-      this.screenGlowLight.intensity =
-        THREE.MathUtils.lerp(0.42, 1.25, gEase) + Math.sin(this.localElapsed * (this.isGameMode ? 3.2 : 1.1)) * 0.08;
+      this.fxGlowLight.color.copy(this.hpTmpCol);
+      const pulse = reducedMotion ? 1 : 1 + Math.sin(this.localElapsed * (this.isGameMode ? 3.2 : 1.3)) * 0.12;
+      this.fxGlowLight.intensity = THREE.MathUtils.lerp(0.78, 2.35, gEase) * pulse;
     }
 
     // Restrained procedural coffee steam wisps above stoneware mug (-1.68, y, 0.26)
@@ -2351,13 +2369,30 @@ export class BuildersDeskScene implements SectionViewportScene {
       }
     }
 
-    // Monitor, Game Mode Arcade & Laptop screen refresh (~15Hz while active)
-    const nowBucket = Math.floor(this.localElapsed * 15);
-    if (nowBucket !== this.lastScreenDraw) {
-      this.lastScreenDraw = nowBucket;
-      this.drawMonitorScreen(this.slideTimer / this.slideDuration, this.localElapsed);
+    // Smart dirty screen refreshes: 18Hz only during animated Game Mode or active fade; ~4Hz idle bar; 0Hz static laptop!
+    const isGameVis = this.isGameMode || this.gameModeBlend > 0.02;
+    const slideProg = this.slideTimer / this.slideDuration;
+    const isFading = slideProg > 0.88;
+    const monRate = isGameVis ? 18 : isFading ? 16 : this.terminalActive ? 3 : 4;
+    const monBucket = Math.floor(this.localElapsed * monRate);
+    const monKey = `${monBucket}_${this.slideIndex}_${this.terminalActive}_${this.isGameMode}_${this.isMonitorHovered}`;
+    if (this.lastScreenDraw < 0 || monKey !== this.lastMonitorKey) {
+      this.lastMonitorKey = monKey;
+      this.drawMonitorScreen(slideProg, this.localElapsed);
+    }
+
+    if (isGameVis) {
+      const lapBucket = Math.floor(this.localElapsed * 16);
+      const lapKey = `game_${lapBucket}`;
+      if (lapKey !== this.lastLaptopIdleKey || this.lastScreenDraw < 0) {
+        this.lastLaptopIdleKey = lapKey;
+        this.drawLaptopScreen(this.localElapsed);
+      }
+    } else if (this.lastLaptopIdleKey !== 'github_static' || this.lastScreenDraw < 0) {
+      this.lastLaptopIdleKey = 'github_static';
       this.drawLaptopScreen(this.localElapsed);
     }
+    this.lastScreenDraw = monBucket;
 
     // Mini Robot hops to gaming position, faces Ultrawide Monitor with serious OLED eyes & mashes gamepad!
     if (this.miniRobotRoot.children.length > 0) {
@@ -2450,12 +2485,11 @@ export class BuildersDeskScene implements SectionViewportScene {
         }
       } else if (this.miniRobotRoot.children.length > 0) {
         const hpFlight = THREE.MathUtils.smoothstep(this.gameModeBlend, 0.05, 0.88);
-        this.miniRobotRoot.updateMatrixWorld();
-        this.deskHolder.updateMatrixWorld();
-
-        this.hpTargetPos.set(0, 0.88, 0.01);
-        this.miniRobotRoot.localToWorld(this.hpTargetPos);
-        this.deskHolder.worldToLocal(this.hpTargetPos);
+        this.hpTargetPos
+          .set(0, 0.88, 0.01)
+          .multiply(this.miniRobotRoot.scale)
+          .applyQuaternion(this.miniRobotRoot.quaternion)
+          .add(this.miniRobotRoot.position);
 
         this.headphoneGroup.position.lerpVectors(this.hpRestPos, this.hpTargetPos, hpFlight);
         if (!reducedMotion) {

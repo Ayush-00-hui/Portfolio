@@ -292,6 +292,31 @@ export class CreeperHero implements SectionViewportScene {
       this.scene.environment = ctx.envTexture;
       this.scene.environmentIntensity = 0.35;
     }
+    this.prewarmShaders();
+  }
+
+  private prewarmShaders(): void {
+    if (!this.renderer || this.hasCleanedUpCinematic) return;
+    if (!this.dissolveRT) {
+      const rtW = Math.min(960, Math.max(320, Math.round(this.viewportWidth * 0.75)));
+      const rtH = Math.min(540, Math.max(240, Math.round(this.viewportHeight * 0.75)));
+      this.dissolveRT = new THREE.WebGLRenderTarget(rtW, rtH, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat,
+        type: THREE.UnsignedByteType,
+      });
+    }
+    if (this.dissolveQuad && this.dissolveUniforms) {
+      this.dissolveUniforms.tWorld.value = this.dissolveRT.texture;
+      const prevVis = this.dissolveQuad.visible;
+      this.dissolveQuad.visible = true;
+      void this.renderer.compileAsync(this.scene, this.camera).finally(() => {
+        if (!this.hasCleanedUpCinematic && this.dissolveQuad) {
+          this.dissolveQuad.visible = prevVis;
+        }
+      });
+    }
   }
 
   public setActive(_active: boolean): void {
@@ -733,8 +758,8 @@ export class CreeperHero implements SectionViewportScene {
     addInstancedLayer(mats.grassMats, grassBlocks, false, true);
     addInstancedLayer(mats.dirtMat, dirtBlocks, false, true);
     addInstancedLayer(mats.stoneMat, stoneBlocks, false, true);
-    addInstancedLayer(mats.oakBarkMat, barkBlocks, true, true);
-    addInstancedLayer(mats.oakLeafMat, leafBlocks, true, true);
+    addInstancedLayer(mats.oakBarkMat, barkBlocks, false, true);
+    addInstancedLayer(mats.oakLeafMat, leafBlocks, false, true);
 
     // Pixel Flowers (Red poppies & yellow dandelions) + Voxel tall grass tufts
     this.buildFlowersAndFoliage(B, heightAt);
@@ -1028,14 +1053,17 @@ export class CreeperHero implements SectionViewportScene {
     }
     this.snapshotCaptured = true;
 
-    const rtW = Math.min(1280, Math.max(320, Math.round(this.viewportWidth)));
-    const rtH = Math.min(720, Math.max(240, Math.round(this.viewportHeight)));
-    this.dissolveRT = new THREE.WebGLRenderTarget(rtW, rtH, {
-      minFilter: THREE.LinearFilter,
-      magFilter: THREE.LinearFilter,
-      format: THREE.RGBAFormat,
-      type: THREE.UnsignedByteType,
-    });
+    const rtW = Math.min(960, Math.max(320, Math.round(this.viewportWidth * 0.75)));
+    const rtH = Math.min(540, Math.max(240, Math.round(this.viewportHeight * 0.75)));
+    if (!this.dissolveRT || this.dissolveRT.width !== rtW || this.dissolveRT.height !== rtH) {
+      this.dissolveRT?.dispose();
+      this.dissolveRT = new THREE.WebGLRenderTarget(rtW, rtH, {
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter,
+        format: THREE.RGBAFormat,
+        type: THREE.UnsignedByteType,
+      });
+    }
 
     const prevTarget = this.renderer.getRenderTarget();
     const prevAutoClear = this.renderer.autoClear;

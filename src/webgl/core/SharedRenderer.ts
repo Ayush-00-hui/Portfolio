@@ -82,7 +82,7 @@ export class SharedRenderer {
     this.renderer.toneMappingExposure = 1.06;
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.localClippingEnabled = true;
     this.renderer.autoClear = false;
 
@@ -138,7 +138,7 @@ export class SharedRenderer {
     if (quality === 'ultra' || quality === 'high') {
       this.adaptiveScale = 1.0;
       this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.shadowMap.type = THREE.PCFShadowMap;
     } else if (quality === 'medium') {
       this.adaptiveScale = 0.9;
       this.renderer.shadowMap.enabled = true;
@@ -148,7 +148,7 @@ export class SharedRenderer {
       this.renderer.shadowMap.enabled = false;
     } else {
       this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.shadowMap.type = THREE.PCFShadowMap;
     }
     this.syncRendererSize();
   }
@@ -170,12 +170,12 @@ export class SharedRenderer {
       this.graphicsQuality === 'low'
         ? 1.0
         : this.graphicsQuality === 'medium'
-          ? 1.35
+          ? 1.25
           : this.graphicsQuality === 'ultra'
-            ? (this.isMobile ? 1.75 : 2.25)
+            ? (this.isMobile ? 1.65 : 2.0)
             : this.isMobile
-              ? 1.5
-              : 2.0;
+              ? 1.25
+              : 1.5;
     const scaledMax = Math.max(0.75, baseMaxDpr * this.adaptiveScale);
     this.viewportRegistry.setMaxDpr(scaledMax);
     const dpr = this.viewportRegistry.getDpr();
@@ -275,12 +275,12 @@ export class SharedRenderer {
     this.emaRenderMs = this.emaRenderMs * 0.9 + Math.min(60, renderMs) * 0.1;
     if (this.graphicsQuality !== 'auto') return;
 
-    const cooldownReady = now - this.lastQualityShiftAt >= 1800;
+    const cooldownReady = now - this.lastQualityShiftAt >= 750;
     if (renderMs > 18) {
       this.slowFrameCount++;
       this.fastFrameCount = 0;
-      if (cooldownReady && this.slowFrameCount >= 24 && this.adaptiveScale > 0.7) {
-        this.adaptiveScale = Math.max(0.7, Number((this.adaptiveScale - 0.15).toFixed(2)));
+      if (cooldownReady && this.slowFrameCount >= 8 && this.adaptiveScale > 0.65) {
+        this.adaptiveScale = Math.max(0.65, Number((this.adaptiveScale - 0.15).toFixed(2)));
         this.slowFrameCount = 0;
         this.lastQualityShiftAt = now;
         this.syncRendererSize();
@@ -288,7 +288,7 @@ export class SharedRenderer {
     } else if (renderMs < 8.5) {
       this.fastFrameCount++;
       this.slowFrameCount = 0;
-      if (cooldownReady && this.fastFrameCount >= 160 && this.adaptiveScale < 1.0) {
+      if (cooldownReady && this.fastFrameCount >= 180 && this.adaptiveScale < 1.0) {
         this.adaptiveScale = Math.min(1.0, Number((this.adaptiveScale + 0.15).toFixed(2)));
         this.fastFrameCount = 0;
         this.lastQualityShiftAt = now;

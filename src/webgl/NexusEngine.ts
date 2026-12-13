@@ -157,8 +157,10 @@ export class NexusEngine {
       onIntroComplete: callbacks.onIntroComplete,
     });
 
+    const introCompleted = this.creeper.intro.isComplete();
     this.buildersDesk = new BuildersDeskScene({
       reducedMotion: this.reducedMotion,
+      deferAssets: !introCompleted,
       onSelectProject: callbacks.onDeskSelectProject,
       onPromptExternalLink: callbacks.onDeskPromptGithub,
       onOpenResume: callbacks.onOpenResume,
@@ -179,6 +181,9 @@ export class NexusEngine {
     }
 
     this.creeper.intro.subscribe((snap) => {
+      if (snap.subPhase === 'encounter' || snap.state === 'BLAST' || snap.state === 'REVEAL' || snap.state === 'COMPLETE') {
+        this.buildersDesk.ensureAssetsLoaded();
+      }
       if (snap.state === 'REVEAL') {
         delete document.body.dataset.cursor;
         this.buildersDesk.setRevealProgress(snap.revealProgress ?? snap.stateProgress);
@@ -186,12 +191,17 @@ export class NexusEngine {
         delete document.body.dataset.cursor;
         this.buildersDesk.setRevealProgress(1);
         this.sceneManager.syncSceneActiveStates();
+        if (!this.prefetchObserver) {
+          this.setupNearViewportPrefetch();
+        }
       }
     });
 
     this.registerDomViewports();
     this.bindEvents();
-    this.setupNearViewportPrefetch();
+    if (introCompleted) {
+      this.setupNearViewportPrefetch();
+    }
     this.sharedRenderer.start();
 
     // Hydrate immediately if landing directly on a project or vault hash
@@ -244,7 +254,7 @@ export class NexusEngine {
           this.prefetchObserver?.unobserve(entry.target);
         }
       },
-      { rootMargin: '180px 0px' }
+      { rootMargin: '-10px 0px' }
     );
 
     targets.forEach((el) => this.prefetchObserver?.observe(el));
