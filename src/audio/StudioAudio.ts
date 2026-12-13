@@ -173,6 +173,72 @@ class StudioAudioEngine {
     osc.start(now);
     osc.stop(now + 0.125);
   }
+
+  /** Mechanical toggle switch throw (~34ms). */
+  public playSwitchThrow(): void {
+    if (!this.canTrigger(45)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(480, now);
+    osc.frequency.exponentialRampToValueAtTime(160, now + 0.032);
+
+    gain.gain.setValueAtTime(0.035, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.038);
+  }
+
+  /** Subtle brass rotary detent tick (~26ms). */
+  public playDialDetent(): void {
+    if (!this.canTrigger(35)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(760, now);
+    osc.frequency.exponentialRampToValueAtTime(340, now + 0.022);
+
+    gain.gain.setValueAtTime(0.024, now);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now);
+    osc.stop(now + 0.03);
+  }
+
+  /** Restrained transmission capsule confirmation tone (~135ms). */
+  public playTerminalChime(): void {
+    if (!this.canTrigger(120)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    [587.33, 880].forEach((freq, i) => {
+      const start = now + i * 0.055;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.026, start);
+      gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.095);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.1);
+    });
+  }
 }
 
 export const StudioAudio = new StudioAudioEngine();

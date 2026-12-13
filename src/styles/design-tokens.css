@@ -140,9 +140,9 @@ body.webgl-fallback .section-hero {
   margin: auto;
   flex: 1;
   display: grid;
-  grid-template-columns: minmax(0, 0.98fr) minmax(0, 1.02fr);
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.22fr);
   align-items: center;
-  gap: clamp(24px, 4vw, 56px);
+  gap: clamp(20px, 3vw, 42px);
 }
 
 /* Left Column: Editorial Typography (Staggered post-blast reveal cascade) */
@@ -371,7 +371,7 @@ body.plain-view .hero-artwork-shell {
 .hero-artwork-viewport {
   position: relative;
   width: 100%;
-  height: clamp(350px, 58vh, 570px);
+  height: clamp(440px, 68vh, 660px);
   border: none;
   background: radial-gradient(circle at 52% 54%, rgba(181, 155, 117, 0.05) 0%, transparent 72%);
   overflow: hidden;

@@ -37,7 +37,7 @@ Built with **TypeScript**, **Three.js**, **GSAP**, **Blender**, and **Vite** —
 
 ### 1. Opening Cinematic & The Builder's Desk
 - **Creeper Encounter:** Fresh root visits play a wall-clock-timed WebGL sequence built around `creeper.glb` — approach, charge, instanced voxel fragments, and feathered dissolve into the hero (never replayed on internal navigation, instantly skippable via **Skip**, and bypassed cleanly on direct hash routes or reduced motion).
-- **The Builder's Desk:** Custom Blender workspace (`builders_desk.glb`) featuring a dual-character vignette (companion robot + Creeper figurine), backlit mechanical keyboard, articulated architect lamp, and a live 3D monitor cycling featured projects or switching into the read-only **Studio Terminal** (`help`, `whoami`, `projects`, `skills`, `resume`, `inspect`, `clear`). Clicking desk props smoothly orbits the camera to inspect individual objects.
+- **The Builder's Desk:** Custom Obsidian Carbon Blender workspace (`builders_desk.glb`) featuring a curved ultrawide monitor cycling featured projects or switching into the read-only **Studio Terminal** (`help`, `whoami`, `projects`, `skills`, `resume`, `inspect`, `clear`), an open studio laptop rendering Ayush's dark GitHub profile (`@Ayush-00-hui`) with a click-to-open confirmation prompt, RGB mechanical keyboard and mouse, articulated lamp with full-darkness toggle, dual-character figurine vignette, and a **bottom-right arcade toggle switch** that arms the Companion Robot with a mini gamepad and launches an animated **Shadow Fight // Cyber Dojo** silhouette duel on the ultrawide. Clicking desk props smoothly orbits the camera to inspect individual objects.
 
 <p align="center">
   <img src="docs/media/hero-desk.png" alt="The Builder's Desk interactive 3D hero at www.ayusharya.online" width="880" />
@@ -75,8 +75,8 @@ On desktop (`> 900px`), `WorkExhibitionController` choreographs vertical scroll 
 - **Command Palette (`Ctrl+K` / `Cmd+K`):** Instant search across sections, projects, skills, credentials, **Director Tour** guided exhibition, **Photo Mode** PNG capture, graphics presets (`Auto`, `Medium`, `High`, `Ultra`, `Low`), and opt-in Web Audio tactile cues (`StudioAudio`).
 - **2D Neural Playground (`neuralPlayground.ts`):** Lazy-loaded client-side binary MLP classifier training live on `XOR Quadrants`, `Two Clusters`, `Concentric Rings`, or custom points with real-time decision boundaries and loss curves.
 - **After Hours Lounge:** User-initiated shuffled YouTube Music embed (`PlaylistPlayer`) paired with animated headphone-wearing cats on a vinyl turntable (`CatVibeCanvas`) and a hidden 7-click Easter egg.
-- **Credentials & Achievements (`Beyond the code.`):** Six verified credential cards with **strict click-to-load** original assets (`CertificateViewer`, lazy-loaded only on click with zoom, pan, fullscreen, `Escape` close, and focus/scroll restoration; redacted display copies used where team identifiers appear).
-- **Contact CTA:** Closing availability panel with one-click email copy, résumé preview modal, social tiles, and torch-reactive dotted architectural canvas (`VoxelContactBg`).
+- **The Achievement Vault (`Beyond the code.`):** Six custom 3D trophies and plaques (`AchievementVaultScene` / `public/models/achievements/`) on drag-to-orbit inspection pedestals paired with **strict click-to-load** certificate viewing (`CertificateViewer`, lazy-loaded only on click with zoom, pan, fullscreen, `Escape` close, and focus/scroll restoration; redacted display copies used where team identifiers appear).
+- **The Final Transmission (`#contact`):** Interactive 3D desktop communication station (`FinalTransmissionScene` / `transmission_terminal.glb`) with mode switches (`Hire Me`, `Collaborate`, `Say Hello`), tactile Morse key, live screen telemetry, one-click email copy, vCard download, résumé modal, social tiles, and torch-reactive architectural canvas (`VoxelContactBg`).
 
 <p align="center">
   <img src="docs/media/credentials-gallery.png" alt="Credentials and Achievements click-to-load archive" width="49%" />
@@ -152,10 +152,10 @@ Pushes to `main` automatically deploy to **https://www.ayusharya.online** via Ve
 ├── vite.config.ts              # Multi-entry Vite build & manual chunk config
 ├── vercel.json                 # CSP, security/caching headers, certificate noindex & rewrites
 ├── public/
-│   ├── assets/                 # App snapshots & UI textures (.webp)
+|   ├── assets/                 # App snapshots & vault/terminal UI textures (.webp)
 │   ├── certificates/           # Public click-to-load credentials (.webp, lazy on interaction)
 │   ├── cursors/                # Crisp 32x32 45-deg Minecraft torch cursor frames (.png)
-│   ├── models/                 # Optimized Blender GLB scenes, props & characters
+│   ├── models/                 # Optimized Blender GLB scenes, props, terminal & achievement trophies
 │   └── favicon.svg / og-image.png / robots.txt / sitemap.xml
 ├── scripts/                    # Blender Python GLB pipelines, ML training & prerender-seo.mjs
 ├── src/
@@ -167,7 +167,8 @@ Pushes to `main` automatically deploy to **https://www.ayusharya.online** via Ve
 │   ├── styles/                 # Midnight Studio design tokens & responsive layouts
 │   ├── ui/                     # ObsidianSpatialField, CommandPalette, EmotionKnob, CertificateViewer,
 │   │                           # CatVibeCanvas, CursorParticles, RobotWarningOverlay, VoxelContactBg
-│   └── webgl/                  # SharedRenderer, ViewportRegistry, SceneManager, CameraFraming & 3D scenes
+│   └── webgl/                  # SharedRenderer, ViewportRegistry, SceneManager, CameraFraming, BuildersDeskScene,
+│                               # AchievementVaultScene, FinalTransmissionScene & project stage scenes
 └── tests/                      # Playwright E2E specs (desktop, mobile, accessibility, performance)
 ```
 

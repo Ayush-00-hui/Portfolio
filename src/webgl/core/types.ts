@@ -10,6 +10,7 @@ export type StageId =
   | 'robot'
   | 'after-hours'
   | 'experience'
+  | 'credentials'
   | 'contact';
 
 export type WorkChapterId = 'territory' | 'ulpin' | 'robot';

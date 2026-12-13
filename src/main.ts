@@ -26,6 +26,10 @@ import { VoxelContactBg } from './ui/VoxelContactBg';
 import {
   NexusEngine,
   type GraphicsQuality,
+  type TerminalHoverInfo,
+  type TerminalPhysicalAction,
+  type TransmissionMode,
+  type VaultHoverInfo,
 } from './webgl/NexusEngine';
 import type { StageId, WorkChapterId } from './webgl/core/types';
 import type { TerritoryViewMode } from './webgl/scenes/TerritoryRunnerScene';
@@ -112,27 +116,44 @@ function renderStaticContent(): void {
         c.trainingPeriod ? `<span>Training period: ${c.trainingPeriod}</span>` : '',
         `<span>${c.dateLabel ?? 'Issued'}: ${c.issuedAt}</span>`,
         c.expiresAt ? `<span>Valid until: ${c.expiresAt}</span>` : '',
-        c.redactedNotice ? `<span class="cred-redacted-note">${c.redactedNotice}</span>` : '',
       ]
         .filter(Boolean)
         .join('');
       return `
       <article class="cred-card${tierClass}" style="--stagger-i: ${idx};" data-cred-id="${c.id}">
-        <div class="cred-card-top">
-          <span class="cred-cat" data-cat="${c.category}">
-            <span class="cred-cat-icon">${CRED_ICONS[c.category]}</span>
-            <span>${c.categoryLabel}</span>
-          </span>
-          ${achievementBadge}
+        <div class="cred-portrait-wrap" aria-hidden="true">
+          <img
+            src="${c.portraitUrl}"
+            alt=""
+            class="cred-portrait-img"
+            loading="lazy"
+            decoding="async"
+            width="240"
+            height="240"
+          />
         </div>
-        <h3 class="cred-title">${c.title}</h3>
-        <div class="cred-org">${c.organization}</div>
-        <div class="cred-meta-list">${metaRows}</div>
-        <div class="cred-actions">
-          <button type="button" class="btn-solid sm cert-trigger-btn" data-view-cert="${c.id}">
-            <span>View Certificate</span>
-            <span class="cred-btn-arrow" aria-hidden="true">→</span>
-          </button>
+        <div class="cred-card-body">
+          <div class="cred-card-top">
+            <span class="cred-cat" data-cat="${c.category}">
+              <span class="cred-cat-index">${c.index}</span>
+              <span class="cred-cat-icon">${CRED_ICONS[c.category]}</span>
+              <span>${c.categoryLabel}</span>
+            </span>
+            ${achievementBadge}
+          </div>
+          <h3 class="cred-title">${c.title}</h3>
+          <div class="cred-org">${c.organization}</div>
+          <p class="cred-sculpture-note">${c.sculptureTitle}</p>
+          <div class="cred-meta-list">${metaRows}</div>
+          <div class="cred-actions">
+            <button type="button" class="pill-btn cred-focus-btn" data-focus-vault="${c.id}">
+              Inspect 3D
+            </button>
+            <button type="button" class="btn-solid sm cert-trigger-btn" data-view-cert="${c.id}">
+              <span>View Certificate</span>
+              <span class="cred-btn-arrow" aria-hidden="true">→</span>
+            </button>
+          </div>
         </div>
       </article>`;
     }).join('');
@@ -302,11 +323,33 @@ function init(): void {
           }
           nav?.scrollToSection(chapter, 'smooth');
         },
+        onDeskPromptGithub: (url) => {
+          const promptEl = document.getElementById('desk-github-prompt');
+          const openEl = document.getElementById('desk-github-open') as HTMLAnchorElement | null;
+          if (openEl) openEl.href = url;
+          if (promptEl) promptEl.hidden = false;
+        },
         onOpenResume: () => {
           document.getElementById('open-resume-btn')?.click();
         },
         onJumpToSection: (sectionId) => {
           nav?.scrollToSection(sectionId, 'smooth');
+        },
+        onVaultSelectionChange: (credId) => {
+          syncVaultSelectionUi(credId);
+        },
+        onVaultHoverChange: (hover: VaultHoverInfo | null) => {
+          updateVaultHoverUi(hover);
+        },
+        onTransmissionModeChange: (mode: TransmissionMode) => {
+          applyTransmissionMode(mode, true);
+          StudioAudio.playDialDetent();
+        },
+        onTransmissionAction: (action: TerminalPhysicalAction) => {
+          handlePhysicalTerminalAction(action);
+        },
+        onTransmissionHover: (hover: TerminalHoverInfo | null) => {
+          updateTransmissionHoverUi(hover);
         },
         onSceneHydrated: () => {
           exhibitionRef?.syncLazySceneHydration();
@@ -456,6 +499,113 @@ function init(): void {
   });
 
   let certViewerLoaded = false;
+  let activeVaultCredId: string | null = null;
+
+  const vaultHoverPill = document.getElementById('vault-hover-pill');
+  const vaultHoverKicker = document.getElementById('vault-hover-kicker');
+  const vaultHoverTitle = document.getElementById('vault-hover-title');
+  const vaultOverviewBtn = document.getElementById('vault-overview-btn');
+  const vaultPrevBtn = document.getElementById('vault-prev-btn');
+  const vaultNextBtn = document.getElementById('vault-next-btn');
+  const vaultStagePos = document.getElementById('vault-stage-pos');
+  const vaultCuratorDock = document.getElementById('vault-curator-dock');
+
+  const updateVaultHoverUi = (hover: VaultHoverInfo | null) => {
+    if (!vaultHoverPill) return;
+    if (!hover) {
+      vaultHoverPill.hidden = true;
+      return;
+    }
+    vaultHoverPill.style.setProperty('--vx', `${hover.xPct.toFixed(1)}%`);
+    vaultHoverPill.style.setProperty('--vy', `${hover.yPct.toFixed(1)}%`);
+    if (vaultHoverKicker) vaultHoverKicker.textContent = hover.shortLabel;
+    if (vaultHoverTitle) vaultHoverTitle.textContent = hover.title;
+    vaultHoverPill.hidden = false;
+  };
+
+  const renderVaultDock = (credId: string | null) => {
+    if (!vaultCuratorDock) return;
+    const target = credId ? CREDENTIALS.find((c) => c.id === credId) ?? CREDENTIALS[0] : CREDENTIALS[0];
+    const isFocused = Boolean(credId);
+    const meta = [
+      target.trainingPeriod ? target.trainingPeriod : null,
+      `${target.dateLabel ?? 'Issued'}: ${target.issuedAt}`,
+      target.expiresAt ? `Valid until: ${target.expiresAt}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    vaultCuratorDock.innerHTML = `
+      <div class="vault-dock-left">
+        <div class="vault-dock-eyebrow">
+          <span class="vault-dock-idx">${isFocused ? `EXHIBIT ${target.index} / 06` : `FEATURED EXHIBIT // ${target.index}`}</span>
+          <span class="cred-cat" data-cat="${target.category}">${target.categoryLabel}</span>
+          ${target.achievement ? `<span class="cred-achievement" data-accent="${target.accent}">${target.achievement}</span>` : ''}
+        </div>
+        <h3 class="vault-dock-title">${target.title}</h3>
+        <p class="vault-dock-meta">${target.organization} · ${meta}</p>
+        <p class="vault-dock-sculpture">${target.sculptureTitle} — ${target.sculptureCaption}</p>
+      </div>
+      <div class="vault-dock-actions">
+        ${
+          isFocused
+            ? `<button type="button" class="pill-btn" data-vault-overview="1">Return to Overview (Esc)</button>`
+            : `<button type="button" class="pill-btn" data-focus-vault="${target.id}">Inspect Featured Sculpture</button>`
+        }
+        <button type="button" class="btn-solid sm cert-trigger-btn" data-view-cert="${target.id}">
+          <span>View Certificate</span>
+          <span class="cred-btn-arrow" aria-hidden="true">→</span>
+        </button>
+      </div>
+    `;
+  };
+
+  const syncVaultSelectionUi = (credId: string | null) => {
+    activeVaultCredId = credId;
+    if (vaultOverviewBtn) {
+      const overviewActive = credId === null;
+      vaultOverviewBtn.classList.toggle('is-active', overviewActive);
+      vaultOverviewBtn.setAttribute('aria-pressed', overviewActive ? 'true' : 'false');
+    }
+    if (vaultStagePos) {
+      const found = credId ? CREDENTIALS.find((c) => c.id === credId) : null;
+      vaultStagePos.textContent = found ? `${found.index} / 06` : '01 – 06';
+    }
+    document.querySelectorAll<HTMLElement>('#cred-grid .cred-card').forEach((card) => {
+      const match = credId !== null && card.getAttribute('data-cred-id') === credId;
+      card.classList.toggle('is-vault-selected', match);
+    });
+    renderVaultDock(credId);
+  };
+
+  renderVaultDock(null);
+
+  const stepVault = (delta: number) => {
+    const curIdx = activeVaultCredId
+      ? CREDENTIALS.findIndex((c) => c.id === activeVaultCredId)
+      : -1;
+    const nextIdx =
+      curIdx < 0
+        ? (delta > 0 ? 0 : CREDENTIALS.length - 1)
+        : (curIdx + delta + CREDENTIALS.length) % CREDENTIALS.length;
+    engine?.selectVaultAchievement(CREDENTIALS[nextIdx].id);
+  };
+
+  vaultOverviewBtn?.addEventListener('click', () => {
+    engine?.selectVaultAchievement(null);
+  });
+  vaultPrevBtn?.addEventListener('click', () => stepVault(-1));
+  vaultNextBtn?.addEventListener('click', () => stepVault(1));
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const certOpen = Boolean(document.getElementById('cert-modal-backdrop')?.classList.contains('is-open'));
+    const studyOpen = Boolean(backdrop && !backdrop.hidden);
+    const paletteOpen = Boolean(document.getElementById('cmd-palette-backdrop')?.classList.contains('is-open'));
+    if (!certOpen && !studyOpen && !paletteOpen && activeVaultCredId) {
+      engine?.selectVaultAchievement(null);
+    }
+  });
 
   document.addEventListener('click', async (e) => {
     const target = e.target as HTMLElement;
@@ -463,6 +613,20 @@ function init(): void {
     const id = btn?.getAttribute('data-open-study') as CaseStudyId | null;
     if (id && CASE_STUDIES[id]) {
       nav?.openCaseStudy(id);
+      return;
+    }
+
+    const overviewBtn = target.closest<HTMLElement>('[data-vault-overview]');
+    if (overviewBtn) {
+      engine?.selectVaultAchievement(null);
+      return;
+    }
+
+    const focusBtn = target.closest<HTMLElement>('[data-focus-vault]');
+    const focusCredId = focusBtn?.getAttribute('data-focus-vault');
+    if (focusCredId) {
+      engine?.selectVaultAchievement(focusCredId);
+      document.getElementById('vault-stage-shell')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       return;
     }
 
@@ -615,6 +779,16 @@ function init(): void {
     engine?.inspectDeskObject(null);
   });
 
+  const githubPromptEl = document.getElementById('desk-github-prompt');
+  document.getElementById('desk-github-cancel')?.addEventListener('click', () => {
+    if (githubPromptEl) githubPromptEl.hidden = true;
+    StudioAudio.playToggleClick();
+  });
+  document.getElementById('desk-github-open')?.addEventListener('click', () => {
+    if (githubPromptEl) githubPromptEl.hidden = true;
+    StudioAudio.playConfirm();
+  });
+
   // Photo Mode (explicit render-and-capture PNG without continuous preserveDrawingBuffer)
   const photoBar = document.getElementById('photo-mode-bar');
   const photoStageLabel = document.getElementById('photo-mode-stage');
@@ -657,7 +831,8 @@ function init(): void {
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (photoModeActive) setPhotoMode(false);
+      if (githubPromptEl && !githubPromptEl.hidden) githubPromptEl.hidden = true;
+      else if (photoModeActive) setPhotoMode(false);
       else if (engine?.getInspectedDeskObject()) engine.inspectDeskObject(null);
     }
   });
@@ -982,6 +1157,7 @@ function init(): void {
 
   const copyBtn = document.getElementById('copy-email-btn');
   const copyLabel = copyBtn?.querySelector<HTMLElement>('.copy-label');
+  const copySrStatus = document.getElementById('copy-sr-status');
   let copyResetTimer: number | null = null;
   copyBtn?.addEventListener('click', async () => {
     if (copyResetTimer !== null) {
@@ -994,18 +1170,250 @@ function init(): void {
       copyBtn.classList.add('is-copied');
       if (copyLabel) copyLabel.textContent = 'Copied';
       else copyBtn.textContent = 'Copied ✓';
+      if (copySrStatus) copySrStatus.textContent = `Copied ${IDENTITY.email} to clipboard.`;
+      engine?.triggerTransmissionCopy();
+      StudioAudio.playConfirm();
       copyResetTimer = window.setTimeout(() => {
         copyBtn.dataset.copied = 'false';
         copyBtn.classList.remove('is-copied');
         if (copyLabel) copyLabel.textContent = 'Copy Email';
         else copyBtn.textContent = 'Copy Email';
+        if (copySrStatus) copySrStatus.textContent = '';
         copyResetTimer = null;
       }, 2200);
     } catch {
-      if (copyLabel) copyLabel.textContent = IDENTITY.email;
-      else copyBtn.textContent = IDENTITY.email;
+      copyBtn.dataset.copied = 'false';
+      copyBtn.classList.remove('is-copied');
+      if (copyLabel) copyLabel.textContent = 'Copy unavailable — select email';
+      else copyBtn.textContent = 'Copy unavailable — select email';
+      if (copySrStatus) {
+        copySrStatus.textContent = `Clipboard unavailable. Email address is ${IDENTITY.email}.`;
+      }
+      copyResetTimer = window.setTimeout(() => {
+        if (copyLabel) copyLabel.textContent = 'Copy Email';
+        else copyBtn.textContent = 'Copy Email';
+        if (copySrStatus) copySrStatus.textContent = '';
+        copyResetTimer = null;
+      }, 3000);
     }
   });
+
+  // THE FINAL TRANSMISSION — Interactive Modes, Draft Composer, vCard, Hover & Farewell Standby
+  const TRANSMISSION_MODES: Record<
+    TransmissionMode,
+    { brief: string; ctaLabel: string; subject: string }
+  > = {
+    hire: {
+      brief:
+        'Focused on AI/ML systems, full-stack TypeScript & Python engineering, automation pipelines, and spatial software.',
+      ctaLabel: 'Email About a Role',
+      subject: 'Engineering Role Inquiry — Ayush Arya',
+    },
+    collab: {
+      brief:
+        'Open to project discussions, applied ML experiments, spatial WebGL prototypes, and engineering research collaborations.',
+      ctaLabel: 'Propose Collaboration',
+      subject: 'Project / Research Collaboration — Ayush Arya',
+    },
+    hello: {
+      brief:
+        'Always happy to talk about creative systems engineering, robotics concepts, or interesting technical ideas.',
+      ctaLabel: 'Say Hello',
+      subject: 'Hello — Ayush Arya Portfolio',
+    },
+  };
+
+  let activeTransmissionMode: TransmissionMode = 'hire';
+  let subjectEditedManually = false;
+
+  const transModeBriefEl = document.getElementById('transmission-mode-brief');
+  const transMailCtaEl = document.getElementById('transmission-mail-cta') as HTMLAnchorElement | null;
+  const transCtaLabelEl = document.getElementById('transmission-cta-label');
+  const transHoverPill = document.getElementById('transmission-hover-pill');
+  const transHoverLabel = document.getElementById('transmission-hover-label');
+  const draftPurposeSel = document.getElementById('draft-purpose') as HTMLSelectElement | null;
+  const draftNameInput = document.getElementById('draft-name') as HTMLInputElement | null;
+  const draftSubjectInput = document.getElementById('draft-subject') as HTMLInputElement | null;
+  const draftMessageInput = document.getElementById('draft-message') as HTMLTextAreaElement | null;
+  const composerBox = document.getElementById('transmission-composer');
+  const toggleComposerBtn = document.getElementById('toggle-composer-btn');
+  const composerStatus = document.getElementById('composer-status');
+
+  const updateTransmissionHoverUi = (hover: TerminalHoverInfo | null) => {
+    if (!transHoverPill) return;
+    if (!hover) {
+      transHoverPill.hidden = true;
+      return;
+    }
+    transHoverPill.style.setProperty('--vx', `${hover.xPct.toFixed(1)}%`);
+    transHoverPill.style.setProperty('--vy', `${hover.yPct.toFixed(1)}%`);
+    if (transHoverLabel) transHoverLabel.textContent = hover.label;
+    transHoverPill.hidden = false;
+  };
+
+  const applyTransmissionMode = (mode: TransmissionMode, fromTerminal = false) => {
+    activeTransmissionMode = mode;
+    const cfg = TRANSMISSION_MODES[mode];
+    document.querySelectorAll<HTMLButtonElement>('[data-trans-mode]').forEach((tab) => {
+      const selected = tab.getAttribute('data-trans-mode') === mode;
+      tab.classList.toggle('is-active', selected);
+      tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+    });
+    if (transModeBriefEl) transModeBriefEl.textContent = cfg.brief;
+    if (transCtaLabelEl) transCtaLabelEl.textContent = cfg.ctaLabel;
+    if (transMailCtaEl) {
+      transMailCtaEl.href = `mailto:${IDENTITY.email}?subject=${encodeURIComponent(cfg.subject)}`;
+    }
+    if (draftPurposeSel) draftPurposeSel.value = mode;
+    if (draftSubjectInput && !subjectEditedManually) {
+      draftSubjectInput.value = cfg.subject;
+    }
+    if (!fromTerminal) {
+      engine?.setTransmissionMode(mode);
+    }
+  };
+
+  document.querySelectorAll<HTMLButtonElement>('[data-trans-mode]').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const mode = tab.getAttribute('data-trans-mode') as TransmissionMode | null;
+      if (!mode || !TRANSMISSION_MODES[mode]) return;
+      applyTransmissionMode(mode, false);
+      StudioAudio.playSwitchThrow();
+    });
+  });
+
+  draftPurposeSel?.addEventListener('change', () => {
+    const val = draftPurposeSel.value as TransmissionMode;
+    if (TRANSMISSION_MODES[val]) {
+      applyTransmissionMode(val, false);
+      StudioAudio.playSwitchThrow();
+    }
+  });
+
+  draftSubjectInput?.addEventListener('input', () => {
+    subjectEditedManually = true;
+  });
+
+  transMailCtaEl?.addEventListener('click', () => {
+    engine?.triggerTransmissionDraft();
+    StudioAudio.playTerminalChime();
+  });
+
+  toggleComposerBtn?.addEventListener('click', () => {
+    if (!composerBox) return;
+    const nextHidden = !composerBox.hidden;
+    composerBox.hidden = nextHidden;
+    toggleComposerBtn.setAttribute('aria-expanded', nextHidden ? 'false' : 'true');
+    if (!nextHidden) {
+      draftMessageInput?.focus({ preventScroll: true });
+    }
+    StudioAudio.playToggleClick();
+  });
+
+  const draftForm = document.getElementById('transmission-draft-form') as HTMLFormElement | null;
+  draftForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const subject =
+      draftSubjectInput?.value.trim() || TRANSMISSION_MODES[activeTransmissionMode].subject;
+    const rawMsg = draftMessageInput?.value.trim() || '';
+    const sender = draftNameInput?.value.trim() || '';
+    const bodyText = sender && rawMsg ? `${rawMsg}\n\n— ${sender}` : rawMsg || (sender ? `From: ${sender}` : '');
+    const params = new URLSearchParams();
+    params.set('subject', subject);
+    if (bodyText) params.set('body', bodyText);
+    const mailtoUrl = `mailto:${IDENTITY.email}?${params.toString().replace(/\+/g, '%20')}`;
+
+    engine?.triggerTransmissionDraft();
+    StudioAudio.playTerminalChime();
+    window.location.href = mailtoUrl;
+
+    if (composerStatus) {
+      composerStatus.textContent =
+        'Email draft opened via your mail application. Use Copy Message or Copy Email if no client opens.';
+      composerStatus.hidden = false;
+    }
+  });
+
+  document.getElementById('composer-copy-msg')?.addEventListener('click', async () => {
+    const subject =
+      draftSubjectInput?.value.trim() || TRANSMISSION_MODES[activeTransmissionMode].subject;
+    const body = draftMessageInput?.value.trim() || '';
+    const text = body ? `Subject: ${subject}\n\n${body}` : `Subject: ${subject}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      if (composerStatus) {
+        composerStatus.textContent = 'Draft message copied to clipboard.';
+        composerStatus.hidden = false;
+      }
+      StudioAudio.playConfirm();
+    } catch {
+      if (composerStatus) {
+        composerStatus.textContent = `Copy unavailable — please select text manually or email ${IDENTITY.email}.`;
+        composerStatus.hidden = false;
+      }
+    }
+  });
+
+  document.getElementById('composer-copy-email')?.addEventListener('click', () => {
+    copyBtn?.click();
+  });
+
+  const downloadPublicVCard = () => {
+    const vcardLines = [
+      'BEGIN:VCARD',
+      'VERSION:3.0',
+      'N:Arya;Ayush;;;',
+      'FN:Ayush Arya',
+      'TITLE:AI/ML Engineering & Software Development',
+      `EMAIL;TYPE=INTERNET:${IDENTITY.email}`,
+      'URL:https://www.ayusharya.online',
+      `NOTE:Portfolio: https://www.ayusharya.online | GitHub: ${IDENTITY.github}`,
+      'END:VCARD',
+    ].join('\r\n');
+    const blob = new Blob([vcardLines], { type: 'text/vcard;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'Ayush_Arya.vcf';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    engine?.triggerTransmissionVCard();
+    StudioAudio.playConfirm();
+  };
+
+  document.getElementById('save-vcard-btn')?.addEventListener('click', downloadPublicVCard);
+
+  const returnToStudio = () => {
+    nav?.scrollToSection('hero', 'smooth');
+    StudioAudio.playToggleClick();
+  };
+  document.getElementById('return-to-studio-btn')?.addEventListener('click', returnToStudio);
+  document.getElementById('colophon-return-btn')?.addEventListener('click', returnToStudio);
+
+  const handlePhysicalTerminalAction = (action: TerminalPhysicalAction) => {
+    if (action === 'mail') {
+      StudioAudio.playTerminalChime();
+      transMailCtaEl?.click();
+    } else if (action === 'copy') {
+      copyBtn?.click();
+    } else if (action === 'vcard') {
+      downloadPublicVCard();
+    } else if (action === 'return') {
+      returnToStudio();
+    }
+  };
+
+  // Restrained bottom-scroll farewell standby state for the 3D terminal
+  const syncTransmissionStandby = () => {
+    if (!engine) return;
+    const vh = window.innerHeight || 900;
+    const docH = document.documentElement.scrollHeight;
+    const atBottom = window.scrollY + vh >= docH - 64;
+    engine.setTransmissionStandby(atBottom);
+  };
+  window.addEventListener('scroll', syncTransmissionStandby, { passive: true });
 
   const contactLinksEl = document.querySelector<HTMLElement>('#contact .contact-links');
   if (contactLinksEl && !reducedMotion) {
@@ -1265,6 +1673,7 @@ function init(): void {
 
   window.addEventListener('beforeunload', () => {
     window.removeEventListener('scroll', syncHeroScrollCamera);
+    window.removeEventListener('scroll', syncTransmissionStandby);
     window.removeEventListener('keydown', onTerrKeyDown);
     window.removeEventListener('keyup', onTerrKeyUp);
     window.removeEventListener('keydown', onPaletteShortcut);
@@ -1275,6 +1684,7 @@ function init(): void {
     unsubInspect?.();
     activeModalCleanup?.();
     if (toastTimer !== null) window.clearTimeout(toastTimer);
+    if (copyResetTimer !== null) window.clearTimeout(copyResetTimer);
     contactBg?.dispose();
     if (certViewerLoaded) {
       import('./ui/CertificateViewer').then((m) => m.disposeCertificateViewer()).catch(() => {});

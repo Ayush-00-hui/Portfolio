@@ -26,6 +26,16 @@ import type {
 import type { TerritorySimulationState } from './scenes/TerritorySimulation';
 import type { UlpinArchitecturalModel, UlpinState } from './scenes/UlpinArchitecturalModel';
 import type { CompanionRobot, RobotExpression } from './scenes/CompanionRobot';
+import type {
+  AchievementVaultScene,
+  VaultHoverInfo,
+} from './scenes/AchievementVaultScene';
+import type {
+  FinalTransmissionScene,
+  TerminalHoverInfo,
+  TerminalPhysicalAction,
+  TransmissionMode,
+} from './scenes/FinalTransmissionScene';
 import type { IntroController } from '../core/IntroController';
 
 export type ActiveStageId = StageId;
@@ -34,6 +44,10 @@ export type {
   GraphicsQuality,
   InspectObjectSpec,
   RendererDiagnostics,
+  TerminalHoverInfo,
+  TerminalPhysicalAction,
+  TransmissionMode,
+  VaultHoverInfo,
 };
 
 export interface NexusEngineCallbacks {
@@ -44,8 +58,14 @@ export interface NexusEngineCallbacks {
   onRobotExpressionChange?: (exp: RobotExpression) => void;
   onRobotWarning?: () => void;
   onDeskSelectProject?: (chapter: WorkChapterId) => void;
+  onDeskPromptGithub?: (url: string) => void;
   onOpenResume?: () => void;
   onJumpToSection?: (sectionId: string) => void;
+  onVaultSelectionChange?: (credId: string | null) => void;
+  onVaultHoverChange?: (hover: VaultHoverInfo | null) => void;
+  onTransmissionModeChange?: (mode: TransmissionMode) => void;
+  onTransmissionAction?: (action: TerminalPhysicalAction) => void;
+  onTransmissionHover?: (hover: TerminalHoverInfo | null) => void;
   onSceneHydrated?: (stage: StageId) => void;
 }
 
@@ -70,6 +90,8 @@ export class NexusEngine {
   private territoryScene: TerritoryRunnerScene | null = null;
   private ulpinScene: UlpinArchitecturalModel | null = null;
   private robotScene: CompanionRobot | null = null;
+  private vaultScene: AchievementVaultScene | null = null;
+  private transmissionScene: FinalTransmissionScene | null = null;
 
   public get territory(): TerritoryRunnerScene | null {
     return this.territoryScene;
@@ -80,10 +102,18 @@ export class NexusEngine {
   public get robot(): CompanionRobot | null {
     return this.robotScene;
   }
+  public get vault(): AchievementVaultScene | null {
+    return this.vaultScene;
+  }
+  public get transmission(): FinalTransmissionScene | null {
+    return this.transmissionScene;
+  }
 
   private territoryPromise: Promise<TerritoryRunnerScene> | null = null;
   private ulpinPromise: Promise<UlpinArchitecturalModel> | null = null;
   private robotPromise: Promise<CompanionRobot> | null = null;
+  private vaultPromise: Promise<AchievementVaultScene> | null = null;
+  private transmissionPromise: Promise<FinalTransmissionScene> | null = null;
 
   private readonly territorySubs = new Set<(state: TerritorySimulationState) => void>();
   private readonly ulpinSubs = new Set<(state: UlpinState) => void>();
@@ -96,6 +126,10 @@ export class NexusEngine {
   private heroDragMoved = false;
   private heroLastX = 0;
   private heroLastY = 0;
+  private vaultDragging = false;
+  private vaultDragMoved = false;
+  private vaultLastX = 0;
+  private vaultLastY = 0;
 
   constructor(canvas: HTMLCanvasElement, callbacks: NexusEngineCallbacks = {}) {
     this.callbacks = callbacks;
@@ -126,6 +160,7 @@ export class NexusEngine {
     this.buildersDesk = new BuildersDeskScene({
       reducedMotion: this.reducedMotion,
       onSelectProject: callbacks.onDeskSelectProject,
+      onPromptExternalLink: callbacks.onDeskPromptGithub,
       onOpenResume: callbacks.onOpenResume,
       onJumpToSection: callbacks.onJumpToSection,
       onReadDiagnostics: () => {
@@ -159,7 +194,7 @@ export class NexusEngine {
     this.setupNearViewportPrefetch();
     this.sharedRenderer.start();
 
-    // Hydrate immediately if landing directly on a project hash
+    // Hydrate immediately if landing directly on a project or vault hash
     const hash = window.location.hash.replace('#', '');
     if (hash === 'territory' || hash === 'selected-work') {
       void this.ensureTerritory();
@@ -167,6 +202,10 @@ export class NexusEngine {
       void this.ensureUlpin();
     } else if (hash === 'robot') {
       void this.ensureRobot();
+    } else if (hash === 'credentials' && window.innerWidth > 900 && !this.reducedMotion) {
+      void this.ensureVault();
+    } else if (hash === 'contact' && window.innerWidth > 900 && !this.reducedMotion) {
+      void this.ensureTransmission();
     }
   }
 
@@ -175,6 +214,9 @@ export class NexusEngine {
     const targets = [
       document.getElementById('selected-work'),
       document.getElementById('after-hours'),
+      document.getElementById('experience'),
+      document.getElementById('credentials'),
+      document.getElementById('contact'),
     ].filter((el): el is HTMLElement => el !== null);
 
     if (targets.length === 0) return;
@@ -189,11 +231,20 @@ export class NexusEngine {
             void this.ensureUlpin();
           } else if (id === 'after-hours') {
             void this.ensureRobot();
+          } else if (
+            (id === 'experience' || id === 'credentials') &&
+            window.innerWidth > 900 &&
+            !this.reducedMotion
+          ) {
+            void this.ensureVault();
+            if (id === 'credentials') void this.ensureTransmission();
+          } else if (id === 'contact' && window.innerWidth > 900 && !this.reducedMotion) {
+            void this.ensureTransmission();
           }
           this.prefetchObserver?.unobserve(entry.target);
         }
       },
-      { rootMargin: '160px 0px' }
+      { rootMargin: '180px 0px' }
     );
 
     targets.forEach((el) => this.prefetchObserver?.observe(el));
@@ -210,6 +261,8 @@ export class NexusEngine {
       territory: 'territory-mobile-viewport',
       ulpin: 'ulpin-mobile-viewport',
       robot: 'robot-mobile-viewport',
+      credentials: 'vault-viewport',
+      contact: 'transmission-viewport',
     };
     const domId = idMap[stage];
     if (domId) {
@@ -302,11 +355,83 @@ export class NexusEngine {
     return this.robotPromise;
   }
 
+  public ensureVault(): Promise<AchievementVaultScene> {
+    if (this.vaultScene) return Promise.resolve(this.vaultScene);
+    if (this.vaultPromise) return this.vaultPromise;
+
+    this.setViewportPending('credentials', true);
+    this.vaultPromise = import('./scenes/AchievementVaultScene').then(
+      ({ AchievementVaultScene }) => {
+        const scene = new AchievementVaultScene({
+          onSelectionChange: this.callbacks.onVaultSelectionChange,
+          onHoverChange: this.callbacks.onVaultHoverChange,
+        });
+        if (this.disposed) {
+          scene.dispose();
+          return scene;
+        }
+        this.vaultScene = scene;
+        this.sceneManager.register(scene);
+        scene.applyQuality(this.sharedRenderer.getEffectiveTier());
+        this.sharedRenderer.syncRendererSize();
+        this.setViewportPending('credentials', false);
+        this.callbacks.onSceneHydrated?.('credentials');
+        return scene;
+      }
+    );
+    return this.vaultPromise;
+  }
+
+  private syncVaultViewportRegistration(): void {
+    const vaultVp = document.getElementById('vault-viewport');
+    const transVp = document.getElementById('transmission-viewport');
+    const isDesktop = window.innerWidth > 900 && !this.reducedMotion;
+    if (vaultVp && isDesktop) {
+      this.viewportRegistry.register('credentials', vaultVp);
+    } else {
+      this.viewportRegistry.unregister('credentials');
+    }
+    if (transVp && isDesktop) {
+      this.viewportRegistry.register('contact', transVp);
+    } else {
+      this.viewportRegistry.unregister('contact');
+    }
+  }
+
+  public ensureTransmission(): Promise<FinalTransmissionScene> {
+    if (this.transmissionScene) return Promise.resolve(this.transmissionScene);
+    if (this.transmissionPromise) return this.transmissionPromise;
+
+    this.setViewportPending('contact', true);
+    this.transmissionPromise = import('./scenes/FinalTransmissionScene').then(
+      ({ FinalTransmissionScene }) => {
+        const scene = new FinalTransmissionScene({
+          onModeChange: this.callbacks.onTransmissionModeChange,
+          onPhysicalAction: this.callbacks.onTransmissionAction,
+          onHoverChange: this.callbacks.onTransmissionHover,
+        });
+        if (this.disposed) {
+          scene.dispose();
+          return scene;
+        }
+        this.transmissionScene = scene;
+        this.sceneManager.register(scene);
+        scene.applyQuality(this.sharedRenderer.getEffectiveTier());
+        this.sharedRenderer.syncRendererSize();
+        this.setViewportPending('contact', false);
+        this.callbacks.onSceneHydrated?.('contact');
+        return scene;
+      }
+    );
+    return this.transmissionPromise;
+  }
+
   private registerDomViewports(): void {
     const heroVp = document.getElementById('hero-artwork-viewport');
     if (heroVp) {
       this.viewportRegistry.register('hero', heroVp);
     }
+    this.syncVaultViewportRegistration();
 
     const isStacked = window.innerWidth <= 900 || this.reducedMotion;
     this.setExhibitionLayoutMode(isStacked ? 'stacked' : 'sticky');
@@ -327,8 +452,45 @@ export class NexusEngine {
     document
       .getElementById('ulpin-mobile-viewport')
       ?.addEventListener('click', this.handleUlpinMobileClick);
+    const vaultVpEl = document.getElementById('vault-viewport');
+    vaultVpEl?.addEventListener('click', this.handleVaultViewportClick);
+    vaultVpEl?.addEventListener('pointerdown', this.handleVaultPointerDown);
+    document
+      .getElementById('transmission-viewport')
+      ?.addEventListener('click', this.handleTransmissionViewportClick);
     document.addEventListener('visibilitychange', this.handleVisibility);
   }
+
+  private handleTransmissionViewportClick = (e: MouseEvent): void => {
+    if (!this.transmissionScene) return;
+    const rect = this.viewportRegistry.measure('contact');
+    if (!rect || !rect.visible || rect.width <= 0 || rect.height <= 0) return;
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+    this.transmissionScene.handleClick(nx, ny);
+  };
+
+  private handleVaultPointerDown = (e: PointerEvent): void => {
+    if (!this.vaultScene) return;
+    this.vaultDragging = true;
+    this.vaultDragMoved = false;
+    this.vaultLastX = e.clientX;
+    this.vaultLastY = e.clientY;
+    this.vaultScene.setDragging(true);
+  };
+
+  private handleVaultViewportClick = (e: MouseEvent): void => {
+    if (this.vaultDragMoved) {
+      this.vaultDragMoved = false;
+      return;
+    }
+    if (!this.vaultScene) return;
+    const rect = this.viewportRegistry.measure('credentials');
+    if (!rect || !rect.visible || rect.width <= 0 || rect.height <= 0) return;
+    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+    this.vaultScene.handleClick(nx, ny);
+  };
 
   private handleWorkViewportClick = (e: MouseEvent): void => {
     if (this.sceneManager.getExhibitionInteractiveChapter() !== 'ulpin' || !this.ulpinScene) return;
@@ -358,6 +520,10 @@ export class NexusEngine {
 
   private handleHeroPointerUp = (): void => {
     this.heroDragging = false;
+    if (this.vaultDragging) {
+      this.vaultDragging = false;
+      this.vaultScene?.setDragging(false);
+    }
   };
 
   private handleHeroDeskClick = (e: MouseEvent): void => {
@@ -373,6 +539,13 @@ export class NexusEngine {
   };
 
   private handleResize = (): void => {
+    this.syncVaultViewportRegistration();
+    if (window.innerWidth > 900 && !this.reducedMotion && this.viewportRegistry.measure('credentials')?.visible) {
+      void this.ensureVault();
+    }
+    if (window.innerWidth > 900 && !this.reducedMotion && this.viewportRegistry.measure('contact')?.visible) {
+      void this.ensureTransmission();
+    }
     this.sharedRenderer.syncRendererSize();
   };
 
@@ -384,6 +557,14 @@ export class NexusEngine {
       this.heroLastY = e.clientY;
       if (Math.hypot(dx, dy) > 1.5) this.heroDragMoved = true;
       this.buildersDesk.orbitInspection(dx, dy);
+    }
+    if (this.vaultDragging && this.vaultScene) {
+      const dx = e.clientX - this.vaultLastX;
+      const dy = e.clientY - this.vaultLastY;
+      this.vaultLastX = e.clientX;
+      this.vaultLastY = e.clientY;
+      if (Math.hypot(dx, dy) > 2.5) this.vaultDragMoved = true;
+      this.vaultScene.orbit(dx, dy);
     }
     if (!this.creeper.intro.isComplete()) {
       const ix = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
@@ -397,9 +578,22 @@ export class NexusEngine {
 
     let updatedHeroCursor = false;
     let updatedWorkCursor = false;
+    let updatedVaultCursor = false;
+    let updatedTransCursor = false;
 
     for (const scene of this.sceneManager.getAll()) {
-      if (!scene.setPointer || !this.sceneManager.isSceneInteractive(scene.id)) continue;
+      const vaultVisible =
+        scene.id === 'credentials' &&
+        Boolean(this.viewportRegistry.measure('credentials')?.visible);
+      const contactVisible =
+        scene.id === 'contact' &&
+        Boolean(this.viewportRegistry.measure('contact')?.visible);
+      if (
+        !scene.setPointer ||
+        (!this.sceneManager.isSceneInteractive(scene.id) && !vaultVisible && !contactVisible)
+      ) {
+        continue;
+      }
       const rect = this.viewportRegistry.measure(scene.id);
       if (!rect || !rect.visible || rect.width <= 0 || rect.height <= 0) continue;
 
@@ -408,7 +602,29 @@ export class NexusEngine {
       if (nx >= -1.2 && nx <= 1.2 && ny >= -1.2 && ny <= 1.2) {
         scene.setPointer(Math.max(-1, Math.min(1, nx)), Math.max(-1, Math.min(1, ny)));
         const insideViewport = nx >= -1 && nx <= 1 && ny >= -1 && ny <= 1;
-        if (scene.id === 'hero' && insideViewport) {
+        if (scene.id === 'contact' && insideViewport) {
+          const transVp = document.getElementById('transmission-viewport');
+          if (transVp) {
+            updatedTransCursor = true;
+            const hover = this.transmissionScene?.checkHover(nx, ny);
+            if (hover) {
+              transVp.dataset.cursor = 'interactive';
+            } else {
+              delete transVp.dataset.cursor;
+            }
+          }
+        } else if (scene.id === 'credentials' && insideViewport) {
+          const vaultVp = document.getElementById('vault-viewport');
+          if (vaultVp) {
+            updatedVaultCursor = true;
+            const hover = this.vaultScene?.checkHover(nx, ny);
+            if (hover) {
+              vaultVp.dataset.cursor = 'interactive';
+            } else {
+              delete vaultVp.dataset.cursor;
+            }
+          }
+        } else if (scene.id === 'hero' && insideViewport) {
           const heroVp = document.getElementById('hero-artwork-viewport');
           if (heroVp) {
             updatedHeroCursor = true;
@@ -455,6 +671,22 @@ export class NexusEngine {
         delete stageVp.dataset.cursor;
       }
     }
+
+    if (!updatedVaultCursor) {
+      const vaultVp = document.getElementById('vault-viewport');
+      if (vaultVp?.dataset.cursor) {
+        delete vaultVp.dataset.cursor;
+      }
+      this.callbacks.onVaultHoverChange?.(null);
+    }
+
+    if (!updatedTransCursor) {
+      const transVp = document.getElementById('transmission-viewport');
+      if (transVp?.dataset.cursor) {
+        delete transVp.dataset.cursor;
+      }
+      this.callbacks.onTransmissionHover?.(null);
+    }
   };
 
   private handleVisibility = (): void => {
@@ -471,6 +703,15 @@ export class NexusEngine {
       void this.ensureRobot();
     } else if (stage === 'robot') {
       void this.ensureRobot();
+    } else if (
+      (stage === 'experience' || stage === 'credentials') &&
+      window.innerWidth > 900 &&
+      !this.reducedMotion
+    ) {
+      void this.ensureVault();
+      if (stage === 'credentials') void this.ensureTransmission();
+    } else if (stage === 'contact' && window.innerWidth > 900 && !this.reducedMotion) {
+      void this.ensureTransmission();
     }
   }
 
@@ -521,6 +762,41 @@ export class NexusEngine {
 
   public setGraphicsQuality(quality: GraphicsQuality): void {
     this.sharedRenderer.setGraphicsQuality(quality);
+    const tier = this.sharedRenderer.getEffectiveTier();
+    this.vaultScene?.applyQuality(tier);
+    this.transmissionScene?.applyQuality(tier);
+  }
+
+  public setTransmissionMode(mode: TransmissionMode): void {
+    if (this.transmissionScene) {
+      this.transmissionScene.setMode(mode);
+    } else if (window.innerWidth > 900 && !this.reducedMotion) {
+      void this.ensureTransmission().then((s) => s.setMode(mode));
+    }
+  }
+
+  public triggerTransmissionDraft(): void {
+    this.transmissionScene?.triggerDraftSequence();
+  }
+
+  public triggerTransmissionCopy(): void {
+    this.transmissionScene?.triggerCopyConfirm();
+  }
+
+  public triggerTransmissionVCard(): void {
+    this.transmissionScene?.triggerVCardConfirm();
+  }
+
+  public setTransmissionStandby(enabled: boolean): void {
+    this.transmissionScene?.setFarewellStandby(enabled);
+  }
+
+  public selectVaultAchievement(credId: string | null): void {
+    if (this.vaultScene) {
+      this.vaultScene.selectAchievement(credId);
+    } else if (credId && window.innerWidth > 900 && !this.reducedMotion) {
+      void this.ensureVault().then((s) => s.selectAchievement(credId));
+    }
   }
 
   public getGraphicsQuality(): GraphicsQuality {
@@ -700,6 +976,12 @@ export class NexusEngine {
     document
       .getElementById('ulpin-mobile-viewport')
       ?.removeEventListener('click', this.handleUlpinMobileClick);
+    const vaultVpEl = document.getElementById('vault-viewport');
+    vaultVpEl?.removeEventListener('click', this.handleVaultViewportClick);
+    vaultVpEl?.removeEventListener('pointerdown', this.handleVaultPointerDown);
+    document
+      .getElementById('transmission-viewport')
+      ?.removeEventListener('click', this.handleTransmissionViewportClick);
     document.removeEventListener('visibilitychange', this.handleVisibility);
 
     this.sceneManager.disposeAll();

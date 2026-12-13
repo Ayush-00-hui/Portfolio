@@ -211,6 +211,23 @@
               </div>
               <button type="button" class="pill-btn" id="desk-inspect-close">Exit Inspect (Esc)</button>
             </div>
+            <div class="desk-inspect-banner" id="desk-github-prompt" hidden role="dialog" aria-label="GitHub profile link prompt">
+              <div>
+                <span class="sec-kicker emerald">GITHUB // PROFILE ON LAPTOP</span>
+                <strong>Wanna check this out?</strong>
+                <p>https://github.com/Ayush-00-hui</p>
+              </div>
+              <div class="compact-meta-actions">
+                <a
+                  href="https://github.com/Ayush-00-hui"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="btn-solid sm"
+                  id="desk-github-open"
+                >Open GitHub ↗</a>
+                <button type="button" class="pill-btn" id="desk-github-cancel">Dismiss</button>
+              </div>
+            </div>
             <div class="studio-terminal-panel" id="studio-terminal-panel" hidden>
               <div class="studio-terminal-head">
                 <span class="studio-terminal-title">STUDIO TERMINAL // READ-ONLY</span>
@@ -613,140 +630,306 @@
         </div>
       </section>
 
-      <!-- 05B: CREDENTIALS & ACHIEVEMENTS -->
+      <!-- 05B: THE ACHIEVEMENT VAULT -->
       <section id="credentials" class="section-clean section-credentials" data-stage="credentials" aria-label="Credentials and Achievements">
-        <div class="clean-wrap">
+        <div class="clean-wrap vault-wrap">
           <div class="cred-band-head">
             <div>
-              <span class="sec-kicker emerald">CREDENTIALS &amp; ACHIEVEMENTS</span>
+              <span class="sec-kicker amber">THE ACHIEVEMENT VAULT</span>
               <h2 class="clean-title cred-headline">Beyond the code.</h2>
-              <p class="cred-subtitle">Learning, building and competing.</p>
+              <p class="cred-subtitle">A collection of milestones, challenges and lessons along the way.</p>
             </div>
-            <p class="cred-band-note">THE ARCHIVE // 06 DOCUMENTS</p>
+            <p class="cred-band-note">CURATED ARCHIVE // 06 EXHIBITS</p>
           </div>
+
+          <!-- Desktop 3D Exhibition Stage (auto-hidden on mobile, Plain View, reduced motion, or WebGL fallback) -->
+          <div class="vault-stage-shell" id="vault-stage-shell">
+            <div class="vault-stage-frame">
+              <div
+                class="stage-viewport vault-viewport"
+                id="vault-viewport"
+                aria-label="Interactive 3D Achievement Vault Exhibition"
+              ></div>
+
+              <div class="vault-hover-pill" id="vault-hover-pill" hidden aria-hidden="true">
+                <span class="vault-hover-kicker" id="vault-hover-kicker"></span>
+                <strong id="vault-hover-title"></strong>
+                <span class="vault-hover-hint">Click sculpture to inspect</span>
+              </div>
+
+              <div class="vault-stage-controls" aria-label="Gallery navigation controls">
+                <button type="button" class="pill-btn is-active" id="vault-overview-btn" aria-pressed="true">Gallery Overview</button>
+                <div class="vault-stage-nav">
+                  <button type="button" class="pill-btn" id="vault-prev-btn" aria-label="Previous exhibit">‹ Prev</button>
+                  <span class="vault-stage-pos" id="vault-stage-pos">01 – 06</span>
+                  <button type="button" class="pill-btn" id="vault-next-btn" aria-label="Next exhibit">Next ›</button>
+                </div>
+                <span class="vault-stage-hint" id="vault-stage-hint">Click any sculpture to inspect · Drag to orbit · Esc returns to overview</span>
+              </div>
+            </div>
+
+            <div class="vault-curator-dock" id="vault-curator-dock" aria-live="polite"></div>
+          </div>
+
           <div class="cred-grid" id="cred-grid"></div>
         </div>
       </section>
 
-      <!-- 06: CONTACT -->
+      <!-- 06: CONTACT / THE FINAL TRANSMISSION -->
       <footer id="contact" class="section-clean section-footer" data-stage="contact" aria-label="Contact">
-        <div class="clean-wrap footer-stage">
-          <canvas id="contact-voxel-canvas" class="contact-voxel-canvas" width="960" height="420" aria-hidden="true"></canvas>
+        <div class="transmission-stage">
+          <canvas id="contact-voxel-canvas" class="contact-voxel-canvas" width="1280" height="620" aria-hidden="true"></canvas>
 
-          <div class="footer-top">
-            <div class="footer-eyebrow-row">
-              <span class="sec-kicker">CONTACT</span>
-              <div class="footer-meta-chips" aria-label="Availability and location">
-                <span class="meta-chip meta-chip-live"><span class="avail-dot" aria-hidden="true"></span>Open to roles</span>
-                <span class="meta-chip">Open to collaboration</span>
-                <span class="meta-chip">Delhi, IN</span>
-                <span class="meta-chip">Replies within 24h</span>
+          <div class="transmission-grid">
+            <!-- Left Editorial & Actions Column -->
+            <div class="transmission-editorial">
+              <div class="footer-eyebrow-row">
+                <span class="sec-kicker">CONTACT / FINAL TRANSMISSION</span>
+                <div class="footer-meta-chips" aria-label="Profile details">
+                  <span class="meta-chip meta-chip-live"><span class="avail-dot" aria-hidden="true"></span>Delhi, IN</span>
+                  <span class="meta-chip">B.Tech AI &amp; ML · 2028</span>
+                </div>
+              </div>
+
+              <h2 class="footer-title">
+                LET'S BUILD<br />
+                SOMETHING <span class="footer-accent">TOGETHER.</span>
+              </h2>
+
+              <p class="footer-lead" id="transmission-lead">
+                Interested in building something meaningful? Let's talk about engineering, research, ideas or your next ambitious project.
+              </p>
+
+              <!-- Accessible Mode Selector synced bidirectionally with 3D terminal rotary dial & toggle switches -->
+              <div class="transmission-mode-wrap">
+                <div class="transmission-modes" role="tablist" aria-label="Contact purpose mode">
+                  <button type="button" role="tab" class="mode-tab is-active" id="mode-tab-hire" aria-selected="true" data-trans-mode="hire">
+                    <span class="mode-tab-idx">01</span>
+                    <span>HIRE ME</span>
+                  </button>
+                  <button type="button" role="tab" class="mode-tab" id="mode-tab-collab" aria-selected="false" data-trans-mode="collab">
+                    <span class="mode-tab-idx">02</span>
+                    <span>LET'S COLLABORATE</span>
+                  </button>
+                  <button type="button" role="tab" class="mode-tab" id="mode-tab-hello" aria-selected="false" data-trans-mode="hello">
+                    <span class="mode-tab-idx">03</span>
+                    <span>SAY HELLO</span>
+                  </button>
+                </div>
+                <p class="transmission-mode-brief" id="transmission-mode-brief" aria-live="polite">
+                  Focused on AI/ML systems, full-stack TypeScript &amp; Python engineering, automation pipelines, and spatial software.
+                </p>
+              </div>
+
+              <div class="footer-cta-row">
+                <a
+                  id="transmission-mail-cta"
+                  href="mailto:ayusharya.25a@gmail.com?subject=Engineering%20Role%20Inquiry%20%E2%80%94%20Ayush%20Arya"
+                  class="btn-solid footer-primary-cta"
+                >
+                  <span class="cta-label" id="transmission-cta-label">Email About a Role</span>
+                  <span class="cta-sep" aria-hidden="true">·</span>
+                  <span class="cta-email">ayusharya.25a@gmail.com</span>
+                  <svg class="cta-arrow" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" aria-hidden="true">
+                    <path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6"/>
+                  </svg>
+                </a>
+
+                <button type="button" class="btn-outline footer-copy-btn" id="copy-email-btn" data-copied="false">
+                  <span class="copy-led" aria-hidden="true"></span>
+                  <svg class="copy-icon-default" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                    <rect x="5.5" y="5.5" width="8" height="8" rx="1"/>
+                    <path d="M3.5 10.5H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v.5"/>
+                  </svg>
+                  <svg class="copy-icon-done" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                    <path d="M3.5 8.5 6.5 11.5 12.5 5"/>
+                  </svg>
+                  <span class="copy-label">Copy Email</span>
+                </button>
+                <span class="sr-only" id="copy-sr-status" role="status" aria-live="polite"></span>
+
+                <button type="button" class="btn-outline footer-resume-btn" id="footer-resume-btn">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                    <path d="M4 2h5.5L13 5.5V14H4z"/>
+                    <path d="M9.5 2v3.5H13M6.2 8.5h4.6M6.2 11h3.2"/>
+                  </svg>
+                  <span>View Résumé</span>
+                </button>
+
+                <button type="button" class="btn-outline footer-vcard-btn" id="save-vcard-btn">
+                  <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                    <rect x="2" y="3" width="12" height="10" rx="1"/>
+                    <circle cx="6" cy="7.5" r="1.4"/>
+                    <path d="M3.8 11c.5-1.1 1.3-1.6 2.2-1.6s1.7.5 2.2 1.6M9.6 7h2.8M9.6 9.5h2.2"/>
+                  </svg>
+                  <span>Save Contact</span>
+                </button>
+
+                <button
+                  type="button"
+                  class="pill-btn footer-compose-toggle"
+                  id="toggle-composer-btn"
+                  aria-expanded="false"
+                  aria-controls="transmission-composer"
+                >
+                  Compose Draft
+                </button>
+              </div>
+
+              <!-- Optional Local Email Draft Composer (no backend, zero persistence) -->
+              <div class="transmission-composer" id="transmission-composer" hidden>
+                <div class="composer-head">
+                  <span class="sec-kicker amber">OPTIONAL DRAFT COMPOSER // LOCAL MAILTO</span>
+                  <span class="composer-note">Opens your email client locally; nothing is stored or sent via server.</span>
+                </div>
+                <form id="transmission-draft-form" class="composer-form">
+                  <div class="composer-row-2">
+                    <label class="composer-field">
+                      <span>Purpose</span>
+                      <select id="draft-purpose" name="purpose">
+                        <option value="hire">Hire Me / Engineering Role</option>
+                        <option value="collab">Let's Collaborate / Research</option>
+                        <option value="hello">Say Hello / General</option>
+                      </select>
+                    </label>
+                    <label class="composer-field">
+                      <span>Your Name (Optional)</span>
+                      <input type="text" id="draft-name" name="name" placeholder="Name or organization" autocomplete="name" />
+                    </label>
+                  </div>
+                  <label class="composer-field">
+                    <span>Subject</span>
+                    <input type="text" id="draft-subject" name="subject" value="Engineering Role Inquiry — Ayush Arya" />
+                  </label>
+                  <label class="composer-field">
+                    <span>Message</span>
+                    <textarea id="draft-message" name="message" rows="3" placeholder="Share context, project idea, or role details..."></textarea>
+                  </label>
+                  <div class="composer-actions">
+                    <button type="submit" class="btn-solid sm" id="composer-open-mail">Open Email Draft ↗</button>
+                    <button type="button" class="pill-btn" id="composer-copy-msg">Copy Message</button>
+                    <button type="button" class="pill-btn" id="composer-copy-email">Copy Email</button>
+                  </div>
+                  <p class="composer-status" id="composer-status" role="status" aria-live="polite" hidden></p>
+                </form>
+              </div>
+
+              <!-- Social Connection Ports -->
+              <div class="contact-links contact-ports" aria-label="External profiles">
+                <a href="https://github.com/Ayush-00-hui" target="_blank" rel="noopener noreferrer" class="contact-card contact-port">
+                  <div class="contact-card-head">
+                    <span class="contact-port-id">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                        <path d="M8 0C3.58 0 0 3.58 0 8a8 8 0 0 0 5.47 7.59c.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8 8 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+                      </svg>
+                      <span class="contact-card-label">GITHUB // PORT 01</span>
+                    </span>
+                    <span class="contact-card-arrow" aria-hidden="true">
+                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <strong class="contact-card-val">@Ayush-00-hui</strong>
+                  <span class="contact-card-helper">Code &amp; Experiments</span>
+                </a>
+
+                <a href="https://linkedin.com/in/ayush-arya-0b7b89331" target="_blank" rel="noopener noreferrer" class="contact-card contact-port">
+                  <div class="contact-card-head">
+                    <span class="contact-port-id">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                        <rect x="1.5" y="1.5" width="13" height="13" rx="2"/>
+                        <path d="M4.8 7v4.5M4.8 4.6v.4M7.8 11.5V7m0 1.3c0-1 .8-1.5 1.8-1.5s1.6.6 1.6 1.9v2.8"/>
+                      </svg>
+                      <span class="contact-card-label">LINKEDIN // PORT 02</span>
+                    </span>
+                    <span class="contact-card-arrow" aria-hidden="true">
+                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <strong class="contact-card-val">Ayush Arya</strong>
+                  <span class="contact-card-helper">Professional Profile</span>
+                </a>
+
+                <a href="https://discord.com/users/743835311792062495" target="_blank" rel="noopener noreferrer" class="contact-card contact-port">
+                  <div class="contact-card-head">
+                    <span class="contact-port-id">
+                      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
+                        <path d="M3 4.5c1.8-.9 3.4-1.1 5-1.1s3.2.2 5 1.1l1 5.8c-1.5 1.1-2.8 1.5-4 1.6l-.8-1.2M3 4.5 2 10.3c1.5 1.1 2.8 1.5 4 1.6l.8-1.2"/>
+                        <circle cx="5.8" cy="8.1" r=".8" fill="currentColor"/>
+                        <circle cx="10.2" cy="8.1" r=".8" fill="currentColor"/>
+                      </svg>
+                      <span class="contact-card-label">DISCORD // PORT 03</span>
+                    </span>
+                    <span class="contact-card-arrow" aria-hidden="true">
+                      <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+                        <path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6"/>
+                      </svg>
+                    </span>
+                  </div>
+                  <strong class="contact-card-val">Direct Connect</strong>
+                  <span class="contact-card-helper">Discord Profile</span>
+                </a>
               </div>
             </div>
 
-            <h2 class="footer-title">
-              LET'S BUILD<br />
-              SOMETHING <span class="footer-accent">TOGETHER.</span>
-            </h2>
-            <p class="footer-lead">
-              Building intelligent ML systems, spatial applications, and pragmatic full-stack software. Reach out directly for engineering roles, research, or ambitious collaborations.
-            </p>
-          </div>
-
-          <div class="footer-cta-row hero-cta">
-            <a href="mailto:ayusharya.25a@gmail.com" class="btn-solid footer-primary-cta">
-              <span class="cta-label">Email Me</span>
-              <span class="cta-sep" aria-hidden="true">·</span>
-              <span class="cta-email">ayusharya.25a@gmail.com</span>
-              <svg class="cta-arrow" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="square" aria-hidden="true">
-                <path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6"/>
-              </svg>
-            </a>
-
-            <button type="button" class="btn-outline footer-copy-btn" id="copy-email-btn" data-copied="false" aria-live="polite">
-              <svg class="copy-icon-default" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-                <rect x="5.5" y="5.5" width="8" height="8" rx="1"/>
-                <path d="M3.5 10.5H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h6.5a1 1 0 0 1 1 1v.5"/>
-              </svg>
-              <svg class="copy-icon-done" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
-                <path d="M3.5 8.5 6.5 11.5 12.5 5"/>
-              </svg>
-              <span class="copy-label">Copy Email</span>
-            </button>
-
-            <button type="button" class="btn-outline footer-resume-btn" id="footer-resume-btn">
-              <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
-                <path d="M4 2h5.5L13 5.5V14H4z"/>
-                <path d="M9.5 2v3.5H13M6.2 8.5h4.6M6.2 11h3.2"/>
-              </svg>
-              <span>View Résumé</span>
-            </button>
-          </div>
-
-          <div class="contact-links">
-            <a href="https://github.com/Ayush-00-hui" target="_blank" rel="noopener noreferrer" class="contact-card">
-              <div class="contact-card-head">
-                <span class="contact-card-label">GITHUB</span>
-                <span class="contact-card-arrow" aria-hidden="true">
-                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6"/>
-                  </svg>
-                </span>
+            <!-- Right Interactive 3D Communication Terminal Station -->
+            <div class="transmission-station">
+              <div class="transmission-viewport-frame" id="transmission-viewport-frame">
+                <div
+                  class="stage-viewport transmission-viewport"
+                  id="transmission-viewport"
+                  aria-label="Interactive 3D Communication Terminal MK-IV"
+                ></div>
+                <div class="vault-hover-pill transmission-hover-pill" id="transmission-hover-pill" hidden aria-hidden="true">
+                  <span class="vault-hover-kicker">TERMINAL CONTROL</span>
+                  <strong id="transmission-hover-label">Interactive Switch</strong>
+                </div>
+                <div class="transmission-station-bar">
+                  <span class="station-code">STATION // MK-IV</span>
+                  <button type="button" class="pill-btn" id="return-to-studio-btn">Return to Studio ↑</button>
+                </div>
               </div>
-              <strong class="contact-card-val">@Ayush-00-hui</strong>
-              <span class="contact-card-helper">Code &amp; Experiments</span>
-            </a>
 
-            <a href="https://linkedin.com/in/ayush-arya-0b7b89331" target="_blank" rel="noopener noreferrer" class="contact-card">
-              <div class="contact-card-head">
-                <span class="contact-card-label">LINKEDIN</span>
-                <span class="contact-card-arrow" aria-hidden="true">
-                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6"/>
-                  </svg>
-                </span>
+              <!-- Static OptiX Artwork for Mobile / Plain View / Reduced Motion / WebGL Fallback -->
+              <div class="transmission-fallback-card" aria-hidden="true">
+                <img
+                  src="./assets/transmission_terminal.webp"
+                  alt="Communication Terminal MK-IV Studio Render"
+                  class="transmission-fallback-img"
+                  loading="lazy"
+                  decoding="async"
+                  width="460"
+                  height="330"
+                />
+                <div class="transmission-fallback-meta">
+                  <span>COMMS TERMINAL // MK-IV</span>
+                  <strong>THANKS FOR EXPLORING</strong>
+                </div>
               </div>
-              <strong class="contact-card-val">Ayush Arya</strong>
-              <span class="contact-card-helper">Professional Profile</span>
-            </a>
-
-            <a href="https://discord.com/users/743835311792062495" target="_blank" rel="noopener noreferrer" class="contact-card">
-              <div class="contact-card-head">
-                <span class="contact-card-label">DISCORD</span>
-                <span class="contact-card-arrow" aria-hidden="true">
-                  <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
-                    <path d="M4.5 11.5 11.5 4.5M5.5 4.5h6v6"/>
-                  </svg>
-                </span>
-              </div>
-              <strong class="contact-card-val">Direct Connect</strong>
-              <span class="contact-card-helper">Fastest Reply</span>
-            </a>
+            </div>
           </div>
 
-          <div class="footer-closing-note-row">
-            <p class="footer-closing-note">Built with curiosity and deliberate engineering. Open for engineering roles, research, and ambitious collaborations.</p>
-          </div>
-
+          <!-- Organized Editorial Colophon & Utility Belt -->
           <div class="footer-colophon">
-            <span>© 2026 AYUSH ARYA</span>
-            <div class="footer-utility-pills">
+            <div class="footer-colophon-brand">
+              <span>© 2026 AYUSH ARYA</span>
+              <span class="footer-closing-note">Built with curiosity and deliberate engineering.</span>
+            </div>
+
+            <div class="footer-utility-pills" aria-label="Experience utilities">
               <button type="button" class="pill-btn" id="gfx-quality-btn" title="Cycle 3D Graphics Quality (Auto / Medium / High / Ultra / Low)">Graphics: Auto</button>
               <button type="button" class="pill-btn" id="studio-sound-btn" aria-pressed="false" title="Toggle subtle procedural UI soundscape (Default Off)">Audio: Off</button>
               <button type="button" class="pill-btn" id="director-start-btn" title="Launch optional guided tour across portfolio highlights">Director Tour</button>
               <button type="button" class="pill-btn" id="replay-intro-btn" title="Replay opening Creeper cinematic">Replay Intro</button>
+              <button type="button" class="pill-btn" id="colophon-return-btn" title="Return smoothly to hero workspace">Return to Studio ↑</button>
             </div>
+
             <span class="farewell-tag">
-              <svg width="14" height="14" viewBox="0 0 8 8" aria-hidden="true" shape-rendering="crispEdges">
-                <rect width="8" height="8" fill="#2f855a"/>
-                <rect x="1" y="2" width="2" height="2" fill="#0b0c10"/>
-                <rect x="5" y="2" width="2" height="2" fill="#0b0c10"/>
-                <rect x="3" y="4" width="2" height="1" fill="#0b0c10"/>
-                <rect x="2" y="5" width="4" height="2" fill="#0b0c10"/>
-                <rect x="2" y="7" width="1" height="1" fill="#0b0c10"/>
-                <rect x="5" y="7" width="1" height="1" fill="#0b0c10"/>
-              </svg>
-              THANKS FOR EXPLORING · SAY HI
+              <span class="farewell-led" aria-hidden="true"></span>
+              THANKS FOR EXPLORING
             </span>
           </div>
         </div>

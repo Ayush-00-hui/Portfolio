@@ -1,8 +1,7 @@
 /**
- * Subtle architectural blueprint & dotted route backdrop for `#contact`.
- * Renders restrained dotted arcs, calibrated route paths, and node markers
- * inside `.footer-stage`, with localized torch-cursor illumination that stops
- * its rAF loop immediately once settled.
+ * Architectural signal schematic & communication bus backdrop for `#contact` ("THE FINAL TRANSMISSION").
+ * Traces sparse orthogonal circuit routes and calibration arcs across the full-width layout toward
+ * the 3D communication terminal, illuminating subtly under the torch tip and halting rAF on settle.
  */
 export class VoxelContactBg {
   private readonly canvas: HTMLCanvasElement;
@@ -37,7 +36,7 @@ export class VoxelContactBg {
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
-    this.host = canvas.closest<HTMLElement>('.footer-stage');
+    this.host = canvas.closest<HTMLElement>('.transmission-stage, .footer-stage, #contact');
     this.motionQuery =
       typeof window.matchMedia === 'function'
         ? window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -76,7 +75,9 @@ export class VoxelContactBg {
           this.isVisible = entries.some((e) => e.isIntersecting);
           if (!this.isVisible) {
             this.pointerActive = false;
+            this.glowStrength = 0;
             this.stopLoop();
+            this.draw();
           }
         },
         { threshold: 0.05 }
@@ -106,9 +107,11 @@ export class VoxelContactBg {
 
   private onVisibilityChange = (): void => {
     if (document.hidden) {
+      this.pointerActive = false;
+      this.glowStrength = 0;
       this.stopLoop();
-    } else if (this.isVisible && (this.pointerActive || this.glowStrength > 0.01)) {
-      this.startLoop();
+    } else if (this.isVisible) {
+      this.draw();
     }
   };
 
@@ -174,64 +177,72 @@ export class VoxelContactBg {
 
     ctx.scale(dpr, dpr);
 
-    const mobile = w < 640;
-    const lineMain = lit ? 'rgba(196, 154, 98, 0.44)' : 'rgba(164, 166, 170, 0.095)';
-    const lineSub = lit ? 'rgba(180, 154, 118, 0.28)' : 'rgba(164, 166, 170, 0.06)';
-    const nodeFill = lit ? 'rgba(218, 180, 126, 0.68)' : 'rgba(180, 154, 118, 0.18)';
+    const mobile = w < 720;
+    const lineMain = lit ? 'rgba(196, 154, 98, 0.48)' : 'rgba(164, 166, 170, 0.085)';
+    const lineSub = lit ? 'rgba(181, 155, 117, 0.30)' : 'rgba(164, 166, 170, 0.05)';
+    const nodeFill = lit ? 'rgba(222, 182, 124, 0.78)' : 'rgba(181, 155, 117, 0.16)';
 
-    // Focal origin positioned on the upper-right so editorial copy on the left remains clear
-    const cx = mobile ? w * 0.92 : w * 0.86;
-    const cy = mobile ? h * 0.24 : h * 0.34;
-    const scale = mobile ? Math.min(w, h) * 0.62 : Math.min(w * 0.44, h * 0.98);
+    // Focal origin aligned behind the 3D communication terminal station on the right
+    const cx = mobile ? w * 0.84 : w * 0.74;
+    const cy = mobile ? h * 0.24 : h * 0.44;
+    const scale = mobile ? Math.min(w, h) * 0.56 : Math.min(w * 0.34, h * 0.88);
 
-    // 1. Concentric dotted blueprint arcs
-    const arcRadii = mobile ? [0.46, 0.78] : [0.36, 0.64, 0.94];
+    // 1. Concentric dashed orbital calibration arcs framing the terminal dock
+    const arcRadii = mobile ? [0.46, 0.78] : [0.42, 0.72, 1.04];
     for (let i = 0; i < arcRadii.length; i++) {
       const r = scale * arcRadii[i];
       ctx.save();
       ctx.strokeStyle = i === 1 ? lineMain : lineSub;
-      ctx.lineWidth = lit ? 1.15 : 0.9;
-      ctx.setLineDash(i % 2 === 0 ? [2, 6] : [3, 8]);
+      ctx.lineWidth = lit ? 1.2 : 0.9;
+      ctx.setLineDash(i % 2 === 0 ? [2, 7] : [4, 9]);
       ctx.beginPath();
-      ctx.arc(cx, cy, r, Math.PI * 0.52, Math.PI * 1.48);
+      ctx.arc(cx, cy, r, Math.PI * 0.38, Math.PI * 1.62);
       ctx.stroke();
       ctx.restore();
     }
 
-    // 2. Subtle geometric route paths & right-angle drafting traces
+    // 2. Orthogonal signal buses linking left editorial station -> right 3D terminal
     const routes: Array<Array<[number, number]>> = mobile
       ? [
           [
-            [w * 0.62, h * 0.14],
-            [w * 0.84, h * 0.14],
-            [w * 0.92, h * 0.22],
+            [w * 0.54, h * 0.14],
+            [w * 0.82, h * 0.14],
+            [w * 0.90, h * 0.22],
           ],
           [
-            [w * 0.14, h * 0.88],
-            [w * 0.86, h * 0.88],
+            [w * 0.12, h * 0.88],
+            [w * 0.88, h * 0.88],
           ],
         ]
       : [
           [
-            [w * 0.48, h * 0.11],
-            [w * 0.82, h * 0.11],
-            [w * 0.91, h * 0.20],
-            [w * 0.91, h * 0.52],
+            [w * 0.18, h * 0.14],
+            [w * 0.52, h * 0.14],
+            [w * 0.60, h * 0.22],
+            [w * 0.84, h * 0.22],
+            [w * 0.90, h * 0.28],
           ],
           [
-            [w * 0.58, h * 0.22],
-            [w * 0.76, h * 0.22],
-            [cx - scale * 0.36 * 0.7, cy - scale * 0.36 * 0.4],
+            [w * 0.34, h * 0.34],
+            [cx - scale * 0.72, h * 0.34],
+            [cx - scale * 0.42, cy],
           ],
           [
-            [cx - scale * 0.64 * 0.86, cy + scale * 0.64 * 0.34],
-            [w * 0.68, h * 0.68],
-            [w * 0.93, h * 0.68],
+            [w * 0.24, h * 0.74],
+            [w * 0.56, h * 0.74],
+            [w * 0.64, h * 0.66],
+            [w * 0.88, h * 0.66],
+          ],
+          [
+            [w * 0.74, h * 0.14],
+            [w * 0.74, h * 0.26],
+            [w * 0.86, h * 0.36],
+            [w * 0.86, h * 0.52],
           ],
         ];
 
     ctx.strokeStyle = lineMain;
-    ctx.lineWidth = lit ? 1.1 : 0.85;
+    ctx.lineWidth = lit ? 1.25 : 0.85;
     for (const pts of routes) {
       ctx.beginPath();
       for (let i = 0; i < pts.length; i++) {
@@ -241,29 +252,31 @@ export class VoxelContactBg {
       }
       ctx.stroke();
 
-      // Anchor dot at route start & end
-      const [sx, sy] = pts[0];
-      const [ex, ey] = pts[pts.length - 1];
+      // Clean geometric node pads at start, corners, and terminal arrival
       ctx.fillStyle = nodeFill;
-      ctx.beginPath();
-      ctx.arc(sx, sy, lit ? 2.4 : 1.7, 0, Math.PI * 2);
-      ctx.arc(ex, ey, lit ? 2.4 : 1.7, 0, Math.PI * 2);
-      ctx.fill();
+      for (let i = 0; i < pts.length; i++) {
+        if (i !== 0 && i !== pts.length - 1 && !lit) continue;
+        const [nx, ny] = pts[i];
+        ctx.beginPath();
+        ctx.arc(nx, ny, lit ? 2.6 : 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
 
-    // 3. Minimal blueprint crosshairs along arc waypoints
+    // 3. Calibrated crosshairs along upper-right signal coordinates
     const nodes: Array<[number, number]> = mobile
       ? [[cx - scale * 0.46, cy]]
       : [
           [cx, cy],
-          [cx - scale * 0.64 * Math.cos(Math.PI * 0.18), cy - scale * 0.64 * Math.sin(Math.PI * 0.18)],
-          [cx - scale * 0.94 * Math.cos(Math.PI * 0.12), cy + scale * 0.94 * Math.sin(Math.PI * 0.12)],
+          [w * 0.82, h * 0.28],
+          [cx - scale * 0.72 * Math.cos(Math.PI * 0.22), cy - scale * 0.72 * Math.sin(Math.PI * 0.22)],
+          [cx - scale * 1.04 * Math.cos(Math.PI * 0.14), cy + scale * 1.04 * Math.sin(Math.PI * 0.14)],
         ];
 
-    ctx.strokeStyle = lit ? 'rgba(210, 173, 120, 0.5)' : 'rgba(180, 154, 118, 0.16)';
+    ctx.strokeStyle = lit ? 'rgba(220, 178, 120, 0.56)' : 'rgba(181, 155, 117, 0.14)';
     ctx.lineWidth = 1;
     for (const [nx, ny] of nodes) {
-      const arm = lit ? 4.5 : 3.5;
+      const arm = lit ? 5 : 3.5;
       ctx.beginPath();
       ctx.moveTo(nx - arm, ny);
       ctx.lineTo(nx + arm, ny);
@@ -311,10 +324,7 @@ export class VoxelContactBg {
 
     const posDelta =
       Math.abs(this.targetX - this.smoothX) + Math.abs(this.targetY - this.smoothY);
-    if (this.glowStrength > 0.01 && (this.pointerActive || this.glowStrength !== targetGlow)) {
-      return true;
-    }
-    return this.pointerActive && posDelta > 0.5;
+    return this.glowStrength !== targetGlow || (this.pointerActive && posDelta > 0.5);
   }
 
   private draw(): void {

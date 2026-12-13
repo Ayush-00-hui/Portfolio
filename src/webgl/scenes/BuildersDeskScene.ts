@@ -31,31 +31,31 @@ export interface InspectObjectSpec {
 export const DESK_INSPECT_SPECS: Record<DeskInspectTarget, InspectObjectSpec> = {
   monitor: {
     id: 'monitor',
-    label: '21:9 Studio Ultrawide',
+    label: 'Curved 21:9 Studio Ultrawide',
     category: 'DISPLAY // INTERACTIVE TERMINAL',
     summary: 'Cycles verified Territory Runner, 3D ULPIN, and Robotics previews alongside the read-only Studio Terminal.',
-    target: [-0.05, 0.56, -0.44],
-    distance: 1.55,
+    target: [-0.18, 0.72, -0.56],
+    distance: 1.62,
     baseYaw: 0.14,
     basePitch: 0.14,
   },
   keyboard: {
     id: 'keyboard',
-    label: '60% Mechanical Board',
-    category: 'INPUT // ANIMATED KEYCAPS',
-    summary: 'UV-mapped legend atlas with 10 independently actuated switches driven during Studio Terminal typing bursts.',
-    target: [-0.04, 0.04, 0.22],
-    distance: 0.85,
-    baseYaw: 0.22,
+    label: '60% RGB Mechanical Board & Mouse',
+    category: 'INPUT // ANIMATED KEYCAPS & RGB',
+    summary: 'Custom gasket board with glowing WASD switches, coiled GX16 aviator cable, and stealth RGB gaming mouse.',
+    target: [-0.04, 0.04, 0.26],
+    distance: 0.92,
+    baseYaw: 0.20,
     basePitch: 0.52,
   },
   robot: {
     id: 'robot',
     label: 'Mini Companion Robot',
     category: 'ROBOTICS // DESK EDITION',
-    summary: 'Blender-crafted ceramic housing with 256×160 OLED expression surface tied to pointer spring tracking.',
-    target: [-1.08, 0.24, -0.02],
-    distance: 0.78,
+    summary: 'Blender-crafted ceramic housing on magnetic dock — toggle the Arcade Switch to watch it hop up and game!',
+    target: [-1.22, 0.24, -0.02],
+    distance: 0.82,
     baseYaw: 0.42,
     basePitch: 0.26,
   },
@@ -63,8 +63,8 @@ export const DESK_INSPECT_SPECS: Record<DeskInspectTarget, InspectObjectSpec> = 
     id: 'creeper',
     label: 'Creeper Collectible',
     category: 'VOXEL // DESK PROP',
-    summary: 'Signature Minecraft-inspired figurine with localized pixel-burst click celebration and hover head tilt.',
-    target: [0.96, 0.24, 0.10],
+    summary: 'Signature Minecraft-inspired figurine on machined plinth with localized pixel-burst click celebration.',
+    target: [0.96, 0.24, 0.14],
     distance: 0.78,
     baseYaw: -0.42,
     basePitch: 0.24,
@@ -74,8 +74,8 @@ export const DESK_INSPECT_SPECS: Record<DeskInspectTarget, InspectObjectSpec> = 
     label: 'Over-Ear Studio Cans',
     category: 'AUDIO // AFTER HOURS SHORTCUT',
     summary: 'Anodized Y-yokes and acoustic pads resting on brushed aluminum stand — jumps straight to After Hours.',
-    target: [1.04, 0.28, -0.34],
-    distance: 0.92,
+    target: [1.56, 0.28, 0.34],
+    distance: 0.90,
     baseYaw: -0.52,
     basePitch: 0.28,
   },
@@ -83,19 +83,19 @@ export const DESK_INSPECT_SPECS: Record<DeskInspectTarget, InspectObjectSpec> = 
     id: 'notebook',
     label: 'Field Engineering Notebook',
     category: 'NOTES // ARCHITECTURE SKETCHES',
-    summary: 'Verified field notes covering Territory Runner loop closure, 3D ULPIN strata validation, and ML kinematics.',
-    target: [-0.92, 0.04, 0.34],
-    distance: 0.84,
+    summary: 'Open archival spread with hand-drawn Territory loop closure & ULPIN kinematics beside titanium pen.',
+    target: [-1.28, 0.04, 0.58],
+    distance: 0.82,
     baseYaw: 0.34,
     basePitch: 0.54,
   },
   pc: {
     id: 'pc',
-    label: 'SFF Workstation Tower',
+    label: 'SFF Mesh Workstation Tower',
     category: 'COMPUTE // LOCAL RENDER RIG',
-    summary: 'Brushed titanium SFF chassis inspired by the Ryzen 9 8940HX + RTX 5070 Laptop GPU production pipeline.',
-    target: [1.38, 0.22, -0.52],
-    distance: 1.05,
+    summary: 'Perforated anodized aluminum chassis with bronze heatsink fins inspired by the RTX 5070 pipeline.',
+    target: [1.72, 0.22, -0.46],
+    distance: 1.04,
     baseYaw: -0.58,
     basePitch: 0.28,
   },
@@ -104,6 +104,7 @@ export const DESK_INSPECT_SPECS: Record<DeskInspectTarget, InspectObjectSpec> = 
 export interface BuildersDeskOptions {
   reducedMotion?: boolean;
   onSelectProject?: (chapter: WorkChapterId) => void;
+  onPromptExternalLink?: (url: string) => void;
   onOpenResume?: () => void;
   onJumpToSection?: (sectionId: string) => void;
   onReadDiagnostics?: () => string[];
@@ -185,9 +186,22 @@ export class BuildersDeskScene implements SectionViewportScene {
   private isCreeperHovered = false;
   private creeperHoverBlend = 0;
   private monitorHitBox: THREE.Object3D | null = null;
+  private laptopHitBox: THREE.Object3D | null = null;
+  private readonly laptopHitMeshes: THREE.Object3D[] = [];
   private keyboardRgbMat: THREE.MeshStandardMaterial | null = null;
+  private mouseRgbMat: THREE.MeshStandardMaterial | null = null;
+  private switchLedMat: THREE.MeshStandardMaterial | null = null;
   private headphoneGroup: THREE.Object3D | null = null;
+  private gyroRingOuter: THREE.Object3D | null = null;
+  private gyroRingInner: THREE.Object3D | null = null;
+  private gyroRotor: THREE.Object3D | null = null;
+  private pcFanObj: THREE.Object3D | null = null;
+  private gameSwitchPivot: THREE.Object3D | null = null;
+  private robotGamepadGroup: THREE.Group | null = null;
+  private gyroSpinBoost = 0;
+  private rgbBurstTimer = 0;
   private screenGlowLight!: THREE.PointLight;
+  private mouseRgbLight!: THREE.PointLight;
   private hemiLight!: THREE.HemisphereLight;
   private warmKeyLight!: THREE.DirectionalLight;
   private coolRimLight!: THREE.DirectionalLight;
@@ -196,12 +210,18 @@ export class BuildersDeskScene implements SectionViewportScene {
   private lampSwitchObj: THREE.Object3D | null = null;
   private readonly lampMeshes: THREE.Object3D[] = [];
   private readonly keyboardHitMeshes: THREE.Object3D[] = [];
+  private readonly mouseHitMeshes: THREE.Object3D[] = [];
+  private readonly gameSwitchHitMeshes: THREE.Object3D[] = [];
   private readonly headphoneHitMeshes: THREE.Object3D[] = [];
   private readonly notebookHitMeshes: THREE.Object3D[] = [];
   private readonly pcHitMeshes: THREE.Object3D[] = [];
+  private readonly gyroHitMeshes: THREE.Object3D[] = [];
   private readonly keycapEntries: Array<{ mesh: THREE.Mesh; baseY: number; phaseOffset: number }> = [];
-  private isDaylightStudio = false;
-  private lampBlend = 0;
+  private isLampOn = true;
+  private lampBlend = 1;
+  private isGameMode = false;
+  private gameModeBlend = 0;
+  private gameSwitchBlend = 0;
   private keyWaveTimer = 0;
 
   // Reusable Object Inspection Camera State
@@ -215,10 +235,13 @@ export class BuildersDeskScene implements SectionViewportScene {
   private steamMesh!: THREE.InstancedMesh;
   private steamMat!: THREE.MeshBasicMaterial;
 
-  // Monitor Dynamic Screen Texture & Studio Terminal State
+  // Monitor Dynamic Screen Texture, Laptop Screen & Studio Terminal State
   private readonly screenCanvas: HTMLCanvasElement;
   private readonly screenCtx: CanvasRenderingContext2D | null;
   private readonly screenTex: THREE.CanvasTexture;
+  private readonly laptopCanvas: HTMLCanvasElement;
+  private readonly laptopCtx: CanvasRenderingContext2D | null;
+  private readonly laptopTex: THREE.CanvasTexture;
   private readonly slides: ProjectSlide[];
   private slideIndex = 0;
   private slideTimer = 0;
@@ -231,13 +254,13 @@ export class BuildersDeskScene implements SectionViewportScene {
     { text: 'Type "help" to list verified portfolio commands.', tone: 'muted' },
   ];
   private readonly computedBounds = new THREE.Box3(
-    new THREE.Vector3(-1.45, -0.05, -0.82),
-    new THREE.Vector3(1.45, 1.08, 0.72)
+    new THREE.Vector3(-2.1, -0.52, -1.15),
+    new THREE.Vector3(2.1, 1.18, 1.15)
   );
   private viewportAspect = 1.25;
-  private readonly viewDir = new THREE.Vector3(2.58, 1.98, 3.58).normalize();
-  private readonly fittedBasePos = new THREE.Vector3(2.58, 2.16, 3.58);
-  private readonly fittedBaseLook = new THREE.Vector3(0.05, 0.28, -0.02);
+  private readonly viewDir = new THREE.Vector3(2.42, 1.86, 3.35).normalize();
+  private readonly fittedBasePos = new THREE.Vector3(2.42, 1.86, 3.35);
+  private readonly fittedBaseLook = new THREE.Vector3(0.02, 0.24, -0.04);
 
   // Mini Companion Robot OLED Face
   private readonly robotOledCanvas: HTMLCanvasElement;
@@ -266,10 +289,11 @@ export class BuildersDeskScene implements SectionViewportScene {
   private disposed = false;
   private localElapsed = 0;
 
-  private readonly monitorFocusPos = new THREE.Vector3(0.08, 0.88, 1.28);
-  private readonly monitorFocusLook = new THREE.Vector3(-0.08, 0.72, -0.44);
+  private readonly monitorFocusPos = new THREE.Vector3(-0.08, 0.88, 1.25);
+  private readonly monitorFocusLook = new THREE.Vector3(-0.18, 0.72, -0.56);
 
   private readonly onSelectProject?: (chapter: WorkChapterId) => void;
+  private readonly onPromptExternalLink?: (url: string) => void;
   private readonly onOpenResume?: () => void;
   private readonly onJumpToSection?: (sectionId: string) => void;
   private readonly onReadDiagnostics?: () => string[];
@@ -280,6 +304,7 @@ export class BuildersDeskScene implements SectionViewportScene {
       (typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
     this.onSelectProject = options.onSelectProject;
+    this.onPromptExternalLink = options.onPromptExternalLink;
     this.onOpenResume = options.onOpenResume;
     this.onJumpToSection = options.onJumpToSection;
     this.onReadDiagnostics = options.onReadDiagnostics;
@@ -295,6 +320,15 @@ export class BuildersDeskScene implements SectionViewportScene {
     this.screenTex.flipY = false;
     this.screenTex.colorSpace = THREE.SRGBColorSpace;
     this.screenTex.anisotropy = 8;
+
+    this.laptopCanvas = document.createElement('canvas');
+    this.laptopCanvas.width = 640;
+    this.laptopCanvas.height = 400;
+    this.laptopCtx = this.laptopCanvas.getContext('2d');
+    this.laptopTex = this.tracker.trackTexture(new THREE.CanvasTexture(this.laptopCanvas));
+    this.laptopTex.flipY = false;
+    this.laptopTex.colorSpace = THREE.SRGBColorSpace;
+    this.laptopTex.anisotropy = 8;
 
     this.robotOledCanvas = document.createElement('canvas');
     this.robotOledCanvas.width = 256;
@@ -312,7 +346,8 @@ export class BuildersDeskScene implements SectionViewportScene {
     this.loadAssets();
 
     this.drawMonitorScreen(0, 0);
-    this.drawMiniRobotOled(0, false);
+    this.drawLaptopScreen(0);
+    this.drawMiniRobotOled(0, false, false);
     this.applyCameraPose(0);
   }
 
@@ -329,7 +364,7 @@ export class BuildersDeskScene implements SectionViewportScene {
     const safeAspect = Math.max(0.25, aspect);
     this.viewportAspect = safeAspect;
     this.camera.aspect = safeAspect;
-    this.camera.fov = safeAspect < 0.75 ? 41 : safeAspect < 1.0 ? 38 : 35;
+    this.camera.fov = safeAspect < 0.75 ? 40 : safeAspect < 1.0 ? 36 : 33;
     this.camera.updateProjectionMatrix();
     this.recomputeFittedPose();
     this.applyCameraPose(this.localElapsed);
@@ -351,12 +386,12 @@ export class BuildersDeskScene implements SectionViewportScene {
   }
 
   private recomputeFittedPose(): void {
-    const padding = this.viewportAspect < 0.8 ? 1.28 : this.viewportAspect < 1.1 ? 1.2 : 1.12;
+    const padding = this.viewportAspect < 0.8 ? 1.02 : this.viewportAspect < 1.1 ? 0.92 : 0.78;
     const tempCam = this.camera.clone();
     const fit = fitCameraToBounds(tempCam, this.computedBounds, this.viewportAspect, {
       padding,
       viewDirection: this.viewDir,
-      targetYOffsetRatio: this.viewportAspect < 0.8 ? 0.04 : 0.02,
+      targetYOffsetRatio: this.viewportAspect < 0.8 ? 0.04 : 0.015,
     });
     this.fittedBasePos.copy(fit.position);
     this.fittedBaseLook.copy(fit.target);
@@ -507,7 +542,24 @@ export class BuildersDeskScene implements SectionViewportScene {
       }
       case 'coffee':
         return {
-          outputLines: pushOut(['Brewing dark roast at -1.24x · Keep scrolling.'], 'muted'),
+          outputLines: pushOut(['Brewing dark roast at -1.68x · Keep scrolling.'], 'muted'),
+        };
+      case 'lamp':
+        this.isLampOn = !this.isLampOn;
+        DiscoveryTracker.unlock('torchbearer');
+        StudioAudio.playToggleClick();
+        return {
+          outputLines: pushOut([`Architect Lamp turned ${this.isLampOn ? 'ON' : 'OFF (full dark)'}.`], 'bronze'),
+        };
+      case 'play':
+      case 'game':
+        this.isGameMode = !this.isGameMode;
+        this.lastScreenDraw = -1;
+        this.keyWaveTimer = 1.4;
+        this.rgbBurstTimer = 1.4;
+        StudioAudio.playSwitchThrow();
+        return {
+          outputLines: pushOut([`Arcade Bot Mode ${this.isGameMode ? 'ENGAGED' : 'DISENGAGED'}.`], 'bronze'),
         };
       case 'ping':
         return {
@@ -591,6 +643,30 @@ export class BuildersDeskScene implements SectionViewportScene {
       return target;
     }
 
+    if (this.gameSwitchHitMeshes.length > 0 && this.raycaster.intersectObjects(this.gameSwitchHitMeshes, true).length > 0) {
+      this.isGameMode = !this.isGameMode;
+      this.terminalActive = false;
+      this.lastScreenDraw = -1;
+      this.keyWaveTimer = 1.4;
+      this.rgbBurstTimer = 1.4;
+      DiscoveryTracker.unlock('midnight-engineer');
+      StudioAudio.playSwitchThrow();
+      if (this.isGameMode) {
+        StudioAudio.playRobotChirp(true);
+      }
+      return null;
+    }
+
+    if (
+      (this.laptopHitBox && this.raycaster.intersectObject(this.laptopHitBox, true).length > 0) ||
+      (this.laptopHitMeshes.length > 0 &&
+        this.raycaster.intersectObjects(this.laptopHitMeshes, true).length > 0)
+    ) {
+      StudioAudio.playKeyTap();
+      this.onPromptExternalLink?.('https://github.com/Ayush-00-hui');
+      return null;
+    }
+
     if (this.miniCreeperRoot.children.length > 0 && this.raycaster.intersectObject(this.miniCreeperRoot, true).length > 0) {
       this.spawnMiniCreeperBurst();
       StudioAudio.playVoxelPop();
@@ -604,14 +680,27 @@ export class BuildersDeskScene implements SectionViewportScene {
     }
 
     if (this.lampMeshes.length > 0 && this.raycaster.intersectObjects(this.lampMeshes, true).length > 0) {
-      this.isDaylightStudio = !this.isDaylightStudio;
+      this.isLampOn = !this.isLampOn;
       DiscoveryTracker.unlock('torchbearer');
+      StudioAudio.playToggleClick();
+      return null;
+    }
+
+    if (this.mouseHitMeshes.length > 0 && this.raycaster.intersectObjects(this.mouseHitMeshes, true).length > 0) {
+      this.rgbBurstTimer = 2.0;
+      StudioAudio.playKeyTap();
+      return null;
+    }
+
+    if (this.gyroHitMeshes.length > 0 && this.raycaster.intersectObjects(this.gyroHitMeshes, true).length > 0) {
+      this.gyroSpinBoost = 3.6;
       StudioAudio.playToggleClick();
       return null;
     }
 
     if (this.keyboardHitMeshes.length > 0 && this.raycaster.intersectObjects(this.keyboardHitMeshes, true).length > 0) {
       this.keyWaveTimer = 1.8;
+      this.rgbBurstTimer = 1.6;
       StudioAudio.playKeyTap();
       return null;
     }
@@ -671,11 +760,16 @@ export class BuildersDeskScene implements SectionViewportScene {
     }
     if (hitMon) return 'interactive';
     const hardware: THREE.Object3D[] = [
+      ...(this.laptopHitBox ? [this.laptopHitBox] : []),
+      ...this.laptopHitMeshes,
+      ...this.gameSwitchHitMeshes,
       ...this.lampMeshes,
       ...this.keyboardHitMeshes,
+      ...this.mouseHitMeshes,
       ...this.headphoneHitMeshes,
       ...this.notebookHitMeshes,
       ...this.pcHitMeshes,
+      ...this.gyroHitMeshes,
     ];
     return hardware.length > 0 && this.raycaster.intersectObjects(hardware, true).length > 0
       ? 'interactive'
@@ -704,8 +798,8 @@ export class BuildersDeskScene implements SectionViewportScene {
 
   private setupLighting(): void {
     this.hemiLight = new THREE.HemisphereLight(0xedeae2, 0x16181f, 0.88);
-    this.warmKeyLight = new THREE.DirectionalLight(0xffe9ca, 1.55);
-    this.warmKeyLight.position.set(-2.4, 3.9, 2.3);
+    this.warmKeyLight = new THREE.DirectionalLight(0xffe9ca, 1.45);
+    this.warmKeyLight.position.set(1.4, 4.4, 2.5);
     this.warmKeyLight.castShadow = true;
     this.warmKeyLight.shadow.mapSize.set(1024, 1024);
     this.warmKeyLight.shadow.camera.near = 0.5;
@@ -720,15 +814,26 @@ export class BuildersDeskScene implements SectionViewportScene {
     this.coolRimLight = new THREE.DirectionalLight(0xc2d8f2, 0.76);
     this.coolRimLight.position.set(3.4, 2.2, -2.8);
 
-    // Warm industrial desk lamp pool over left mat, mug & notebook
-    this.lampPoolLight = new THREE.PointLight(0xffcb84, 1.65, 3.6, 1.7);
-    this.lampPoolLight.position.set(-0.96, 0.62, -0.34);
+    // Warm industrial desk lamp pool over left desk corner, notebook & mug
+    this.lampPoolLight = new THREE.PointLight(0xffcb84, 1.85, 3.8, 1.6);
+    this.lampPoolLight.position.set(-1.32, 0.68, 0.04);
 
-    // Soft ultrawide display bounce onto mechanical keyboard & walnut grain
-    this.screenGlowLight = new THREE.PointLight(0xb59b75, 0.42, 2.8, 1.6);
-    this.screenGlowLight.position.set(-0.06, 0.66, -0.18);
+    // Dynamic RGB glow casting real reflection onto mouse mat & stealth paddles
+    this.mouseRgbLight = new THREE.PointLight(0x22d3ee, 0.95, 1.45, 1.8);
+    this.mouseRgbLight.position.set(0.50, 0.12, 0.26);
 
-    this.scene.add(this.hemiLight, this.warmKeyLight, this.coolRimLight, this.lampPoolLight, this.screenGlowLight);
+    // Soft ultrawide display bounce onto mechanical keyboard & obsidian deck
+    this.screenGlowLight = new THREE.PointLight(0x4ade80, 0.52, 3.0, 1.6);
+    this.screenGlowLight.position.set(-0.18, 0.72, -0.22);
+
+    this.scene.add(
+      this.hemiLight,
+      this.warmKeyLight,
+      this.coolRimLight,
+      this.lampPoolLight,
+      this.mouseRgbLight,
+      this.screenGlowLight
+    );
   }
 
   private buildCoffeeSteamInstanced(): void {
@@ -798,8 +903,27 @@ export class BuildersDeskScene implements SectionViewportScene {
           obj.material = scrMat;
           return;
         }
-        obj.castShadow = !n.includes('deskmat');
-        obj.receiveShadow = true;
+        if (n.includes('laptopscreenpanel')) {
+          this.laptopHitBox = obj;
+          const lapMat = this.tracker.trackMaterial(
+            new THREE.MeshBasicMaterial({
+              map: this.laptopTex,
+              toneMapped: false,
+            })
+          );
+          obj.material = lapMat;
+          return;
+        }
+
+        const isFlatSurface =
+          n.includes('tabletop') ||
+          n.includes('deskmat') ||
+          n.includes('deskriser') ||
+          n.includes('chargingpad') ||
+          n.includes('plinth') ||
+          n.includes('coffeecoaster');
+        obj.castShadow = !n.includes('deskmat') && !n.includes('window') && !n.includes('rgb');
+        obj.receiveShadow = isFlatSurface;
 
         if (n.startsWith('lamp')) {
           this.lampMeshes.push(obj);
@@ -810,14 +934,32 @@ export class BuildersDeskScene implements SectionViewportScene {
         if (n.includes('keyboard')) {
           this.keyboardHitMeshes.push(obj);
         }
+        if (n.startsWith('mouse')) {
+          this.mouseHitMeshes.push(obj);
+        }
+        if (n.startsWith('gameswitch')) {
+          this.gameSwitchHitMeshes.push(obj);
+        }
+        if (n.startsWith('laptop')) {
+          this.laptopHitMeshes.push(obj);
+        }
         if (n.includes('headphone')) {
           this.headphoneHitMeshes.push(obj);
         }
-        if (n.includes('notebook') || n.includes('pen')) {
+        if (n.includes('notebook') || n.includes('pen') || n.includes('architectscale')) {
           this.notebookHitMeshes.push(obj);
         }
         if (n.includes('workstationpc')) {
           this.pcHitMeshes.push(obj);
+          if (n.includes('fan') && !n.includes('ring')) {
+            this.pcFanObj = obj;
+          }
+        }
+        if (n.startsWith('gyro')) {
+          this.gyroHitMeshes.push(obj);
+          if (n.includes('ringouter')) this.gyroRingOuter = obj;
+          else if (n.includes('ringinner')) this.gyroRingInner = obj;
+          else if (n.includes('rotor')) this.gyroRotor = obj;
         }
         if (n.startsWith('keytype_') && obj instanceof THREE.Mesh) {
           const idxMatch = n.match(/keytype_(\d+)/);
@@ -832,23 +974,64 @@ export class BuildersDeskScene implements SectionViewportScene {
         const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
         for (const m of mats) {
           if (m instanceof THREE.MeshStandardMaterial) {
+            if (m.map) {
+              m.map.anisotropy = 8;
+              m.map.needsUpdate = true;
+            }
             if (m.name.includes('KeyboardRGB')) {
               this.keyboardRgbMat = m;
+            } else if (m.name.includes('MouseRGBMat')) {
+              this.mouseRgbMat = m;
+            } else if (m.name.includes('GameSwitchLEDMat')) {
+              this.switchLedMat = m;
             } else if (m.name.includes('LampBulb')) {
               this.lampBulbMat = m;
+            } else if (m.name.includes('SmokedGlass')) {
+              m.transparent = true;
+              m.opacity = 0.42;
+              m.roughness = 0.08;
+              m.depthWrite = false;
             }
           }
         }
       });
       const hp = gltf.scene.getObjectByName('HeadphonesGroup');
       if (hp) this.headphoneGroup = hp;
+      const gsp = gltf.scene.getObjectByName('GameSwitchLeverPivot');
+      if (gsp) this.gameSwitchPivot = gsp;
+
+      // Generous invisible raycast volumes so Lamp & Arcade Switch click effortlessly on first try
+      const invMat = this.tracker.trackMaterial(new THREE.MeshBasicMaterial({ visible: false }));
+      const lampHitBox = new THREE.Mesh(
+        this.tracker.trackGeometry(new THREE.BoxGeometry(0.62, 0.88, 0.52)),
+        invMat
+      );
+      lampHitBox.position.set(-1.52, 0.44, -0.06);
+      this.deskHolder.add(lampHitBox);
+      this.lampMeshes.push(lampHitBox);
+
+      const switchHitBox = new THREE.Mesh(
+        this.tracker.trackGeometry(new THREE.BoxGeometry(0.42, 0.28, 0.42)),
+        invMat
+      );
+      switchHitBox.position.set(1.62, 0.09, 0.76);
+      this.deskHolder.add(switchHitBox);
+      this.gameSwitchHitMeshes.push(switchHitBox);
+
+      const laptopVolumeHit = new THREE.Mesh(
+        this.tracker.trackGeometry(new THREE.BoxGeometry(0.66, 0.48, 0.56)),
+        invMat
+      );
+      laptopVolumeHit.position.set(1.05, 0.24, -0.44);
+      this.deskHolder.add(laptopVolumeHit);
+      this.laptopHitMeshes.push(laptopVolumeHit);
 
       this.tracker.trackObject(gltf.scene);
       this.deskHolder.add(gltf.scene);
       this.recomputeBoundsAndFit();
     });
 
-    // 2. Miniature Companion Robot on Desk (left beside monitor & lamp, front visor faces camera cleanly)
+    // 2. Miniature Companion Robot on futuristic magnetic dock pad (+ handheld mini Gamepad for Arcade mode!)
     loader.load('./models/companion_robot.glb', (gltf) => {
       if (this.disposed) return;
       gltf.scene.traverse((child) => {
@@ -858,7 +1041,7 @@ export class BuildersDeskScene implements SectionViewportScene {
         }
         if (!(child instanceof THREE.Mesh)) return;
         child.castShadow = true;
-        child.receiveShadow = true;
+        child.receiveShadow = false;
         const mats = Array.isArray(child.material) ? child.material : [child.material];
         for (const m of mats) {
           if (m instanceof THREE.MeshStandardMaterial) {
@@ -876,22 +1059,43 @@ export class BuildersDeskScene implements SectionViewportScene {
       );
       oledPlane.position.set(0, 0.82, 0.506);
 
+      // Sleek floating mini gamepad held by robot when Arcade Switch is active
+      const padGroup = new THREE.Group();
+      const padBody = new THREE.Mesh(
+        this.tracker.trackGeometry(new THREE.BoxGeometry(0.56, 0.22, 0.12)),
+        this.tracker.trackMaterial(new THREE.MeshStandardMaterial({ color: 0x181c24, roughness: 0.3, metalness: 0.7 }))
+      );
+      const stickMat = this.tracker.trackMaterial(new THREE.MeshStandardMaterial({ color: 0xb59b75, roughness: 0.28, metalness: 0.85 }));
+      const stickL = new THREE.Mesh(this.tracker.trackGeometry(new THREE.CylinderGeometry(0.045, 0.045, 0.07, 14)), stickMat);
+      stickL.rotation.x = Math.PI / 2;
+      stickL.position.set(-0.16, 0.02, 0.07);
+      const glowBtnMat = this.tracker.trackMaterial(new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
+      const btnA = new THREE.Mesh(this.tracker.trackGeometry(new THREE.BoxGeometry(0.06, 0.06, 0.04)), glowBtnMat);
+      btnA.position.set(0.16, 0.04, 0.07);
+      const btnB = new THREE.Mesh(this.tracker.trackGeometry(new THREE.BoxGeometry(0.06, 0.06, 0.04)), glowBtnMat);
+      btnB.position.set(0.22, -0.02, 0.07);
+      padGroup.add(padBody, stickL, btnA, btnB);
+      padGroup.position.set(0, 0.42, 0.72);
+      padGroup.rotation.x = -0.38;
+      padGroup.scale.setScalar(0.0001);
+      this.robotGamepadGroup = padGroup;
+
       this.tracker.trackObject(gltf.scene);
-      this.miniRobotRoot.add(gltf.scene, oledPlane);
-      this.miniRobotRoot.position.set(-1.08, 0.0, -0.02);
+      this.miniRobotRoot.add(gltf.scene, oledPlane, padGroup);
+      this.miniRobotRoot.position.set(-1.22, 0.006, -0.02);
       this.miniRobotRoot.rotation.y = 0.46;
       this.miniRobotRoot.scale.setScalar(0.32);
       this.recomputeBoundsAndFit();
     });
 
-    // 3. Miniature Creeper Figurine on Desk (right edge near headphones, clear of ultrawide monitor)
+    // 3. Miniature Creeper Figurine on machined basalt display plinth
     loader.load('./models/creeper.glb', (gltf) => {
       if (this.disposed) return;
       gltf.scene.traverse((child) => {
         if (child.name === 'HeadPivot') this.miniCreeperHead = child;
         if (!(child instanceof THREE.Mesh)) return;
         child.castShadow = true;
-        child.receiveShadow = true;
+        child.receiveShadow = false;
         const mats = Array.isArray(child.material) ? child.material : [child.material];
         for (const m of mats) {
           if (m instanceof THREE.MeshStandardMaterial && m.map) {
@@ -904,11 +1108,539 @@ export class BuildersDeskScene implements SectionViewportScene {
       });
       this.tracker.trackObject(gltf.scene);
       this.miniCreeperRoot.add(gltf.scene);
-      this.miniCreeperRoot.position.set(0.96, 0.0, 0.10);
+      this.miniCreeperRoot.position.set(0.96, 0.007, 0.14);
       this.miniCreeperRoot.rotation.y = -0.48;
       this.miniCreeperRoot.scale.setScalar(0.24);
       this.recomputeBoundsAndFit();
     });
+  }
+
+  private drawLaptopScreen(t: number): void {
+    const ctx = this.laptopCtx;
+    if (!ctx) return;
+
+    const W = 640;
+    const H = 400;
+
+    // GitHub Dark Mode Profile UI (@Ayush-00-hui)
+    ctx.fillStyle = '#0D1117';
+    ctx.fillRect(0, 0, W, H);
+
+    // Top browser / GitHub navbar
+    ctx.fillStyle = '#161B22';
+    ctx.fillRect(0, 0, W, 42);
+    ctx.fillStyle = '#30363D';
+    ctx.fillRect(0, 42, W, 1);
+
+    // Octocat-style profile mark + URL bar
+    ctx.fillStyle = '#F0F6FC';
+    ctx.beginPath();
+    ctx.arc(24, 21, 9, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#0D1117';
+    ctx.beginPath();
+    ctx.arc(21, 20, 2.2, 0, Math.PI * 2);
+    ctx.arc(27, 20, 2.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#0D1117';
+    ctx.strokeStyle = '#30363D';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.roundRect(44, 9, 360, 24, 6);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '600 13px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#E6EDF3';
+    ctx.textAlign = 'left';
+    ctx.fillText('github.com/Ayush-00-hui', 56, 26);
+
+    // Live status pill top-right
+    ctx.fillStyle = this.isGameMode ? 'rgba(74, 222, 128, 0.16)' : 'rgba(181, 155, 117, 0.14)';
+    ctx.beginPath();
+    ctx.roundRect(W - 178, 10, 160, 22, 11);
+    ctx.fill();
+    ctx.fillStyle = this.isGameMode ? '#4ADE80' : '#C49A62';
+    ctx.beginPath();
+    ctx.arc(W - 164, 21, 3.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = '600 11px "IBM Plex Mono", monospace';
+    ctx.fillText(this.isGameMode ? 'DUEL // BOT SYNC' : 'OPEN GITHUB ->', W - 154, 25);
+
+    // Left Profile Column
+    ctx.fillStyle = '#161B22';
+    ctx.strokeStyle = '#B59B75';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(92, 110, 44, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = '700 28px "Syne", sans-serif';
+    ctx.fillStyle = '#E8E6E0';
+    ctx.textAlign = 'center';
+    ctx.fillText('AA', 92, 120);
+
+    ctx.textAlign = 'left';
+    ctx.font = '700 20px "Syne", sans-serif';
+    ctx.fillStyle = '#F0F6FC';
+    ctx.fillText('Ayush Arya', 28, 182);
+
+    ctx.font = '500 14px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#8B949E';
+    ctx.fillText('@Ayush-00-hui', 28, 204);
+
+    ctx.font = '500 12px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#C9D1D9';
+    ctx.fillText('AI/ML · Systems', 28, 234);
+    ctx.fillText('Geospatial & Robotics', 28, 252);
+    ctx.fillStyle = '#8B949E';
+    ctx.fillText('Delhi, India', 28, 278);
+
+    // Contribution Heatmap (lower-left compact grid)
+    const greens = ['#161B22', '#0E4429', '#006D32', '#26A641', '#39D353'];
+    for (let c = 0; c < 13; c++) {
+      for (let r = 0; r < 5; r++) {
+        const wave = Math.sin(c * 0.7 + r * 1.1 + t * 2.2);
+        const level = wave > 0.55 ? 4 : wave > 0.1 ? 3 : wave > -0.35 ? 2 : 1;
+        ctx.fillStyle = greens[level];
+        ctx.fillRect(28 + c * 11, 296 + r * 11, 8, 8);
+      }
+    }
+
+    // Right Column: Pinned Verified Repositories
+    ctx.font = '600 12px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#8B949E';
+    ctx.fillText('PINNED REPOSITORIES', 214, 72);
+
+    const pinned = [
+      {
+        name: 'Territory-Runner',
+        desc: 'GPS Loop Capture · Anti-Cheat ML',
+        lang: 'TypeScript',
+        dot: '#3178C6',
+      },
+      {
+        name: '3D-ULPIN',
+        desc: '3D Parcel Twin · Geospatial Viewer',
+        lang: 'Three.js',
+        dot: '#4ADE80',
+      },
+      {
+        name: 'Portfolio',
+        desc: 'Midnight Studio · Blender + WebGL',
+        lang: 'WebGL',
+        dot: '#B59B75',
+      },
+    ];
+
+    pinned.forEach((repo, idx) => {
+      const y = 84 + idx * 86;
+      ctx.fillStyle = '#161B22';
+      ctx.strokeStyle = '#30363D';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(214, y, 398, 74, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = '700 16px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#58A6FF';
+      ctx.fillText(repo.name, 232, y + 27);
+
+      ctx.font = '500 13px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#8B949E';
+      ctx.fillText(repo.desc, 232, y + 51);
+
+      ctx.fillStyle = repo.dot;
+      ctx.beginPath();
+      ctx.arc(522, y + 24, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '500 12px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#C9D1D9';
+      ctx.fillText(repo.lang, 534, y + 28);
+    });
+
+    // Bottom prompt CTA
+    ctx.fillStyle = '#161B22';
+    ctx.fillRect(0, H - 40, W, 40);
+    ctx.fillStyle = '#30363D';
+    ctx.fillRect(0, H - 40, W, 1);
+    ctx.font = '600 13px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#C49A62';
+    ctx.textAlign = 'center';
+    ctx.fillText('CLICK LAPTOP -> WANNA CHECK THIS OUT? (GITHUB.COM/AYUSH-00-HUI) ->', W * 0.5, H - 15);
+    ctx.textAlign = 'left';
+
+    this.laptopTex.needsUpdate = true;
+  }
+
+  private drawShadowFighter(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    facing: 1 | -1,
+    pose: {
+      crouch: number;
+      lunge: number;
+      torsoLean: number;
+      armAngle: number;
+      kickLift: number;
+      headbandWave: number;
+      bladeGlow: string;
+    },
+    isGhost = false
+  ): void {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(facing, 1);
+
+    const bodyCol = isGhost ? 'rgba(5, 6, 8, 0.35)' : '#050608';
+    const rimCol = isGhost ? 'rgba(245, 158, 11, 0.25)' : 'rgba(232, 230, 224, 0.38)';
+    const hipY = -72 + pose.crouch * 22;
+    const shoulderY = hipY - 58;
+    const torsoX = pose.torsoLean * 26;
+
+    // Headband ribbons blowing dynamically in wind
+    ctx.strokeStyle = bodyCol;
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(torsoX - 6, shoulderY - 22);
+    ctx.quadraticCurveTo(
+      torsoX - 38,
+      shoulderY - 26 + pose.headbandWave * 12,
+      torsoX - 68,
+      shoulderY - 14 - pose.headbandWave * 10
+    );
+    ctx.stroke();
+
+    // Back leg
+    ctx.strokeStyle = bodyCol;
+    ctx.lineWidth = 17;
+    ctx.beginPath();
+    ctx.moveTo(-4, hipY);
+    ctx.lineTo(-26 - pose.lunge * 14, hipY + 34);
+    ctx.lineTo(-34 - pose.lunge * 18, 0);
+    ctx.stroke();
+
+    // Front leg or high kick
+    ctx.beginPath();
+    ctx.moveTo(6, hipY);
+    if (pose.kickLift > 0.15) {
+      const kx = 54 + pose.kickLift * 36;
+      const ky = hipY - pose.kickLift * 54;
+      ctx.lineTo(kx * 0.55, hipY - pose.kickLift * 20);
+      ctx.lineTo(kx, ky);
+    } else {
+      ctx.lineTo(28 + pose.lunge * 18, hipY + 32);
+      ctx.lineTo(36 + pose.lunge * 22, 0);
+    }
+    ctx.stroke();
+
+    // Torso
+    ctx.lineWidth = 24;
+    ctx.beginPath();
+    ctx.moveTo(0, hipY + 4);
+    ctx.lineTo(torsoX, shoulderY);
+    ctx.stroke();
+
+    // Crisp rim accent along chest & shoulder so silhouette pops against twilight sun
+    ctx.strokeStyle = rimCol;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(10, hipY - 4);
+    ctx.lineTo(torsoX + 10, shoulderY);
+    ctx.stroke();
+
+    // Head
+    ctx.fillStyle = bodyCol;
+    ctx.beginPath();
+    ctx.arc(torsoX + 4, shoulderY - 18, 17, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fierce glowing eye slit
+    if (!isGhost) {
+      ctx.fillStyle = pose.bladeGlow;
+      ctx.beginPath();
+      ctx.ellipse(torsoX + 14, shoulderY - 19, 4.5, 1.8, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Sword Arm + Katana Blade
+    const shX = torsoX + 6;
+    const shY = shoulderY + 6;
+    const handX = shX + Math.cos(pose.armAngle) * 44;
+    const handY = shY + Math.sin(pose.armAngle) * 44;
+
+    ctx.strokeStyle = bodyCol;
+    ctx.lineWidth = 13;
+    ctx.beginPath();
+    ctx.moveTo(shX, shY);
+    ctx.lineTo(handX, handY);
+    ctx.stroke();
+
+    // Katana handle & curved gleaming edge
+    const bladeAng = pose.armAngle - 0.35;
+    const tipX = handX + Math.cos(bladeAng) * 84;
+    const tipY = handY + Math.sin(bladeAng) * 84;
+    ctx.strokeStyle = '#050608';
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(handX, handY);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+
+    ctx.strokeStyle = pose.bladeGlow;
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(handX + Math.cos(bladeAng) * 14, handY + Math.sin(bladeAng) * 14);
+    ctx.lineTo(tipX, tipY);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+
+  private drawArcadeGameOnMonitor(t: number, activeSlide: ProjectSlide): void {
+    const ctx = this.screenCtx;
+    if (!ctx) return;
+
+    const W = 1280;
+    const H = 540;
+    const floorY = 442;
+
+    // 1. Twilight Shadow Fight Sky Backdrop
+    const sky = ctx.createLinearGradient(0, 0, 0, floorY);
+    sky.addColorStop(0, '#07080C');
+    sky.addColorStop(0.45, '#1B1118');
+    sky.addColorStop(0.78, '#6B2118');
+    sky.addColorStop(1, '#C2591B');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, floorY);
+
+    // Giant Glowing Twilight Sun Disc
+    const sunGrad = ctx.createRadialGradient(W * 0.5, 295, 18, W * 0.5, 295, 210);
+    sunGrad.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
+    sunGrad.addColorStop(0.35, 'rgba(245, 158, 11, 0.58)');
+    sunGrad.addColorStop(0.75, 'rgba(194, 65, 12, 0.18)');
+    sunGrad.addColorStop(1, 'rgba(194, 65, 12, 0)');
+    ctx.fillStyle = sunGrad;
+    ctx.beginPath();
+    ctx.arc(W * 0.5, 295, 210, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Distant Dojo Pagoda & Bamboo Silhouettes
+    ctx.fillStyle = 'rgba(10, 11, 16, 0.72)';
+    ctx.fillRect(90, 270, 14, floorY - 270);
+    ctx.fillRect(140, 230, 10, floorY - 230);
+    ctx.fillRect(W - 140, 240, 12, floorY - 240);
+    ctx.fillRect(W - 95, 280, 10, floorY - 280);
+    // Torii Arch Silhouette centered on horizon
+    ctx.fillStyle = 'rgba(8, 9, 13, 0.82)';
+    ctx.fillRect(W * 0.5 - 170, 228, 340, 18);
+    ctx.fillRect(W * 0.5 - 140, 260, 280, 12);
+    ctx.fillRect(W * 0.5 - 118, 228, 22, floorY - 228);
+    ctx.fillRect(W * 0.5 + 96, 228, 22, floorY - 228);
+
+    // Obsidian Reflective Dojo Floor
+    const floorGrad = ctx.createLinearGradient(0, floorY, 0, H);
+    floorGrad.addColorStop(0, '#1C110E');
+    floorGrad.addColorStop(1, '#060709');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, floorY, W, H - floorY);
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.25)';
+    ctx.fillRect(0, floorY, W, 2);
+
+    // 2. Combat Choreography Loop (4.0s cinematic martial-arts exchange)
+    const cycle = t % 4.0;
+    const breath = Math.sin(t * 4.5);
+    let shadowX = W * 0.5 - 140;
+    let shadowY = floorY;
+    let roninX = W * 0.5 + 140;
+    let roninY = floorY;
+    let sArm = -0.35;
+    let rArm = -0.6;
+    let sKick = 0;
+    let rKick = 0;
+    let sLean = 0.25;
+    let rLean = 0.2;
+    let combo = 1;
+    let clashX = 0;
+    let clashY = 0;
+    let clashIntensity = 0;
+
+    if (cycle < 1.0) {
+      // Phase 1: Circling guard stance
+      shadowX = W * 0.5 - 145 + Math.sin(cycle * Math.PI) * 38;
+      roninX = W * 0.5 + 145 - Math.sin(cycle * Math.PI) * 30;
+      sArm = -0.45 + breath * 0.08;
+      rArm = -0.55 - breath * 0.08;
+    } else if (cycle < 1.7) {
+      // Phase 2: Shadow Katana Dash + Parry Sparks
+      const p = (cycle - 1.0) / 0.7;
+      shadowX = W * 0.5 - 125 + Math.sin(p * Math.PI) * 95;
+      roninX = W * 0.5 + 115;
+      sLean = 0.68;
+      sArm = -1.25 + p * 2.1;
+      rArm = -1.05;
+      clashX = (shadowX + roninX) * 0.5 + 10;
+      clashY = floorY - 108;
+      clashIntensity = Math.sin(p * Math.PI);
+      combo = 2;
+    } else if (cycle < 2.6) {
+      // Phase 3: Ronin Spinning High Kick Counter
+      const p = (cycle - 1.7) / 0.9;
+      shadowX = W * 0.5 - 135;
+      roninX = W * 0.5 + 110 - Math.sin(p * Math.PI) * 75;
+      rKick = Math.sin(p * Math.PI);
+      rLean = -0.2;
+      sLean = -0.3;
+      combo = 2;
+    } else if (cycle < 3.45) {
+      // Phase 4: Airborne Shadow Strike Crit!
+      const p = (cycle - 2.6) / 0.85;
+      shadowX = W * 0.5 - 120 + p * 185;
+      shadowY = floorY - Math.sin(p * Math.PI) * 86;
+      roninX = W * 0.5 + 110 + Math.max(0, p - 0.4) * 55;
+      sLean = 0.75;
+      sArm = -1.5 + p * 2.5;
+      rLean = -0.35;
+      clashX = roninX - 18;
+      clashY = shadowY - 96;
+      clashIntensity = p > 0.35 && p < 0.75 ? 1 : 0;
+      combo = 4;
+    } else {
+      // Phase 5: Crisp recovery
+      const p = (cycle - 3.45) / 0.55;
+      shadowX = W * 0.5 + 40 - p * 180;
+      roninX = W * 0.5 + 135;
+      combo = 1;
+    }
+
+    // Trailing shadow afterimage during aerial Shadow Strike
+    if (cycle >= 2.6 && cycle < 3.45) {
+      this.drawShadowFighter(
+        ctx,
+        shadowX - 42,
+        shadowY + 12,
+        1,
+        {
+          crouch: 0.15,
+          lunge: 0.55,
+          torsoLean: sLean,
+          armAngle: sArm - 0.3,
+          kickLift: 0,
+          headbandWave: Math.sin(t * 9),
+          bladeGlow: '#4ADE80',
+        },
+        true
+      );
+    }
+
+    // Draw Shadow (Ayush Bot) Left Fighter & Ronin Right Fighter
+    this.drawShadowFighter(ctx, shadowX, shadowY, 1, {
+      crouch: 0.2 + Math.max(0, breath * 0.05),
+      lunge: cycle >= 1.0 && cycle < 1.7 ? 0.65 : 0.25,
+      torsoLean: sLean,
+      armAngle: sArm,
+      kickLift: sKick,
+      headbandWave: Math.sin(t * 7.2),
+      bladeGlow: '#4ADE80',
+    });
+
+    this.drawShadowFighter(ctx, roninX, roninY, -1, {
+      crouch: 0.22 - Math.max(0, breath * 0.05),
+      lunge: 0.28,
+      torsoLean: rLean,
+      armAngle: rArm,
+      kickLift: rKick,
+      headbandWave: Math.cos(t * 6.5),
+      bladeGlow: '#F87171',
+    });
+
+    // Sweeping Slash Crescent Arc & Collision Spark Burst
+    if (clashIntensity > 0.08) {
+      ctx.save();
+      ctx.strokeStyle = cycle >= 2.6 ? 'rgba(74, 222, 128, 0.85)' : 'rgba(245, 158, 11, 0.85)';
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(shadowX + 34, shadowY - 96, 86, -1.1, 0.65);
+      ctx.stroke();
+
+      for (let s = 0; s < 12; s++) {
+        const ang = (s / 12) * Math.PI * 2 + t * 8;
+        const rad = 18 + (1 - clashIntensity * 0.4) * 58;
+        ctx.strokeStyle = s % 2 === 0 ? '#FEF08A' : '#4ADE80';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(clashX + Math.cos(ang) * 8, clashY + Math.sin(ang) * 8);
+        ctx.lineTo(clashX + Math.cos(ang) * rad, clashY + Math.sin(ang) * rad);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 3. Shadow Fight HUD (Health Bars, Timer, Combo)
+    ctx.fillStyle = 'rgba(7, 8, 12, 0.78)';
+    ctx.fillRect(0, 0, W, 86);
+    ctx.fillStyle = activeSlide.accentHex;
+    ctx.fillRect(0, 86, W, 2);
+
+    // Left Health Bar: AYUSH // SHADOW
+    ctx.font = '700 16px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#E8E6E0';
+    ctx.textAlign = 'left';
+    ctx.fillText('AYUSH // SHADOW BOT', 36, 30);
+
+    ctx.fillStyle = '#181B22';
+    ctx.fillRect(36, 40, 440, 18);
+    ctx.fillStyle = '#4ADE80';
+    ctx.fillRect(38, 42, 392, 14);
+
+    // Right Health Bar: RONIN
+    const roninPct = Math.max(0.32, 0.92 - ((cycle / 4.0) * 0.42));
+    ctx.font = '700 16px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#E8E6E0';
+    ctx.textAlign = 'right';
+    ctx.fillText('CYBER DOJO // RONIN', W - 36, 30);
+
+    ctx.fillStyle = '#181B22';
+    ctx.fillRect(W - 476, 40, 440, 18);
+    ctx.fillStyle = '#EF4444';
+    const rW = Math.floor(436 * roninPct);
+    ctx.fillRect(W - 38 - rW, 42, rW, 14);
+
+    // Center Round Timer
+    ctx.textAlign = 'center';
+    ctx.font = '700 13px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#C49A62';
+    ctx.fillText('ROUND 01 // SHADOW FIGHT', W * 0.5, 28);
+    const timerVal = 99 - (Math.floor(t) % 35);
+    ctx.font = '700 30px "Syne", sans-serif';
+    ctx.fillStyle = '#F0F6FC';
+    ctx.fillText(String(timerVal), W * 0.5, 64);
+
+    // Combo Badge
+    if (combo >= 2) {
+      ctx.textAlign = 'left';
+      ctx.font = '700 22px "Syne", sans-serif';
+      ctx.fillStyle = combo >= 4 ? '#4ADE80' : '#F59E0B';
+      ctx.fillText(`${combo}× SHADOW COMBO!`, 42, 134);
+    }
+
+    // Bottom thin prompt bar
+    ctx.fillStyle = 'rgba(7, 8, 12, 0.85)';
+    ctx.fillRect(0, H - 36, W, 36);
+    ctx.font = '600 14px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#A4A6AA';
+    ctx.textAlign = 'left';
+    ctx.fillText('BOT GAMEPAD SYNCED · BOTTOM-RIGHT SWITCH ACTIVE', 32, H - 13);
+    ctx.fillStyle = '#C49A62';
+    ctx.textAlign = 'right';
+    ctx.fillText('CLICK BOTTOM-RIGHT SWITCH TO EXIT ->', W - 32, H - 13);
+
+    this.screenTex.needsUpdate = true;
   }
 
   private drawMonitorScreen(slideProgress: number, t: number): void {
@@ -917,6 +1649,11 @@ export class BuildersDeskScene implements SectionViewportScene {
 
     const W = 1280;
     const H = 540;
+
+    if (!this.terminalActive && this.gameModeBlend > 0.35) {
+      this.drawArcadeGameOnMonitor(t, this.slides[this.slideIndex]);
+      return;
+    }
 
     if (this.terminalActive) {
       ctx.fillStyle = '#08090B';
@@ -1114,7 +1851,7 @@ export class BuildersDeskScene implements SectionViewportScene {
     this.screenTex.needsUpdate = true;
   }
 
-  private drawMiniRobotOled(t: number, excited: boolean): void {
+  private drawMiniRobotOled(t: number, excited: boolean, gaming: boolean): void {
     const ctx = this.robotOledCtx;
     if (!ctx) return;
 
@@ -1122,12 +1859,27 @@ export class BuildersDeskScene implements SectionViewportScene {
     ctx.fillRect(0, 0, 256, 160);
 
     const blinking = Math.sin(t * 2.1) > 0.965;
-    ctx.strokeStyle = excited ? '#fde047' : '#34d399';
-    ctx.fillStyle = excited ? '#fde047' : '#34d399';
+    const col = gaming ? '#22d3ee' : excited ? '#fde047' : '#34d399';
+    ctx.strokeStyle = col;
+    ctx.fillStyle = col;
     ctx.lineWidth = 8;
     ctx.lineCap = 'round';
 
-    if (blinking) {
+    if (gaming) {
+      ctx.beginPath();
+      ctx.moveTo(56, 86);
+      ctx.lineTo(80, 64);
+      ctx.lineTo(104, 86);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(152, 86);
+      ctx.lineTo(176, 64);
+      ctx.lineTo(200, 86);
+      ctx.stroke();
+      ctx.fillRect(92, 114, 72, 10);
+      this.robotOledTex.needsUpdate = true;
+      return;
+    } else if (blinking) {
       ctx.fillRect(62, 74, 42, 8);
       ctx.fillRect(152, 74, 42, 8);
     } else if (excited) {
@@ -1231,57 +1983,99 @@ export class BuildersDeskScene implements SectionViewportScene {
 
     this.applyCameraPose(this.localElapsed);
 
-    // Occasional tactile keystrokes + warm bronze underglow breathe (zero harsh RGB rainbow)
+    // Smooth RGB Keyboard + Stealth RGB Mouse spectrum wave + full Lamp ON/OFF + Arcade Switch Robot transition
     const slide = this.slides[this.slideIndex];
-    if (this.keyWaveTimer > 0) {
-      this.keyWaveTimer = Math.max(0, this.keyWaveTimer - dt);
+    if (this.keyWaveTimer > 0) this.keyWaveTimer = Math.max(0, this.keyWaveTimer - dt);
+    if (this.rgbBurstTimer > 0) this.rgbBurstTimer = Math.max(0, this.rgbBurstTimer - dt);
+
+    const targetGame = this.isGameMode ? 1 : 0;
+    this.gameModeBlend = reducedMotion
+      ? targetGame
+      : THREE.MathUtils.lerp(this.gameModeBlend, targetGame, Math.min(1, dt * 4.5));
+    this.gameSwitchBlend = reducedMotion
+      ? targetGame
+      : THREE.MathUtils.lerp(this.gameSwitchBlend, targetGame, Math.min(1, dt * 12));
+
+    if (this.gameSwitchPivot) {
+      this.gameSwitchPivot.rotation.x = THREE.MathUtils.lerp(-0.45, 0.45, this.gameSwitchBlend);
     }
-    const isTypingBurst = this.keyWaveTimer > 0 || (!reducedMotion && Math.sin(this.localElapsed * 0.42) > 0.78);
-    if (this.keyboardRgbMat && !reducedMotion) {
-      this.keyboardRgbMat.color.setHex(0xb59b75);
-      this.keyboardRgbMat.emissive.setHex(0xb59b75);
-      const pulseBoost = this.keyWaveTimer > 0 ? 0.35 : 0;
-      this.keyboardRgbMat.emissiveIntensity = 0.62 + Math.sin(this.localElapsed * 1.1) * 0.12 + pulseBoost;
+    if (this.switchLedMat) {
+      this.switchLedMat.color.setHex(this.isGameMode ? 0x4ade80 : 0xb59b75);
+      this.switchLedMat.emissive.setHex(this.isGameMode ? 0x4ade80 : 0xb59b75);
+      this.switchLedMat.emissiveIntensity = this.isGameMode ? 2.2 : 1.05;
     }
+
+    const isTypingBurst =
+      this.keyWaveTimer > 0 ||
+      this.gameModeBlend > 0.35 ||
+      (!reducedMotion && Math.sin(this.localElapsed * 0.42) > 0.78);
+
+    if (!reducedMotion) {
+      const rgbSpeed = this.isGameMode || this.rgbBurstTimer > 0 ? 0.34 : 0.14;
+      const hueKb = (0.44 + Math.sin(this.localElapsed * rgbSpeed) * 0.12 + 1) % 1;
+      const hueMouse = (0.50 + Math.cos(this.localElapsed * rgbSpeed * 1.15) * 0.18 + 1) % 1;
+      const boost = this.isGameMode || this.rgbBurstTimer > 0 ? 0.65 : 0;
+
+      if (this.keyboardRgbMat) {
+        this.keyboardRgbMat.color.setHSL(hueKb, 0.78, 0.56);
+        this.keyboardRgbMat.emissive.setHSL(hueKb, 0.85, 0.52);
+        this.keyboardRgbMat.emissiveIntensity = 1.15 + Math.sin(this.localElapsed * 1.5) * 0.18 + boost;
+      }
+      if (this.mouseRgbMat) {
+        this.mouseRgbMat.color.setHSL(hueMouse, 0.85, 0.58);
+        this.mouseRgbMat.emissive.setHSL(hueMouse, 0.90, 0.55);
+        this.mouseRgbMat.emissiveIntensity = 1.65 + Math.sin(this.localElapsed * 2.1) * 0.25 + boost;
+      }
+      if (this.mouseRgbLight) {
+        this.mouseRgbLight.color.setHSL(hueMouse, 0.88, 0.58);
+        this.mouseRgbLight.intensity = 0.85 + boost * 0.75 + Math.sin(this.localElapsed * 2.1) * 0.15;
+      }
+    }
+
     if (this.keycapEntries.length > 0 && !reducedMotion) {
       for (const k of this.keycapEntries) {
         if (isTypingBurst) {
-          const strike = Math.max(0, Math.sin(this.localElapsed * 13.5 + k.phaseOffset));
+          const strike = Math.max(0, Math.sin(this.localElapsed * (this.isGameMode ? 17.0 : 13.5) + k.phaseOffset));
           const tap = Math.pow(strike, 6);
-          k.mesh.position.y = k.baseY - tap * 0.0065;
+          k.mesh.position.y = k.baseY - tap * 0.007;
         } else {
           k.mesh.position.y = THREE.MathUtils.lerp(k.mesh.position.y, k.baseY, Math.min(1, dt * 14));
         }
       }
     }
 
-    // Smooth Warm Lamp On <-> Soft Studio Daylight Lamp Off transition
-    const targetLampBlend = this.isDaylightStudio ? 1 : 0;
-    this.lampBlend = THREE.MathUtils.lerp(this.lampBlend, targetLampBlend, Math.min(1, dt * 5));
+    // Complete Lamp ON <-> Lamp Completely OFF (true dark-room studio cutoff spotlighting glowing RGB hardware)
+    const targetLampBlend = this.isLampOn ? 1 : 0;
+    this.lampBlend = reducedMotion
+      ? targetLampBlend
+      : THREE.MathUtils.lerp(this.lampBlend, targetLampBlend, Math.min(1, dt * 8.5));
     if (this.lampSwitchObj) {
-      this.lampSwitchObj.rotation.y = this.lampBlend * Math.PI * 0.65;
+      this.lampSwitchObj.rotation.y = (1 - this.lampBlend) * Math.PI * 0.75;
     }
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.16, 0.55, this.lampBlend);
     if (this.hemiLight && this.warmKeyLight && this.lampPoolLight && this.coolRimLight) {
-      this.hemiLight.intensity = THREE.MathUtils.lerp(0.88, 1.32, this.lampBlend);
-      this.warmKeyLight.intensity = THREE.MathUtils.lerp(1.55, 1.88, this.lampBlend);
+      this.hemiLight.intensity = THREE.MathUtils.lerp(0.24, 0.88, this.lampBlend);
+      this.warmKeyLight.intensity = THREE.MathUtils.lerp(0.28, 1.45, this.lampBlend);
       this.warmKeyLight.color.setRGB(
-        THREE.MathUtils.lerp(1.0, 0.96, this.lampBlend),
-        THREE.MathUtils.lerp(0.914, 0.97, this.lampBlend),
-        THREE.MathUtils.lerp(0.784, 1.0, this.lampBlend)
+        THREE.MathUtils.lerp(0.76, 1.0, this.lampBlend),
+        THREE.MathUtils.lerp(0.84, 0.914, this.lampBlend),
+        THREE.MathUtils.lerp(0.98, 0.784, this.lampBlend)
       );
-      this.coolRimLight.intensity = THREE.MathUtils.lerp(0.76, 1.08, this.lampBlend);
-      this.lampPoolLight.intensity = THREE.MathUtils.lerp(1.65, 0.14, this.lampBlend);
+      this.coolRimLight.intensity = THREE.MathUtils.lerp(0.45, 0.76, this.lampBlend);
+      // True 0% cutoff when lamp is turned OFF
+      this.lampPoolLight.intensity = 1.95 * this.lampBlend;
       if (this.lampBulbMat) {
-        this.lampBulbMat.emissiveIntensity = THREE.MathUtils.lerp(2.6, 0.24, this.lampBlend);
+        this.lampBulbMat.emissiveIntensity = 2.8 * this.lampBlend;
+        this.lampBulbMat.color.setScalar(0.18 + 0.82 * this.lampBlend);
       }
     }
 
     if (this.screenGlowLight) {
-      this.screenGlowLight.color.setHex(slide.accentColor);
-      this.screenGlowLight.intensity = 0.36 + Math.sin(this.localElapsed * 1.1) * 0.05;
+      this.screenGlowLight.color.setHex(this.isGameMode ? 0x4ade80 : slide.accentColor);
+      this.screenGlowLight.intensity = (this.isGameMode ? 0.65 : 0.42) + Math.sin(this.localElapsed * 1.1) * 0.06;
     }
 
-    // Restrained procedural coffee steam wisps above stoneware mug (-1.24, y, 0.34)
+    // Restrained procedural coffee steam wisps above stoneware mug (-1.68, y, 0.26)
     if (this.steamMesh) {
       if (!this.isActive || reducedMotion) {
         this.steamMesh.count = 0;
@@ -1291,9 +2085,9 @@ export class BuildersDeskScene implements SectionViewportScene {
           const cycle = (this.localElapsed * 0.32 + i / 6) % 1;
           const fade = Math.sin(cycle * Math.PI);
           this.dummy.position.set(
-            -1.24 + Math.sin(cycle * 5.2 + i * 1.7) * 0.024,
-            0.165 + cycle * 0.17,
-            0.34 + Math.cos(cycle * 4.1 + i * 1.1) * 0.018
+            -1.68 + Math.sin(cycle * 5.2 + i * 1.7) * 0.024,
+            0.175 + cycle * 0.17,
+            0.26 + Math.cos(cycle * 4.1 + i * 1.1) * 0.018
           );
           this.dummy.rotation.set(0, this.camera.rotation.y, cycle * 0.8 + i);
           this.dummy.scale.setScalar(Math.max(0.01, (0.55 + cycle * 0.85) * fade));
@@ -1304,25 +2098,58 @@ export class BuildersDeskScene implements SectionViewportScene {
       }
     }
 
-    // Monitor texture refresh (~15Hz while active for crisp progress bar without spamming uploads)
+    // Monitor, Game Mode Arcade & Laptop screen refresh (~15Hz while active)
     const nowBucket = Math.floor(this.localElapsed * 15);
     if (nowBucket !== this.lastScreenDraw) {
       this.lastScreenDraw = nowBucket;
       this.drawMonitorScreen(this.slideTimer / this.slideDuration, this.localElapsed);
+      this.drawLaptopScreen(this.localElapsed);
     }
 
-    // Mini Robot curious idle & blink
+    // Mini Robot smoothly hops between Docked Idle (-1.22, -0.02) and Active Gaming Pose (-0.74, +0.22)!
     if (this.miniRobotRoot.children.length > 0 && !reducedMotion) {
       if (this.robotExcitedTimer > 0) this.robotExcitedTimer = Math.max(0, this.robotExcitedTimer - dt);
       const excited = this.robotExcitedTimer > 0;
-      const bounce = excited ? Math.abs(Math.sin(this.localElapsed * 12)) * 0.045 : Math.sin(this.localElapsed * 1.9) * 0.006;
-      this.miniRobotRoot.position.y = bounce;
-      this.miniRobotRoot.rotation.y = 0.46 + Math.sin(this.localElapsed * 0.9) * 0.08 + this.springPos.x * 0.14;
+      const gEase = THREE.MathUtils.smoothstep(this.gameModeBlend, 0, 1);
+      const transitionHop = Math.sin(gEase * Math.PI) * 0.22;
+      const gamingModeActive = gEase > 0.45;
+      const playBounce = gamingModeActive
+        ? Math.abs(Math.sin(this.localElapsed * 5.4)) * 0.022
+        : excited
+          ? Math.abs(Math.sin(this.localElapsed * 12)) * 0.045
+          : Math.sin(this.localElapsed * 1.9) * 0.005;
+
+      this.miniRobotRoot.position.x = THREE.MathUtils.lerp(-1.22, -0.78, gEase);
+      this.miniRobotRoot.position.z = THREE.MathUtils.lerp(-0.02, 0.04, gEase);
+      this.miniRobotRoot.position.y = 0.006 + gEase * 0.012 + transitionHop + playBounce;
+
+      const idleYaw = 0.46 + Math.sin(this.localElapsed * 0.9) * 0.08 + this.springPos.x * 0.14;
+      const playYaw = 0.82 + Math.sin(this.localElapsed * 3.1) * 0.24;
+      this.miniRobotRoot.rotation.y = THREE.MathUtils.lerp(idleYaw, playYaw, gEase);
+      this.miniRobotRoot.rotation.z = gamingModeActive ? Math.sin(this.localElapsed * 3.1) * 0.09 : 0;
+
+      if (this.robotGamepadGroup) {
+        const padScale = THREE.MathUtils.smoothstep(this.gameModeBlend, 0.25, 0.9);
+        this.robotGamepadGroup.scale.setScalar(Math.max(0.0001, padScale));
+        this.robotGamepadGroup.position.y = 0.42 + Math.sin(this.localElapsed * 5.4) * 0.03 * padScale;
+      }
+
       this.robotBlinkTimer += dt;
       if (this.robotBlinkTimer > 0.12) {
         this.robotBlinkTimer = 0;
-        this.drawMiniRobotOled(this.localElapsed, excited);
+        this.drawMiniRobotOled(this.localElapsed, excited, gamingModeActive);
       }
+    }
+
+    // Gyroscope gimbal precession & PC fan rotation
+    if (!reducedMotion) {
+      if (this.gyroSpinBoost > 0) {
+        this.gyroSpinBoost = Math.max(0, this.gyroSpinBoost - dt * 1.8);
+      }
+      if (this.gyroRingOuter) this.gyroRingOuter.rotation.y += dt * (0.28 + this.gyroSpinBoost * 0.8);
+      if (this.gyroRingInner) this.gyroRingInner.rotation.x += dt * (0.42 + this.gyroSpinBoost * 1.1);
+      if (this.gyroRotor) this.gyroRotor.rotation.z += dt * (1.45 + this.gyroSpinBoost * 3.2);
+      if (this.pcFanObj) this.pcFanObj.rotation.x += dt * 3.4;
     }
 
     // Mini Creeper occasional curious head tilt + subtle attentive look on torch hover
