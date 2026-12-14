@@ -452,16 +452,16 @@ export class CatVibeCanvas {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
-  private updateRuntimeMood(cat: CatConfig, rt: CatRuntime, dt: number, t: number): void {
+  private updateRuntimeMood(cat: CatConfig, rt: CatRuntime, dt: number, t: number, wallDt = dt): void {
     if (rt.clickResetTimer > 0) {
-      rt.clickResetTimer = Math.max(0, rt.clickResetTimer - dt);
+      rt.clickResetTimer = Math.max(0, rt.clickResetTimer - wallDt);
       if (rt.clickResetTimer === 0) rt.clickCount = 0;
     }
-    if (rt.happyTimer > 0) rt.happyTimer = Math.max(0, rt.happyTimer - dt);
-    if (rt.annoyedTimer > 0) rt.annoyedTimer = Math.max(0, rt.annoyedTimer - dt);
-    if (rt.adjustTimer > 0) rt.adjustTimer = Math.max(0, rt.adjustTimer - dt);
+    if (rt.happyTimer > 0) rt.happyTimer = Math.max(0, rt.happyTimer - wallDt);
+    if (rt.annoyedTimer > 0) rt.annoyedTimer = Math.max(0, rt.annoyedTimer - wallDt);
+    if (rt.adjustTimer > 0) rt.adjustTimer = Math.max(0, rt.adjustTimer - wallDt);
     if (rt.bubbleTimer > 0) {
-      rt.bubbleTimer = Math.max(0, rt.bubbleTimer - dt);
+      rt.bubbleTimer = Math.max(0, rt.bubbleTimer - wallDt);
       if (rt.bubbleTimer === 0) rt.bubbleText = null;
     }
 
@@ -1408,7 +1408,8 @@ export class CatVibeCanvas {
   private renderFrame(now: number): void {
     if (!this.ctx) return;
 
-    const dt = Math.min(Math.max((now - this.lastNow) * 0.001, 0.001), 0.05);
+    const wallDt = Math.min(Math.max((now - this.lastNow) * 0.001, 0.001), 0.5);
+    const dt = Math.min(wallDt, 0.05);
     this.lastNow = now;
     const t = now * 0.001;
 
@@ -1417,7 +1418,7 @@ export class CatVibeCanvas {
         this.partyTimer = 0;
         this.canvas.removeAttribute('data-party');
       } else {
-        this.partyTimer = Math.max(0, this.partyTimer - dt);
+        this.partyTimer = Math.max(0, this.partyTimer - wallDt);
         if (this.partyTimer === 0) {
           this.canvas.removeAttribute('data-party');
         }
@@ -1448,7 +1449,7 @@ export class CatVibeCanvas {
     this.errorBlend += (targetError - this.errorBlend) * lerpRate;
 
     for (let i = 0; i < this.cats.length; i++) {
-      this.updateRuntimeMood(this.cats[i], this.runtimes[i], dt, t);
+      this.updateRuntimeMood(this.cats[i], this.runtimes[i], dt, t, wallDt);
     }
 
     this.ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);

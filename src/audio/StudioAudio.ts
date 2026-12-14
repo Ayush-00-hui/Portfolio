@@ -67,8 +67,24 @@ class StudioAudioEngine {
     return true;
   }
 
+  /** Routes audio cleanly through StereoPannerNode when horizontal pan (-1..+1) is provided. */
+  private connectOut(ctx: AudioContext, node: AudioNode, pan?: number): void {
+    if (
+      typeof pan === 'number' &&
+      Math.abs(pan) > 0.02 &&
+      typeof ctx.createStereoPanner === 'function'
+    ) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, pan)), ctx.currentTime);
+      node.connect(panner);
+      panner.connect(ctx.destination);
+    } else {
+      node.connect(ctx.destination);
+    }
+  }
+
   /** Soft filtered mechanical PBT keycap click (~24ms). */
-  public playKeyTap(): void {
+  public playKeyTap(pan?: number): void {
     if (!this.canTrigger(28)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -84,13 +100,13 @@ class StudioAudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    this.connectOut(ctx, gain, pan);
     osc.start(now);
     osc.stop(now + 0.03);
   }
 
   /** Crisp hardware toggle click (lamp, X-ray, quality preset). */
-  public playToggleClick(): void {
+  public playToggleClick(pan?: number): void {
     if (!this.canTrigger(45)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -106,13 +122,13 @@ class StudioAudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.04);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    this.connectOut(ctx, gain, pan);
     osc.start(now);
     osc.stop(now + 0.045);
   }
 
   /** Gentle two-note warm interface confirmation (~110ms). */
-  public playConfirm(): void {
+  public playConfirm(pan?: number): void {
     if (!this.canTrigger(70)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -128,14 +144,14 @@ class StudioAudioEngine {
       gain.gain.setValueAtTime(0.028, start);
       gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.085);
       osc.connect(gain);
-      gain.connect(ctx.destination);
+      this.connectOut(ctx, gain, pan);
       osc.start(start);
       osc.stop(start + 0.09);
     });
   }
 
   /** Soft rounded voxel pop (Creeper or territory capture). */
-  public playVoxelPop(): void {
+  public playVoxelPop(pan?: number): void {
     if (!this.canTrigger(45)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -151,13 +167,13 @@ class StudioAudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.05);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    this.connectOut(ctx, gain, pan);
     osc.start(now);
     osc.stop(now + 0.055);
   }
 
   /** Playful companion robot harmonic chirp. */
-  public playRobotChirp(excited = false): void {
+  public playRobotChirp(excited = false, pan?: number): void {
     if (!this.canTrigger(80)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -174,13 +190,13 @@ class StudioAudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.12);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    this.connectOut(ctx, gain, pan);
     osc.start(now);
     osc.stop(now + 0.125);
   }
 
   /** Mechanical toggle switch throw (~34ms). */
-  public playSwitchThrow(): void {
+  public playSwitchThrow(pan?: number): void {
     if (!this.canTrigger(45)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -196,13 +212,13 @@ class StudioAudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.035);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    this.connectOut(ctx, gain, pan);
     osc.start(now);
     osc.stop(now + 0.038);
   }
 
   /** Subtle brass rotary detent tick (~26ms). */
-  public playDialDetent(): void {
+  public playDialDetent(pan?: number): void {
     if (!this.canTrigger(35)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -218,7 +234,7 @@ class StudioAudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    this.connectOut(ctx, gain, pan);
     osc.start(now);
     osc.stop(now + 0.03);
   }
@@ -385,7 +401,7 @@ class StudioAudioEngine {
   }
 
   /** Crisp mechanical detent click for Achievement Vault / rotary transitions. */
-  public playDetentClick(): void {
+  public playDetentClick(pan?: number): void {
     if (!this.canTrigger(42)) return;
     const ctx = this.ensureContext();
     if (!ctx) return;
@@ -401,7 +417,7 @@ class StudioAudioEngine {
     gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.026);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    this.connectOut(ctx, gain, pan);
     osc.start(now);
     osc.stop(now + 0.03);
   }

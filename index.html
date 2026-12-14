@@ -308,6 +308,23 @@
             </div>
             <a href="#experience" class="who-constellation-status" id="who-constellation-status" hidden></a>
           </div>
+          <div class="who-qa-box" aria-label="Ask about Ayush's verified work">
+            <form class="who-qa-form" id="who-qa-form">
+              <label class="sr-only" for="who-qa-input">Ask about projects, skills, or internships</label>
+              <input
+                type="text"
+                id="who-qa-input"
+                class="who-qa-input"
+                placeholder="Ask studio stack (e.g. PostGIS, Territory Runner, internships, FastAPI...)"
+                autocomplete="off"
+              />
+              <button type="submit" class="pill-btn who-qa-submit">Ask Stack</button>
+            </form>
+            <div class="who-qa-reply" id="who-qa-reply" hidden aria-live="polite">
+              <p class="who-qa-answer" id="who-qa-answer"></p>
+              <a href="#experience" class="who-qa-cta" id="who-qa-cta">Inspect →</a>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -1109,6 +1126,14 @@
     </aside>
 
     <div class="discovery-toast" id="discovery-toast" role="status" aria-live="polite" hidden></div>
+
+    <aside class="studio-perf-hud" id="studio-perf-hud" aria-label="Live WebGL2 Performance Profiler" hidden>
+      <div class="perf-hud-head">
+        <span>WEBGL2 PROFILER</span>
+        <button type="button" class="pill-btn perf-hud-close" id="perf-hud-close" aria-label="Close profiler">✕</button>
+      </div>
+      <div class="perf-hud-metrics" id="perf-hud-metrics">FPS -- · -- ms · Draws --</div>
+    </aside>
 
     <!-- Case Study / Résumé / ML Lab Modal -->
     <div class="modal-backdrop" id="modal-backdrop" hidden>

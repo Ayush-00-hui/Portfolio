@@ -256,6 +256,14 @@ export class BuildersDeskScene implements SectionViewportScene {
   private steamMesh!: THREE.InstancedMesh;
   private steamMat!: THREE.MeshBasicMaterial;
 
+  // Dynamic Hand-Drawn Engineering Notebook Spread (3 interactive pages) + Gold Mode Reward
+  private readonly notebookCanvas: HTMLCanvasElement;
+  private readonly notebookCtx: CanvasRenderingContext2D | null;
+  private readonly notebookTex: THREE.CanvasTexture;
+  private notebookPageIdx = 0;
+  private isGoldMode = false;
+  private goldBlend = 0;
+
   // Monitor Dynamic Screen Texture, Laptop Screen & Studio Terminal State
   private readonly screenCanvas: HTMLCanvasElement;
   private readonly screenCtx: CanvasRenderingContext2D | null;
@@ -352,6 +360,16 @@ export class BuildersDeskScene implements SectionViewportScene {
     this.laptopTex.flipY = false;
     this.laptopTex.colorSpace = THREE.SRGBColorSpace;
     this.laptopTex.anisotropy = 2;
+
+    this.notebookCanvas = document.createElement('canvas');
+    this.notebookCanvas.width = 512;
+    this.notebookCanvas.height = 360;
+    this.notebookCtx = this.notebookCanvas.getContext('2d');
+    this.notebookTex = this.tracker.trackTexture(new THREE.CanvasTexture(this.notebookCanvas));
+    this.notebookTex.flipY = false;
+    this.notebookTex.colorSpace = THREE.SRGBColorSpace;
+    this.notebookTex.anisotropy = 2;
+    this.drawNotebookPage();
 
     this.robotOledCanvas = document.createElement('canvas');
     this.robotOledCanvas.width = 256;
@@ -594,9 +612,24 @@ export class BuildersDeskScene implements SectionViewportScene {
       case 'lamp':
         this.isLampOn = !this.isLampOn;
         DiscoveryTracker.unlock('torchbearer');
-        StudioAudio.playToggleClick();
+        StudioAudio.playToggleClick(-0.5);
         return {
           outputLines: pushOut([`Architect Lamp turned ${this.isLampOn ? 'ON' : 'OFF (full dark)'}.`], 'bronze'),
+        };
+      case 'gold':
+        if (!DiscoveryTracker.isAllUnlocked()) {
+          return {
+            outputLines: pushOut(
+              [`Master Key locked (${DiscoveryTracker.getUnlockedIds().length}/${DiscoveryTracker.getTotalCount()} secrets). Unlock all secrets to activate Midnight Gold.`],
+              'muted'
+            ),
+          };
+        }
+        this.isGoldMode = !this.isGoldMode;
+        this.triggerGoldConfetti();
+        StudioAudio.playConfirm();
+        return {
+          outputLines: pushOut([`Midnight Gold Master Preset ${this.isGoldMode ? 'ENGAGED' : 'OFF'}.`], 'bronze'),
         };
       case 'play':
       case 'game':
@@ -733,15 +766,17 @@ export class BuildersDeskScene implements SectionViewportScene {
       return null;
     }
 
+    const pan = THREE.MathUtils.clamp(nx * 0.72, -0.82, 0.82);
+
     if (this.mouseHitMeshes.length > 0 && this.raycaster.intersectObjects(this.mouseHitMeshes, true).length > 0) {
       this.rgbBurstTimer = 2.0;
-      StudioAudio.playKeyTap();
+      StudioAudio.playKeyTap(pan);
       return null;
     }
 
     if (this.gyroHitMeshes.length > 0 && this.raycaster.intersectObjects(this.gyroHitMeshes, true).length > 0) {
       this.gyroSpinBoost = 3.6;
-      StudioAudio.playToggleClick();
+      StudioAudio.playToggleClick(pan);
       return null;
     }
 
@@ -749,30 +784,34 @@ export class BuildersDeskScene implements SectionViewportScene {
       this.coffeeBoostTimer = 3.4;
       this.lastScreenDraw = -1;
       DiscoveryTracker.unlock('midnight-engineer');
-      StudioAudio.playConfirm();
+      StudioAudio.playConfirm(pan);
       return null;
     }
 
     if (this.keyboardHitMeshes.length > 0 && this.raycaster.intersectObjects(this.keyboardHitMeshes, true).length > 0) {
       this.keyWaveTimer = 1.8;
       this.rgbBurstTimer = 1.6;
-      StudioAudio.playKeyTap();
+      StudioAudio.playKeyTap(pan);
       return null;
     }
 
     if (this.headphoneHitMeshes.length > 0 && this.raycaster.intersectObjects(this.headphoneHitMeshes, true).length > 0) {
       DiscoveryTracker.unlock('midnight-engineer');
-      StudioAudio.playToggleClick();
+      StudioAudio.playToggleClick(pan);
       this.onJumpToSection?.('after-hours');
       return null;
     }
 
     if (this.notebookHitMeshes.length > 0 && this.raycaster.intersectObjects(this.notebookHitMeshes, true).length > 0) {
+      this.notebookPageIdx = (this.notebookPageIdx + 1) % 3;
+      this.drawNotebookPage();
+      StudioAudio.playToggleClick(pan);
       this.inspectObject('notebook');
       return null;
     }
 
     if (this.pcHitMeshes.length > 0 && this.raycaster.intersectObjects(this.pcHitMeshes, true).length > 0) {
+      StudioAudio.playConfirm(pan);
       this.inspectObject('pc');
       return null;
     }
@@ -1077,6 +1116,9 @@ export class BuildersDeskScene implements SectionViewportScene {
               this.switchLedMat = m;
             } else if (m.name.includes('LampBulb')) {
               this.lampBulbMat = m;
+            } else if (m.name.includes('NotebookSpreadMat')) {
+              m.map = this.notebookTex;
+              m.needsUpdate = true;
             } else if (m.name.includes('SmokedGlass')) {
               m.transparent = true;
               m.opacity = 0.42;
@@ -2334,6 +2376,98 @@ export class BuildersDeskScene implements SectionViewportScene {
     this.camera.lookAt(deskLook);
   }
 
+  public triggerGoldConfetti(): void {
+    const palette = [0xdfaa5d, 0xfbbf24, 0x4ade80, 0xfaf7ef];
+    const origin = new THREE.Vector3(-0.1, 0.45, 0.05);
+    for (let i = 0; i < 20; i++) {
+      if (this.miniBurstPool.length >= 24) break;
+      const a = (i / 20) * Math.PI * 2;
+      const spd = 0.8 + Math.random() * 1.1;
+      this.miniBurstPool.push({
+        pos: origin.clone().add(new THREE.Vector3((Math.random() - 0.5) * 1.1, 0, (Math.random() - 0.5) * 0.4)),
+        vel: new THREE.Vector3(Math.cos(a) * spd, 1.3 + Math.random() * 1.2, Math.sin(a) * spd),
+        rot: new THREE.Euler(Math.random() * 3, Math.random() * 3, 0),
+        scale: 0.72 + Math.random() * 0.48,
+        life: 0,
+        maxLife: 0.95 + Math.random() * 0.35,
+        color: new THREE.Color(palette[i % palette.length]),
+      });
+    }
+  }
+
+  public setGoldMode(enabled: boolean): void {
+    this.isGoldMode = enabled;
+    if (enabled) this.triggerGoldConfetti();
+  }
+
+  private drawNotebookPage(): void {
+    const ctx = this.notebookCtx;
+    if (!ctx) return;
+
+    const W = 512;
+    const H = 360;
+    ctx.fillStyle = '#EFE9DD';
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle lined paper + central spine crease
+    ctx.strokeStyle = 'rgba(74, 86, 112, 0.14)';
+    ctx.lineWidth = 1;
+    for (let y = 34; y < H - 18; y += 22) {
+      ctx.beginPath();
+      ctx.moveTo(20, y);
+      ctx.lineTo(W - 20, y);
+      ctx.stroke();
+    }
+    ctx.fillStyle = 'rgba(30, 32, 38, 0.16)';
+    ctx.fillRect(W * 0.5 - 2, 0, 4, H);
+
+    ctx.font = '700 13px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#1E2430';
+    ctx.fillText(`FIELD NOTES // 0${this.notebookPageIdx + 1}/03`, 26, 26);
+
+    ctx.strokeStyle = '#1A365D';
+    ctx.lineWidth = 2.2;
+    if (this.notebookPageIdx === 0) {
+      // Sketch 01: Territory Runner GPS Loop Closure Diagram
+      ctx.beginPath();
+      ctx.moveTo(64, 210);
+      ctx.quadraticCurveTo(96, 86, 194, 128);
+      ctx.quadraticCurveTo(222, 232, 124, 250);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+      ctx.fill();
+
+      ctx.font = '600 12px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#14532D';
+      ctx.fillText('ST_Union(turf)', 282, 112);
+      ctx.fillText('Δv <= 11.4 m/s', 282, 146);
+      ctx.fillText('Snap R = 18m', 282, 180);
+    } else if (this.notebookPageIdx === 1) {
+      // Sketch 02: 3D ULPIN Multi-Storey Strata Extrusion
+      for (let f = 0; f < 3; f++) {
+        ctx.strokeRect(72, 198 - f * 48, 128, 34);
+      }
+      ctx.font = '600 12px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#78350F';
+      ctx.fillText('2D PARCEL -> 3D', 282, 112);
+      ctx.fillText('FastAPI + PostGIS', 282, 146);
+      ctx.fillText('Subsurface Pipes', 282, 180);
+    } else {
+      // Sketch 03: Production LLM Pipeline
+      [74, 152, 230].forEach((bx) => {
+        ctx.strokeRect(bx, 132, 54, 42);
+      });
+      ctx.font = '600 12px "IBM Plex Mono", monospace';
+      ctx.fillStyle = '#1E2430';
+      ctx.fillText('300+ REQ / DAY', 282, 124);
+      ctx.fillText('Schema Guard -> Retry', 282, 158);
+      ctx.fillText('Click page to flip', 282, 260);
+    }
+
+    this.notebookTex.needsUpdate = true;
+  }
+
   /** Depresses matching 3D keycaps live as the visitor types and triggers "gg" Game Mode shortcut. */
   public handlePhysicalKeystroke(rawKey: string): boolean {
     if (!this.isActive || this.disposed || this.terminalActive) return false;
@@ -2344,7 +2478,8 @@ export class BuildersDeskScene implements SectionViewportScene {
       const neighbor = this.keycapEntries[(idx + 1) % this.keycapEntries.length];
       neighbor.hitTimer = Math.max(neighbor.hitTimer, 0.12);
       this.rgbBurstTimer = Math.max(this.rgbBurstTimer, 0.85);
-      StudioAudio.playKeyTap();
+      const keyPan = (((code % 7) - 3) / 3) * 0.24;
+      StudioAudio.playKeyTap(keyPan);
     }
 
     if (/^[a-zA-Z]$/.test(rawKey)) {
@@ -2421,6 +2556,10 @@ export class BuildersDeskScene implements SectionViewportScene {
     this.gameModeBlend = reducedMotion
       ? targetGame
       : THREE.MathUtils.lerp(this.gameModeBlend, targetGame, Math.min(1, dt * 4.5));
+    const targetGold = this.isGoldMode ? 1 : 0;
+    this.goldBlend = reducedMotion
+      ? targetGold
+      : THREE.MathUtils.lerp(this.goldBlend, targetGold, Math.min(1, dt * 4.2));
     this.gameSwitchBlend = reducedMotion
       ? targetGame
       : THREE.MathUtils.lerp(this.gameSwitchBlend, targetGame, Math.min(1, dt * 12));
@@ -2520,9 +2659,12 @@ export class BuildersDeskScene implements SectionViewportScene {
 
     if (this.fxGlowLight) {
       this.hpTmpCol.setHex(slide.accentColor).lerp(new THREE.Color(0xa855f7), gEase);
+      if (this.goldBlend > 0.01) {
+        this.hpTmpCol.lerp(new THREE.Color(0xdfaa5d), this.goldBlend * (1 - gEase));
+      }
       this.fxGlowLight.color.copy(this.hpTmpCol);
       const pulse = reducedMotion ? 1 : 1 + Math.sin(this.localElapsed * (this.isGameMode ? 3.2 : 1.3)) * 0.12;
-      this.fxGlowLight.intensity = THREE.MathUtils.lerp(0.78, 2.35, gEase) * pulse;
+      this.fxGlowLight.intensity = (THREE.MathUtils.lerp(0.78, 2.35, gEase) + this.goldBlend * 0.45) * pulse;
     }
 
     // Restrained procedural coffee steam wisps above stoneware mug (-1.68, y, 0.26) — surges on espresso click

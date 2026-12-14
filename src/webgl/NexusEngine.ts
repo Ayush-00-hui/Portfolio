@@ -122,6 +122,7 @@ export class NexusEngine {
   private idlePrefetchTimer: number | null = null;
 
   private pendingRobotExpression: RobotExpression | null = null;
+  private modalPaused = false;
   private heroDragging = false;
   private heroDragMoved = false;
   private heroLastX = 0;
@@ -469,6 +470,7 @@ export class NexusEngine {
       .getElementById('transmission-viewport')
       ?.addEventListener('click', this.handleTransmissionViewportClick);
     document.addEventListener('visibilitychange', this.handleVisibility);
+    window.addEventListener('studio:modal', this.handleModalToggle as EventListener);
   }
 
   private handleTransmissionViewportClick = (e: MouseEvent): void => {
@@ -503,12 +505,20 @@ export class NexusEngine {
   };
 
   private handleWorkViewportClick = (e: MouseEvent): void => {
-    if (this.sceneManager.getExhibitionInteractiveChapter() !== 'ulpin' || !this.ulpinScene) return;
-    const rect = this.viewportRegistry.measure('ulpin');
-    if (!rect || !rect.visible || rect.width <= 0 || rect.height <= 0) return;
-    const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-    const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
-    this.ulpinScene.handleClick(nx, ny);
+    const chapter = this.sceneManager.getExhibitionInteractiveChapter();
+    if (chapter === 'ulpin' && this.ulpinScene) {
+      const rect = this.viewportRegistry.measure('ulpin');
+      if (!rect || !rect.visible || rect.width <= 0 || rect.height <= 0) return;
+      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+      this.ulpinScene.handleClick(nx, ny);
+    } else if (chapter === 'robot' && this.robotScene) {
+      const rect = this.viewportRegistry.measure('robot');
+      if (!rect || !rect.visible || rect.width <= 0 || rect.height <= 0) return;
+      const nx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const ny = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+      this.robotScene.handleClick(nx, ny);
+    }
   };
 
   private handleUlpinMobileClick = (e: MouseEvent): void => {
@@ -700,7 +710,12 @@ export class NexusEngine {
   };
 
   private handleVisibility = (): void => {
-    this.sharedRenderer.setPaused(document.hidden);
+    this.sharedRenderer.setPaused(document.hidden || this.modalPaused);
+  };
+
+  private handleModalToggle = (e: CustomEvent<{ open?: boolean }>): void => {
+    this.modalPaused = Boolean(e.detail?.open);
+    this.sharedRenderer.setPaused(document.hidden || this.modalPaused);
   };
 
   public setActiveStage(stage: ActiveStageId): void {
@@ -870,6 +885,10 @@ export class NexusEngine {
   public triggerDeskCelebration(): void {
     this.buildersDesk.triggerHappyCelebration();
   }
+  public triggerDeskMasterKey(): void {
+    this.buildersDesk.triggerGoldConfetti();
+    this.buildersDesk.setGoldMode(true);
+  }
   public subscribeDeskInspect(cb: (spec: InspectObjectSpec | null) => void): () => void {
     return this.buildersDesk.subscribeInspect(cb);
   }
@@ -1025,6 +1044,7 @@ export class NexusEngine {
       .getElementById('transmission-viewport')
       ?.removeEventListener('click', this.handleTransmissionViewportClick);
     document.removeEventListener('visibilitychange', this.handleVisibility);
+    window.removeEventListener('studio:modal', this.handleModalToggle as EventListener);
 
     this.sceneManager.disposeAll();
     this.viewportRegistry.dispose();

@@ -20,6 +20,7 @@ import { PlaylistPlayer } from './services/PlaylistPlayer';
 import { CatThumbsUpToast } from './ui/CatThumbsUpToast';
 import { CatVibeCanvas } from './ui/CatVibeCanvas';
 import { ExperienceChronology } from './ui/ExperienceChronology';
+import { answerStudioQuestion } from './ml/studioQa';
 import { CursorParticles } from './ui/CursorParticles';
 import { EmotionKnob } from './ui/EmotionKnob';
 import { ObsidianSpatialField, type ObsidianEnvironment } from './ui/ObsidianSpatialField';
@@ -599,7 +600,7 @@ function init(): void {
         },
         onRobotWarning: () => {
           DiscoveryTracker.unlock('robot-annoyer');
-          robotWarning.trigger(2000);
+          robotWarning.trigger(3200);
         },
         onDeskSelectProject: (chapter) => {
           const hash = `#${chapter}`;
@@ -874,7 +875,8 @@ function init(): void {
       curIdx < 0
         ? (delta > 0 ? 0 : CREDENTIALS.length - 1)
         : (curIdx + delta + CREDENTIALS.length) % CREDENTIALS.length;
-    StudioAudio.playDetentClick();
+    const stereoPan = ((nextIdx / Math.max(1, CREDENTIALS.length - 1)) * 2 - 1) * 0.65;
+    StudioAudio.playDetentClick(stereoPan);
     engine?.selectVaultAchievement(CREDENTIALS[nextIdx].id);
   };
 
@@ -1199,9 +1201,16 @@ function init(): void {
   const unsubDiscovery = DiscoveryTracker.subscribe((meta) => {
     syncHeaderExplorer();
     engine?.triggerDeskCelebration();
+    const allUnlocked = DiscoveryTracker.isAllUnlocked();
+    if (allUnlocked) {
+      engine?.triggerDeskMasterKey();
+      StudioAudio.playConfirm();
+    }
     if (!toastEl || document.body.classList.contains('plain-view')) return;
     if (toastTimer !== null) window.clearTimeout(toastTimer);
-    toastEl.textContent = `DISCOVERY UNLOCKED // ${meta.title}`;
+    toastEl.textContent = allUnlocked
+      ? `ALL 5/5 SECRETS UNLOCKED // STUDIO MASTER KEY — GOLD PRESET ON!`
+      : `DISCOVERY UNLOCKED // ${meta.title}`;
     toastEl.hidden = false;
     toastEl.classList.add('is-visible');
     toastTimer = window.setTimeout(() => {
@@ -2107,6 +2116,9 @@ function init(): void {
   const submitTerminalCmd = (raw: string) => {
     const trimmed = raw.trim();
     if (!trimmed) return;
+    if (trimmed.toLowerCase() === 'perf') {
+      togglePerfHud();
+    }
     const res = engine?.runTerminalCommand(trimmed);
     if (res?.action === 'exit') {
       setTerminalOpen(false);
@@ -2114,6 +2126,49 @@ function init(): void {
     }
     syncTerminalOutput();
   };
+
+  // Live WebGL2 Performance Profiler HUD (Ctrl+Shift+P, Terminal "perf", or Command Palette)
+  const perfHudEl = document.getElementById('studio-perf-hud');
+  const perfMetricsEl = document.getElementById('perf-hud-metrics');
+  const perfCloseBtn = document.getElementById('perf-hud-close');
+  let perfInterval: number | null = null;
+  const updatePerfHud = () => {
+    if (!perfMetricsEl || !engine) return;
+    const d = engine.getDiagnostics();
+    perfMetricsEl.textContent = `${d.fps} FPS · ${d.renderMs.toFixed(1)}ms · ${d.drawCalls} draws · ${(d.triangles / 1000).toFixed(1)}k tris · ${d.effectiveTier.toUpperCase()}`;
+  };
+  const togglePerfHud = (force?: boolean) => {
+    if (!perfHudEl) return;
+    const nextVisible = force !== undefined ? force : perfHudEl.hidden;
+    perfHudEl.hidden = !nextVisible;
+    if (perfInterval !== null) {
+      window.clearInterval(perfInterval);
+      perfInterval = null;
+    }
+    if (nextVisible) {
+      updatePerfHud();
+      perfInterval = window.setInterval(updatePerfHud, 450);
+    }
+  };
+  perfCloseBtn?.addEventListener('click', () => togglePerfHud(false));
+
+  // Deterministic Local Q&A ("Ask Stack") inside #who-i-am
+  const whoQaForm = document.getElementById('who-qa-form');
+  const whoQaInput = document.getElementById('who-qa-input') as HTMLInputElement | null;
+  const whoQaReply = document.getElementById('who-qa-reply');
+  const whoQaAnswer = document.getElementById('who-qa-answer');
+  const whoQaCta = document.getElementById('who-qa-cta') as HTMLAnchorElement | null;
+  whoQaForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const res = answerStudioQuestion(whoQaInput?.value || '');
+    if (whoQaAnswer) whoQaAnswer.textContent = res.answer;
+    if (whoQaCta) {
+      whoQaCta.href = `#${res.targetSection}`;
+      whoQaCta.textContent = res.ctaLabel;
+    }
+    if (whoQaReply) whoQaReply.hidden = false;
+    StudioAudio.playToggleClick();
+  });
 
   termToggle?.addEventListener('click', () => {
     const next = termPanel ? termPanel.hidden : true;
@@ -2257,6 +2312,9 @@ function init(): void {
           setTerminalOpen(true);
           DiscoveryTracker.unlock('midnight-engineer');
         },
+        togglePerfHud: () => {
+          togglePerfHud();
+        },
         togglePlainView: () => {
           const next = !document.body.classList.contains('plain-view');
           nav?.setPlainView(next);
@@ -2281,6 +2339,11 @@ function init(): void {
   };
 
   const onPaletteShortcut = (e: KeyboardEvent) => {
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'p') {
+      e.preventDefault();
+      togglePerfHud();
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
       void openCommandPalette(document.getElementById('cmd-palette-btn'));
@@ -2329,6 +2392,7 @@ function init(): void {
     activeModalCleanup?.();
     if (toastTimer !== null) window.clearTimeout(toastTimer);
     if (copyResetTimer !== null) window.clearTimeout(copyResetTimer);
+    if (perfInterval !== null) window.clearInterval(perfInterval);
     contactBg?.dispose();
     if (certViewerLoaded) {
       import('./ui/CertificateViewer').then((m) => m.disposeCertificateViewer()).catch(() => {});

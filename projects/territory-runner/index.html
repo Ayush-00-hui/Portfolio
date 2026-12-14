@@ -357,6 +357,26 @@
         </section>
       </div>
 
+      <section class="panel" style="margin:28px 0 38px;" aria-labelledby="lab-sim-title">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
+          <div>
+            <span class="kicker" style="margin-bottom:4px;" id="lab-sim-title">Interactive Sandbox // PostGIS &amp; Telemetry</span>
+            <h2 style="margin:0;font-size:1.15rem;letter-spacing:-0.015em;">Loop Closure &amp; Anti-Cheat Speed-Spike Sandbox</h2>
+          </div>
+          <span id="tr-sandbox-status" style="font-family:var(--mono);font-size:0.74rem;padding:5px 10px;border-radius:999px;border:1px solid rgba(74,222,128,0.34);background:rgba(74,222,128,0.1);color:var(--green);">CLEAN CLOSURE // 1,420 m²</span>
+        </div>
+        <p style="margin:0 0 14px;color:var(--muted);font-size:0.9rem;">Click inside the telemetry grid to drop GPS waypoints, close a polygon loop using the shoelace area solver, or inject a synthetic velocity spike above the <code>11.4 m/s</code> running kinematic gate.</p>
+        <canvas id="tr-sandbox-canvas" width="840" height="260" style="width:100%;height:auto;max-height:260px;display:block;border-radius:10px;border:1px solid var(--line);background:#0A0C0E;cursor:crosshair;" aria-label="Interactive Territory Runner loop closure and anti-cheat velocity canvas"></canvas>
+        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-top:14px;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button type="button" id="tr-btn-clean" class="btn">Run Clean Loop</button>
+            <button type="button" id="tr-btn-spike" class="btn-outline">Inject Velocity Spike</button>
+            <button type="button" id="tr-btn-reset" class="btn-outline">Reset</button>
+          </div>
+          <span id="tr-sandbox-meta" style="font-family:var(--mono);font-size:0.72rem;color:var(--muted);">5 waypoints · peak Δv 4.2 m/s · PostGIS Snap OK</span>
+        </div>
+      </section>
+
       <section aria-labelledby="shots-title">
         <span class="kicker" id="shots-title">Application Screens</span>
         <div class="shots">
@@ -404,6 +424,163 @@
           done();
         }
       });
+    })();
+
+    (function () {
+      var canvas = document.getElementById('tr-sandbox-canvas');
+      var statusEl = document.getElementById('tr-sandbox-status');
+      var metaEl = document.getElementById('tr-sandbox-meta');
+      var btnClean = document.getElementById('tr-btn-clean');
+      var btnSpike = document.getElementById('tr-btn-spike');
+      var btnReset = document.getElementById('tr-btn-reset');
+      if (!canvas || !statusEl || !metaEl) return;
+      var ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      var defaultLoop = [
+        { x: 180, y: 74, spike: false },
+        { x: 420, y: 58, spike: false },
+        { x: 640, y: 92, spike: false },
+        { x: 590, y: 204, spike: false },
+        { x: 240, y: 196, spike: false }
+      ];
+      var points = defaultLoop.map(function (p) { return { x: p.x, y: p.y, spike: p.spike }; });
+      var peakSpeed = 4.2;
+      var rejected = false;
+
+      function shoelaceAreaM2(pts) {
+        if (pts.length < 3) return 0;
+        var sum = 0;
+        for (var i = 0; i < pts.length; i++) {
+          var a = pts[i];
+          var b = pts[(i + 1) % pts.length];
+          sum += (a.x * b.y - b.x * a.y);
+        }
+        return Math.round(Math.abs(sum) * 0.0298);
+      }
+
+      function render() {
+        var W = canvas.width;
+        var H = canvas.height;
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = '#0A0C0E';
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+        ctx.lineWidth = 1;
+        for (var x = 0; x <= W; x += 40) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+        }
+        for (var y = 0; y <= H; y += 40) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+        }
+
+        if (points.length >= 3) {
+          ctx.beginPath();
+          ctx.moveTo(points[0].x, points[0].y);
+          for (var i = 1; i < points.length; i++) {
+            ctx.lineTo(points[i].x, points[i].y);
+          }
+          ctx.closePath();
+          ctx.fillStyle = rejected ? 'rgba(239,68,68,0.12)' : 'rgba(74,222,128,0.13)';
+          ctx.fill();
+        }
+
+        for (var j = 0; j < points.length; j++) {
+          var curr = points[j];
+          var next = points[(j + 1) % points.length];
+          if (points.length < 3 && j === points.length - 1) break;
+          ctx.beginPath();
+          ctx.moveTo(curr.x, curr.y);
+          ctx.lineTo(next.x, next.y);
+          var segSpike = curr.spike || next.spike;
+          ctx.strokeStyle = segSpike ? '#ef4444' : (rejected ? 'rgba(248,113,113,0.65)' : '#4ade80');
+          ctx.lineWidth = segSpike ? 3 : 2.2;
+          ctx.setLineDash(segSpike ? [6, 5] : []);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        points.forEach(function (pt, idx) {
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, pt.spike ? 6.5 : 5, 0, Math.PI * 2);
+          ctx.fillStyle = pt.spike ? '#ef4444' : '#4ade80';
+          ctx.fill();
+          ctx.fillStyle = '#08090B';
+          ctx.beginPath();
+          ctx.arc(pt.x, pt.y, 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.font = '600 10px "JetBrains Mono", monospace';
+          ctx.fillStyle = pt.spike ? '#fca5a5' : 'rgba(233,230,223,0.72)';
+          ctx.fillText(pt.spike ? 'Δv SPIKE' : 'W' + (idx + 1), pt.x + 8, pt.y - 6);
+        });
+
+        var area = shoelaceAreaM2(points);
+        if (rejected) {
+          statusEl.textContent = 'REJECTED // Δv ' + peakSpeed.toFixed(1) + ' m/s > 11.4 m/s cap';
+          statusEl.style.color = '#fca5a5';
+          statusEl.style.borderColor = 'rgba(239,68,68,0.45)';
+          statusEl.style.background = 'rgba(239,68,68,0.12)';
+          metaEl.textContent = points.length + ' waypoints · vehicle/spoof spike quarantined · loop invalidated';
+        } else if (points.length < 3) {
+          statusEl.textContent = 'COLLECTING WAYPOINTS (' + points.length + '/3 MIN)';
+          statusEl.style.color = '#B49A76';
+          statusEl.style.borderColor = 'rgba(180,154,118,0.38)';
+          statusEl.style.background = 'rgba(180,154,118,0.1)';
+          metaEl.textContent = 'Click the grid to add waypoints (minimum 3 to close loop)';
+        } else {
+          statusEl.textContent = 'CLEAN CLOSURE // ' + area.toLocaleString() + ' m²';
+          statusEl.style.color = 'var(--green)';
+          statusEl.style.borderColor = 'rgba(74,222,128,0.34)';
+          statusEl.style.background = 'rgba(74,222,128,0.1)';
+          metaEl.textContent = points.length + ' waypoints · peak Δv ' + peakSpeed.toFixed(1) + ' m/s · PostGIS Snap OK';
+        }
+      }
+
+      canvas.addEventListener('click', function (ev) {
+        var rect = canvas.getBoundingClientRect();
+        var x = Math.round(((ev.clientX - rect.left) / rect.width) * canvas.width);
+        var y = Math.round(((ev.clientY - rect.top) / rect.height) * canvas.height);
+        if (points.length >= 10) points = [];
+        rejected = false;
+        peakSpeed = 4.6;
+        points.push({ x: x, y: y, spike: false });
+        render();
+      });
+
+      if (btnClean) {
+        btnClean.addEventListener('click', function () {
+          points = defaultLoop.map(function (p) { return { x: p.x, y: p.y, spike: false }; });
+          peakSpeed = 4.2;
+          rejected = false;
+          render();
+        });
+      }
+
+      if (btnSpike) {
+        btnSpike.addEventListener('click', function () {
+          if (points.length < 3) {
+            points = defaultLoop.map(function (p) { return { x: p.x, y: p.y, spike: false }; });
+          }
+          points = points.filter(function (p) { return !p.spike; });
+          points.splice(2, 0, { x: 762, y: 36, spike: true });
+          peakSpeed = 27.6;
+          rejected = true;
+          render();
+        });
+      }
+
+      if (btnReset) {
+        btnReset.addEventListener('click', function () {
+          points = [];
+          peakSpeed = 0;
+          rejected = false;
+          render();
+        });
+      }
+
+      render();
     })();
   </script>
 </body>

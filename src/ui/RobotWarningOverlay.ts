@@ -27,7 +27,7 @@ function injectWarningStyles(): void {
 
     .robot-warning-overlay.is-visible {
       opacity: 1;
-      animation: robot-warning-pulse 2s ease-in-out forwards;
+      animation: robot-warning-pulse 3.2s ease-in-out forwards;
     }
 
     .robot-warning-overlay.reduced-motion.is-visible {
@@ -70,7 +70,7 @@ function injectWarningStyles(): void {
     }
 
     .robot-warning-overlay.is-visible .robot-warning-card {
-      animation: robot-card-glow 2s ease-in-out 1 forwards;
+      animation: robot-card-glow 3.2s ease-in-out 1 forwards;
     }
 
     .robot-warning-overlay.reduced-motion.is-visible .robot-warning-card {
@@ -86,7 +86,7 @@ function injectWarningStyles(): void {
     }
 
     .robot-warning-overlay.is-visible .robot-warning-triangle {
-      animation: robot-triangle-pulse 2s ease-in-out 1 forwards;
+      animation: robot-triangle-pulse 3.2s ease-in-out 1 forwards;
     }
 
     .robot-warning-overlay.reduced-motion .robot-warning-triangle {
