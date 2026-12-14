@@ -20,6 +20,7 @@ export interface CommandPaletteCallbacks {
   startDirectorTour: () => void;
   enterPhotoMode: () => void;
   openTerminal: () => void;
+  togglePerfHud: () => void;
   togglePlainView: () => void;
   cycleGfxQuality: () => void;
   toggleAudio: () => void;
@@ -186,6 +187,14 @@ export class CommandPalette {
         subtitle: 'Soft Web Audio mechanical clicks and chimes (Default Off)',
         keywords: 'audio sound effects sfx mechanical clicks mute toggle',
         run: () => cb.toggleAudio(),
+      },
+      {
+        id: 'act-perf',
+        category: 'Diagnostics',
+        title: 'Toggle Live WebGL2 Performance Profiler HUD',
+        subtitle: 'Display live FPS, frame time, draw calls, triangles & GPU textures',
+        keywords: 'perf fps profiler diagnostics gpu draw calls webgl2 telemetry',
+        run: () => cb.togglePerfHud(),
       },
       {
         id: 'act-replay',

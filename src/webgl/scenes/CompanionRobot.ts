@@ -123,6 +123,9 @@ export class CompanionRobot implements RobotExhibitionScene {
   private torchChaseCooldown = 0;
   private hasIdleKnocked = false;
   private knockTimer = 0;
+  private diagnosticTimer = 0;
+  private lastWallMs = 0;
+  private readonly earHitMeshes: THREE.Object3D[] = [];
   private disposed = false;
 
   constructor(onBubbleOrOptions?: ((msg: string | null) => void) | CompanionRobotOptions) {
@@ -170,6 +173,9 @@ export class CompanionRobot implements RobotExhibitionScene {
 
         child.castShadow = true;
         child.receiveShadow = true;
+        if (child.name.toLowerCase().includes('ear')) {
+          this.earHitMeshes.push(child);
+        }
         const mats = Array.isArray(child.material) ? child.material : [child.material];
         for (const mat of mats) {
           if (!(mat instanceof THREE.MeshStandardMaterial)) continue;
@@ -540,8 +546,10 @@ export class CompanionRobot implements RobotExhibitionScene {
     this.isActive = active;
     if (active) {
       this.inactivityTimer = 0;
+      this.lastWallMs = performance.now();
     } else {
       this.inactivityTimer = 0;
+      this.lastWallMs = 0;
       this.pokeCount = 0;
       this.pokeResetTimer = 0;
       this.pokeCooldownTimer = 0;
@@ -587,6 +595,30 @@ export class CompanionRobot implements RobotExhibitionScene {
     this.hoverNdc.set(nx, ny);
     this.hoverRaycaster.setFromCamera(this.hoverNdc, this.camera);
     return this.hoverRaycaster.intersectObject(this.robotRoot, true).length > 0;
+  }
+
+  /** Tapping the ceramic ear/antenna triggers a brief OLED hardware self-check. */
+  public handleClick(nx: number, ny: number): boolean {
+    if (!this.isActive || this.entranceProgress < 0.45 || !this.robotRoot.visible) {
+      return false;
+    }
+    this.hoverNdc.set(nx, ny);
+    this.hoverRaycaster.setFromCamera(this.hoverNdc, this.camera);
+    const earHit =
+      this.earHitMeshes.length > 0 &&
+      this.hoverRaycaster.intersectObjects(this.earHitMeshes, false).length > 0;
+    const bodyHit = earHit || this.hoverRaycaster.intersectObject(this.robotRoot, true).length > 0;
+    if (!bodyHit) return false;
+
+    this.inactivityTimer = 0;
+    this.hasIdleKnocked = false;
+    if (this.warningTimer === 0 && this.expression !== 'angry') {
+      this.diagnosticTimer = 2.1;
+      this.bounceVel = Math.max(this.bounceVel, 1.45);
+      this.showBubble(earHit ? 'Antenna check: All systems nominal!' : 'Systems nominal · OLED 60Hz!');
+      StudioAudio.playConfirm(Math.max(-0.8, Math.min(0.8, nx * 0.65)));
+    }
+    return true;
   }
 
   public setPointer(nx: number, ny: number): void {
@@ -673,8 +705,8 @@ export class CompanionRobot implements RobotExhibitionScene {
       // 5th poke: Fullscreen warning + exaggerated angry state + cooldown & reset
       this.pokeCount = 0;
       this.pokeResetTimer = 0;
-      this.warningTimer = 2.0;
-      this.pokeCooldownTimer = 2.0;
+      this.warningTimer = 3.2;
+      this.pokeCooldownTimer = 3.2;
       this.bounceVel = 3.2;
       this.applyExpression('angry', true);
       this.showBubble('STOP IT BROOO!');
@@ -732,6 +764,21 @@ export class CompanionRobot implements RobotExhibitionScene {
           : smoothstep(0.88, 0.99, this.entranceProgress);
 
     if (wakeProgress <= 0.01) {
+      this.oledTex.needsUpdate = true;
+      return;
+    }
+
+    if (this.diagnosticTimer > 0 && this.warningTimer === 0) {
+      ctx.fillStyle = '#4ADE80';
+      ctx.font = 'bold 28px "IBM Plex Mono", monospace';
+      ctx.fillText('SYS DIAGNOSTIC // OK', 74, 118);
+      ctx.fillStyle = '#E8E6E0';
+      ctx.font = 'bold 24px "IBM Plex Mono", monospace';
+      ctx.fillText('OLED BUS .... 60.0 HZ', 74, 194);
+      ctx.fillText('IMU LOCK .... ARMED', 74, 248);
+      ctx.fillText('SERVOS ...... NOMINAL', 74, 302);
+      ctx.fillStyle = '#C49A62';
+      ctx.fillText('STATUS: READY', 74, 374);
       this.oledTex.needsUpdate = true;
       return;
     }
@@ -890,9 +937,15 @@ export class CompanionRobot implements RobotExhibitionScene {
 
   public update(elapsed: number, dt: number, reducedMotion: boolean): void {
     const m = reducedMotion ? 0.2 : 1.0;
+    const nowMs = performance.now();
+    const wallDt =
+      this.lastWallMs > 0
+        ? Math.min(0.5, Math.max(dt, (nowMs - this.lastWallMs) * 0.001))
+        : dt;
+    this.lastWallMs = nowMs;
 
     if (this.isActive && this.entranceProgress >= 0.88) {
-      this.inactivityTimer += dt;
+      this.inactivityTimer += wallDt;
       if (this.inactivityTimer > 11 && !this.hasIdleKnocked && this.expression !== 'sleepy') {
         this.applyExpression('sleepy', true);
       } else if (
@@ -911,15 +964,18 @@ export class CompanionRobot implements RobotExhibitionScene {
     }
 
     if (this.knockTimer > 0) {
-      this.knockTimer = Math.max(0, this.knockTimer - dt);
+      this.knockTimer = Math.max(0, this.knockTimer - wallDt);
+    }
+    if (this.diagnosticTimer > 0) {
+      this.diagnosticTimer = Math.max(0, this.diagnosticTimer - wallDt);
     }
 
     if (this.pokeCooldownTimer > 0) {
-      this.pokeCooldownTimer = Math.max(0, this.pokeCooldownTimer - dt);
+      this.pokeCooldownTimer = Math.max(0, this.pokeCooldownTimer - wallDt);
     }
 
     if (this.warningTimer > 0) {
-      this.warningTimer = Math.max(0, this.warningTimer - dt);
+      this.warningTimer = Math.max(0, this.warningTimer - wallDt);
       if (this.warningTimer === 0) {
         this.pokeCooldownTimer = 0;
         this.applyExpression('neutral', true);
@@ -927,16 +983,16 @@ export class CompanionRobot implements RobotExhibitionScene {
     }
 
     if (this.wakeNodTimer > 0) {
-      this.wakeNodTimer = Math.max(0, this.wakeNodTimer - dt);
+      this.wakeNodTimer = Math.max(0, this.wakeNodTimer - wallDt);
     }
 
     if (this.pokeResetTimer > 0) {
-      this.pokeResetTimer = Math.max(0, this.pokeResetTimer - dt);
+      this.pokeResetTimer = Math.max(0, this.pokeResetTimer - wallDt);
       if (this.pokeResetTimer === 0) this.pokeCount = 0;
     }
 
     if (this.bubbleTimer > 0) {
-      this.bubbleTimer = Math.max(0, this.bubbleTimer - dt);
+      this.bubbleTimer = Math.max(0, this.bubbleTimer - wallDt);
       if (this.bubbleTimer === 0) this.onBubble?.(null);
     }
 
@@ -944,7 +1000,7 @@ export class CompanionRobot implements RobotExhibitionScene {
       this.torchChaseEnergy = Math.max(0, this.torchChaseEnergy - dt * 0.85);
     }
     if (this.torchChaseCooldown > 0) {
-      this.torchChaseCooldown = Math.max(0, this.torchChaseCooldown - dt);
+      this.torchChaseCooldown = Math.max(0, this.torchChaseCooldown - wallDt);
     }
 
     this.blinkTimer = elapsed % 4.2;

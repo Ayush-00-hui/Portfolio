@@ -127,6 +127,7 @@ export class CertificateViewer {
     }
     if (!this.isOpen) {
       this.isOpen = true;
+      window.dispatchEvent(new CustomEvent('studio:modal', { detail: { open: true } }));
       this.closeBtn?.focus({ preventScroll: true });
     }
 
@@ -405,6 +406,7 @@ export class CertificateViewer {
       window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     this.isOpen = false;
+    window.dispatchEvent(new CustomEvent('studio:modal', { detail: { open: false } }));
     if (restore) {
       this.unlockScroll();
       this.previousFocus?.focus({ preventScroll: true });
@@ -454,11 +456,14 @@ export class CertificateViewer {
   private unlockScroll(): void {
     if (document.body.dataset.certScrollLocked !== '1') return;
     delete document.body.dataset.certScrollLocked;
+    const prevScrollBehavior = document.documentElement.style.scrollBehavior;
+    document.documentElement.style.scrollBehavior = 'auto';
     document.body.style.position = '';
     document.body.style.top = '';
     document.body.style.left = '';
     document.body.style.right = '';
     window.scrollTo({ top: this.savedScrollY, behavior: 'instant' as ScrollBehavior });
+    document.documentElement.style.scrollBehavior = prevScrollBehavior;
   }
 
   private ensureDom(): void {

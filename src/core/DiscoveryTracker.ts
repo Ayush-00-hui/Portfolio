@@ -86,6 +86,14 @@ class LocalDiscoveryTracker {
     return Array.from(this.unlocked);
   }
 
+  public isAllUnlocked(): boolean {
+    return this.unlocked.size >= DISCOVERIES.length;
+  }
+
+  public getTotalCount(): number {
+    return DISCOVERIES.length;
+  }
+
   public getStatusList(): Array<DiscoveryMeta & { unlocked: boolean }> {
     return DISCOVERIES.map((d) => ({
       ...d,

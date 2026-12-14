@@ -196,7 +196,7 @@
         color: var(--dim);
       }
       .foot a { color: var(--ink); text-decoration: none; }
-      @media (max-width: 780px) { .grid { grid-template-columns: 1fr; } }
+      @media (max-width: 780px) { .grid, .ulpin-sandbox-grid { grid-template-columns: 1fr !important; } }
     </style>
   </head>
   <body>
@@ -259,6 +259,40 @@
           </section>
         </div>
 
+        <section class="panel" style="margin:28px 0 38px;" aria-labelledby="ulpin-sim-title">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px;">
+            <div>
+              <span class="kicker" style="margin-bottom:4px;" id="ulpin-sim-title">Interactive Sandbox // Volumetric Cadastral Model</span>
+              <h2 style="margin:0;font-size:1.15rem;letter-spacing:-0.015em;">Volumetric Strata &amp; Footprint Inspector (Illustrative)</h2>
+            </div>
+            <span id="ulpin-sandbox-badge" style="font-family:var(--mono);font-size:0.74rem;padding:5px 10px;border-radius:999px;border:1px solid rgba(180,154,118,0.38);background:rgba(180,154,118,0.1);color:var(--amber);">STRATA // FLOOR 2</span>
+          </div>
+          <p style="margin:0 0 14px;color:var(--muted);font-size:0.9rem;">Adjust vertical storey separation, inspect individual vertical strata slices, or vary illustrative parcel dimensions to preview how 3D ULPIN separates co-located spatial rights above and below grade.</p>
+          <div style="display:grid;grid-template-columns:1.25fr 0.75fr;gap:18px;align-items:center;" class="ulpin-sandbox-grid">
+            <canvas id="ulpin-sandbox-canvas" width="540" height="270" style="width:100%;height:auto;display:block;border-radius:10px;border:1px solid var(--line);background:#0A0C0E;" aria-label="Interactive 3D ULPIN isometric volumetric strata preview"></canvas>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <label style="display:flex;flex-direction:column;gap:6px;font-family:var(--mono);font-size:0.72rem;color:var(--muted);">
+                <span>STOREY EXPLOSION: <strong id="ulpin-explode-val" style="color:var(--ink);">52%</strong></span>
+                <input id="ulpin-explode-range" type="range" min="0" max="100" value="52" style="accent-color:#B49A76;width:100%;" />
+              </label>
+              <label style="display:flex;flex-direction:column;gap:6px;font-family:var(--mono);font-size:0.72rem;color:var(--muted);">
+                <span>PARCEL FOOTPRINT SCALE: <strong id="ulpin-scale-val" style="color:var(--ink);">54m × 42m</strong></span>
+                <input id="ulpin-scale-range" type="range" min="70" max="130" value="100" style="accent-color:#B49A76;width:100%;" />
+              </label>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;" id="ulpin-layer-btns">
+                <button type="button" class="btn-outline" data-layer="0" style="padding:7px 11px;font-size:0.74rem;">Subsurface Utilities</button>
+                <button type="button" class="btn-outline" data-layer="1" style="padding:7px 11px;font-size:0.74rem;">Ground Parcel</button>
+                <button type="button" class="btn-outline" data-layer="2" style="padding:7px 11px;font-size:0.74rem;">Floor 1</button>
+                <button type="button" class="btn" data-layer="3" style="padding:7px 11px;font-size:0.74rem;">Floor 2</button>
+                <button type="button" class="btn-outline" data-layer="4" style="padding:7px 11px;font-size:0.74rem;">Penthouse</button>
+              </div>
+              <div id="ulpin-sandbox-readout" style="font-family:var(--mono);font-size:0.73rem;color:var(--muted);padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#0A0C0E;">
+                Plot Footprint: 2,268 m² · Z-Range: +3.6m to +7.2m · Residential Unit B2
+              </div>
+            </div>
+          </div>
+        </section>
+
         <section aria-labelledby="ulpin-shot-title">
           <span class="kicker" id="ulpin-shot-title">Application Preview</span>
           <figure>
@@ -273,6 +307,137 @@
       <span><a href="/projects/territory-runner">← Previous Case Study: Territory Runner</a></span>
       <span><a href="/">Return to Ayush Arya Portfolio →</a></span>
     </footer>
+    <script>
+      (function () {
+        var canvas = document.getElementById('ulpin-sandbox-canvas');
+        var explodeEl = document.getElementById('ulpin-explode-range');
+        var scaleEl = document.getElementById('ulpin-scale-range');
+        var explodeValEl = document.getElementById('ulpin-explode-val');
+        var scaleValEl = document.getElementById('ulpin-scale-val');
+        var badgeEl = document.getElementById('ulpin-sandbox-badge');
+        var readoutEl = document.getElementById('ulpin-sandbox-readout');
+        var layerBtns = document.querySelectorAll('#ulpin-layer-btns [data-layer]');
+        if (!canvas || !explodeEl || !scaleEl || !badgeEl || !readoutEl) return;
+        var ctx = canvas.getContext('2d');
+        if (!ctx) return;
+
+        var layers = [
+          { name: 'SUBSURFACE UTILITIES', zRange: '-4.2m to -0.5m', desc: 'Trunk fiber + storm drainage easement', fill: 'rgba(148,163,184,0.16)', stroke: '#94a3b8' },
+          { name: 'GROUND PARCEL', zRange: '0.0m to +3.6m', desc: 'Cadastral plinth + commercial lobby', fill: 'rgba(180,154,118,0.16)', stroke: '#B49A76' },
+          { name: 'FLOOR 1', zRange: '+3.6m to +7.2m', desc: 'Commercial Floor A1 · ULPIN child sub-ID', fill: 'rgba(74,222,128,0.14)', stroke: '#4ade80' },
+          { name: 'FLOOR 2', zRange: '+7.2m to +10.8m', desc: 'Residential Unit B2 · Active strata inspection', fill: 'rgba(180,154,118,0.28)', stroke: '#E9E6DF' },
+          { name: 'PENTHOUSE', zRange: '+10.8m to +14.6m', desc: 'Penthouse deck + solar parapet volume', fill: 'rgba(233,230,223,0.14)', stroke: '#E9E6DF' }
+        ];
+        var activeIdx = 3;
+
+        function isoSlab(cx, cy, rx, ry, thickness, fill, stroke, isActive) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(cx, cy - ry);
+          ctx.lineTo(cx + rx, cy);
+          ctx.lineTo(cx, cy + ry);
+          ctx.lineTo(cx - rx, cy);
+          ctx.closePath();
+          ctx.fillStyle = fill;
+          ctx.fill();
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = isActive ? 2.2 : 1.1;
+          ctx.stroke();
+
+          // Side extrusion faces
+          ctx.beginPath();
+          ctx.moveTo(cx - rx, cy);
+          ctx.lineTo(cx, cy + ry);
+          ctx.lineTo(cx, cy + ry + thickness);
+          ctx.lineTo(cx - rx, cy + thickness);
+          ctx.closePath();
+          ctx.fillStyle = isActive ? 'rgba(233,230,223,0.12)' : 'rgba(255,255,255,0.04)';
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(cx, cy + ry);
+          ctx.lineTo(cx + rx, cy);
+          ctx.lineTo(cx + rx, cy + thickness);
+          ctx.lineTo(cx, cy + ry + thickness);
+          ctx.closePath();
+          ctx.fillStyle = isActive ? 'rgba(180,154,118,0.14)' : 'rgba(255,255,255,0.025)';
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        function render() {
+          var W = canvas.width;
+          var H = canvas.height;
+          var explodePct = Number(explodeEl.value);
+          var scalePct = Number(scaleEl.value);
+          var widthM = Math.round(54 * (scalePct / 100));
+          var depthM = Math.round(42 * (scalePct / 100));
+          var footprint = widthM * depthM;
+
+          if (explodeValEl) explodeValEl.textContent = explodePct + '%';
+          if (scaleValEl) scaleValEl.textContent = widthM + 'm × ' + depthM + 'm';
+
+          ctx.clearRect(0, 0, W, H);
+          ctx.fillStyle = '#0A0C0E';
+          ctx.fillRect(0, 0, W, H);
+
+          // Reference vertical cadastral datum axis
+          var cx = Math.round(W * 0.5);
+          var baseCy = Math.round(H * 0.78);
+          var stepY = 18 + Math.round((explodePct / 100) * 20);
+          var rx = Math.round(92 * (scalePct / 100));
+          var ry = Math.round(40 * (scalePct / 100));
+
+          ctx.strokeStyle = 'rgba(180,154,118,0.16)';
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          ctx.moveTo(cx, 24);
+          ctx.lineTo(cx, H - 16);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          for (var i = 0; i < layers.length; i++) {
+            var layer = layers[i];
+            var y = baseCy - i * stepY;
+            var isActive = i === activeIdx;
+            isoSlab(
+              cx,
+              y,
+              isActive ? rx + 8 : rx,
+              isActive ? ry + 4 : ry,
+              9,
+              layer.fill,
+              isActive ? '#E9E6DF' : layer.stroke,
+              isActive
+            );
+            ctx.font = (isActive ? '700' : '500') + ' 10px "JetBrains Mono", monospace';
+            ctx.fillStyle = isActive ? '#E9E6DF' : '#858990';
+            ctx.fillText(layer.name, cx + rx + 18, y + 3);
+          }
+
+          var cur = layers[activeIdx];
+          badgeEl.textContent = 'STRATA // ' + cur.name;
+          readoutEl.textContent = 'Plot Footprint: ' + footprint.toLocaleString() + ' m² · Z-Range: ' + cur.zRange + ' · ' + cur.desc;
+        }
+
+        explodeEl.addEventListener('input', render);
+        scaleEl.addEventListener('input', render);
+        layerBtns.forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            activeIdx = Number(btn.getAttribute('data-layer') || 0);
+            layerBtns.forEach(function (b) {
+              var on = Number(b.getAttribute('data-layer')) === activeIdx;
+              b.className = on ? 'btn' : 'btn-outline';
+            });
+            render();
+          });
+        });
+
+        render();
+      })();
+    </script>
     <script>
       (function () {
         var btn = document.getElementById('share-study-btn');
