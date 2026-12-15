@@ -282,6 +282,39 @@ class StudioAudioEngine {
     osc.stop(now + 0.1);
   }
 
+  /** Warm pentatonic Rhodes-like chord voice for Hero mechanical keyboard synth mode. */
+  public playSynthNote(noteIndex: number, pan = 0): void {
+    if (!this.canTrigger(22)) return;
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25, 587.33, 659.25, 783.99];
+    const freq = scale[Math.abs(noteIndex) % scale.length];
+    const now = ctx.currentTime;
+
+    const osc1 = ctx.createOscillator();
+    const osc2 = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc1.type = 'triangle';
+    osc1.frequency.setValueAtTime(freq, now);
+    osc2.type = 'sine';
+    osc2.frequency.setValueAtTime(freq * 2, now);
+
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.032, now + 0.014);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+
+    osc1.connect(gain);
+    osc2.connect(gain);
+    this.connectOut(ctx, gain, pan);
+
+    osc1.start(now);
+    osc2.start(now);
+    osc1.stop(now + 0.44);
+    osc2.stop(now + 0.44);
+  }
+
   public isRainActive(): boolean {
     return this.rainOn;
   }

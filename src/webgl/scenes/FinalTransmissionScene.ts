@@ -118,6 +118,8 @@ export class FinalTransmissionScene implements SectionViewportScene {
   private morseDemoQueue: string[] = [];
   private morseDemoStepTimer = 0;
   private farewellPulse = 0;
+  private liveDraftName = '';
+  private liveDraftSubject = '';
   private loaded = false;
   private modelRequested = false;
   private disposed = false;
@@ -225,8 +227,9 @@ export class FinalTransmissionScene implements SectionViewportScene {
   public triggerCopyConfirm(): void {
     this.farewellStandby = false;
     this.pressButton('copy');
-    this.statusFlashText = 'COPIED: ayusharya.25a@gmail.com';
-    this.statusFlashTimer = 1.9;
+    this.capsuleTimer = 0.85;
+    this.statusFlashText = 'ACK // READY · COPIED EMAIL';
+    this.statusFlashTimer = 2.0;
     this.redrawScreen(0);
   }
 
@@ -234,7 +237,7 @@ export class FinalTransmissionScene implements SectionViewportScene {
     this.farewellStandby = false;
     this.pressButton('mail');
     this.capsuleTimer = 1.25;
-    this.statusFlashText = 'DRAFT OPENED // MAIL CLIENT';
+    this.statusFlashText = 'ACK // TRANSMIT OPENED';
     this.statusFlashTimer = 2.4;
     this.redrawScreen(0);
   }
@@ -242,9 +245,42 @@ export class FinalTransmissionScene implements SectionViewportScene {
   public triggerVCardConfirm(): void {
     this.farewellStandby = false;
     this.pressButton('vcard');
-    this.statusFlashText = 'EXPORTED: Ayush_Arya.vcf';
+    this.capsuleTimer = 0.72;
+    this.statusFlashText = 'ACK // EXPORTED Ayush_Arya.vcf';
     this.statusFlashTimer = 2.1;
     this.redrawScreen(0);
+  }
+
+  public setDraftEcho(name: string, subject: string): void {
+    const cleanName = name.trim().slice(0, 22).toUpperCase();
+    const cleanSub = subject.trim().slice(0, 34).toUpperCase();
+    if (cleanName === this.liveDraftName && cleanSub === this.liveDraftSubject) return;
+    this.liveDraftName = cleanName;
+    this.liveDraftSubject = cleanSub;
+    this.farewellStandby = false;
+    this.redrawScreen(0);
+  }
+
+  public pulseDraftMorse(text: string): void {
+    const clean = text.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+    if (!clean) {
+      this.transmitMorse('demo');
+      return;
+    }
+    const queue: string[] = [];
+    for (const ch of clean) {
+      const entry = Object.entries(MORSE_DICT).find(([, letter]) => letter === ch);
+      if (entry) {
+        for (const sym of entry[0]) queue.push(sym);
+        queue.push(' ');
+      }
+    }
+    if (queue.length > 0) {
+      this.morseBuffer = '';
+      this.morseDecoded = '';
+      this.morseDemoQueue = queue;
+      this.morseDemoStepTimer = 0.02;
+    }
   }
 
   public setFarewellStandby(enabled: boolean): void {
@@ -556,6 +592,18 @@ export class FinalTransmissionScene implements SectionViewportScene {
       ctx.font = '500 22px monospace';
       ctx.fillStyle = '#858990';
       ctx.fillText('PRESS . / - OR HOLD MORSE KEY', 52, 386);
+    } else if (this.liveDraftName || this.liveDraftSubject) {
+      ctx.font = '600 28px monospace';
+      ctx.fillStyle = '#4ade80';
+      ctx.fillText(`> BUFFERING // ${this.liveDraftName || 'COMPOSER'}`, 52, 186);
+
+      ctx.font = '700 42px monospace';
+      ctx.fillStyle = '#edeae2';
+      ctx.fillText(this.liveDraftSubject || 'SIGNAL READY', 52, 266);
+
+      ctx.font = '500 26px monospace';
+      ctx.fillStyle = '#c49a62';
+      ctx.fillText('ANTENNA CARRIER LOCKED · READY FOR TRANSMIT', 52, 344);
     } else if (this.farewellStandby) {
       ctx.font = '700 52px monospace';
       ctx.fillStyle = '#edeae2';

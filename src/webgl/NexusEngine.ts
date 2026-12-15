@@ -824,6 +824,18 @@ export class NexusEngine {
     }
   }
 
+  public setTransmissionDraftEcho(name: string, subject: string): void {
+    this.transmissionScene?.setDraftEcho(name, subject);
+  }
+
+  public pulseTransmissionMorse(text: string): void {
+    if (this.transmissionScene) {
+      this.transmissionScene.pulseDraftMorse(text);
+    } else if (window.innerWidth > 900 && !this.reducedMotion) {
+      void this.ensureTransmission().then((s) => s.pulseDraftMorse(text));
+    }
+  }
+
   public selectVaultAchievement(credId: string | null): void {
     if (this.vaultScene) {
       this.vaultScene.selectAchievement(credId);
@@ -884,6 +896,12 @@ export class NexusEngine {
   }
   public triggerDeskCelebration(): void {
     this.buildersDesk.triggerHappyCelebration();
+  }
+  public toggleDeskSynthMode(enabled?: boolean): boolean {
+    return this.buildersDesk.toggleSynthMode(enabled);
+  }
+  public isDeskSynthMode(): boolean {
+    return this.buildersDesk.isSynthModeEnabled();
   }
   public triggerDeskMasterKey(): void {
     this.buildersDesk.triggerGoldConfetti();
@@ -973,6 +991,12 @@ export class NexusEngine {
   }
   public cycleUlpinMeasureEdge(): void {
     void this.ensureUlpin().then((s) => s.cycleMeasuredEdge());
+  }
+  public setUlpinCustomParcel(coords: readonly [number, number][], floors: number): void {
+    void this.ensureUlpin().then((s) => s.setCustomParcel(coords, floors));
+  }
+  public clearUlpinCustomParcel(): void {
+    this.ulpinScene?.clearCustomParcel();
   }
   public resetUlpin(): void {
     this.ulpinScene?.reset();

@@ -297,6 +297,15 @@
               <button type="button" class="text-btn" id="who-resume-btn">View Résumé →</button>
             </div>
           </div>
+          <div class="who-constellation-bar" id="studio-lens-bar" aria-label="Adapt portfolio highlight by engineering lens">
+            <span class="who-constellation-label">ROLE LENS //</span>
+            <div class="who-constellation-pills" id="studio-lens-pills">
+              <button type="button" class="pill-btn who-skill-pill is-active" data-studio-lens="all" aria-pressed="true">Overview</button>
+              <button type="button" class="pill-btn who-skill-pill" data-studio-lens="aiml" aria-pressed="false">AI / ML Focus</button>
+              <button type="button" class="pill-btn who-skill-pill" data-studio-lens="spatial" aria-pressed="false">Systems &amp; 3D Focus</button>
+            </div>
+            <span class="who-constellation-status" id="studio-lens-status" hidden></span>
+          </div>
           <div class="who-constellation-bar" aria-label="Filter applied systems and experience by capability">
             <span class="who-constellation-label">CAPABILITY TRACE //</span>
             <div class="who-constellation-pills" id="who-constellation-pills">
@@ -407,6 +416,7 @@
                     <button type="button" class="ctrl-btn" id="terr-view-btn">View: Overview</button>
                     <button type="button" class="ctrl-btn" id="terr-reset-btn">Reset</button>
                     <button type="button" class="ctrl-btn" id="terr-draw-btn">Draw Route</button>
+                    <button type="button" class="ctrl-btn" id="terr-repair-btn">SQL Repair</button>
                     <button type="button" class="ctrl-btn" id="terr-spoof-btn" aria-pressed="false" title="Inject synthetic GPS teleport spike to test live anti-cheat validation">Spoof Test</button>
                   </div>
                   <div class="terr-anticheat-banner" id="terr-anticheat-banner" hidden aria-live="polite">
@@ -429,6 +439,18 @@
                       <button type="button" class="pill-btn" id="terr-draw-clear">Clear</button>
                     </div>
                     <canvas id="terr-draw-canvas" width="360" height="140"></canvas>
+                  </div>
+
+                  <div class="draw-drawer" id="terr-repair-box" hidden>
+                    <div class="draw-top">
+                      <span id="terr-repair-stage-label">PostGIS ST_MakeValid + Clipper2 Self-Intersection Repair</span>
+                      <div style="display:flex;gap:6px;">
+                        <button type="button" class="pill-btn" id="terr-repair-run-btn">Run Repair ▶</button>
+                        <button type="button" class="pill-btn" id="terr-repair-extrude-btn">Extrude 3D</button>
+                      </div>
+                    </div>
+                    <canvas id="terr-repair-canvas" width="360" height="126"></canvas>
+                    <code class="sql-preview-line" id="terr-repair-sql">SELECT ST_Area(ST_MakeValid(ST_Snap(geom, 0.4))::geography) FROM runs;</code>
                   </div>
 
                   <div class="chapter-links">
@@ -504,9 +526,25 @@
                     <button type="button" class="ctrl-btn" id="ulpin-xray-btn">X-Ray</button>
                     <button type="button" class="ctrl-btn" id="ulpin-measure-btn" aria-pressed="false">Measure</button>
                     <button type="button" class="ctrl-btn" id="ulpin-rot-btn">Rotate</button>
+                    <button type="button" class="ctrl-btn" id="ulpin-custom-btn">Custom Parcel</button>
                     <button type="button" class="ctrl-btn" id="ulpin-reset-btn">Reset</button>
                   </div>
                   <p class="ulpin-unit-note" id="ulpin-unit-note">Illustrative sample twin · Click any floor or unit</p>
+
+                  <div class="draw-drawer" id="ulpin-custom-box" hidden>
+                    <div class="draw-top">
+                      <span>Click 3+ parcel corners to extrude volumetric floors</span>
+                      <div style="display:flex;gap:6px;">
+                        <button type="button" class="pill-btn" id="ulpin-custom-apply-btn">Extrude Twin</button>
+                        <button type="button" class="pill-btn" id="ulpin-custom-reset-btn">Default GLB</button>
+                      </div>
+                    </div>
+                    <div class="slider-inline" style="margin-bottom:8px;">
+                      <label for="ulpin-custom-floors">Storeys (<span id="ulpin-custom-floors-val">4</span>)</label>
+                      <input id="ulpin-custom-floors" type="range" min="2" max="6" step="1" value="4" />
+                    </div>
+                    <canvas id="ulpin-custom-canvas" width="360" height="126"></canvas>
+                  </div>
 
                   <div class="chapter-links">
                     <button type="button" class="btn-solid sm" data-open-study="3d-ulpin">Case Study</button>
@@ -1120,6 +1158,7 @@
         <span class="studio-bar-caption" id="photo-mode-stage">HUD overlays cleared for 3D capture</span>
       </div>
       <div class="studio-bar-actions">
+        <button type="button" class="pill-btn" id="photo-share-link-btn">Copy 3D View Link</button>
         <button type="button" class="btn-solid sm" id="photo-capture-btn">Capture PNG</button>
         <button type="button" class="pill-btn" id="photo-exit-btn">Exit Photo Mode (Esc)</button>
       </div>
