@@ -21,6 +21,9 @@ export interface CommandPaletteCallbacks {
   enterPhotoMode: () => void;
   openTerminal: () => void;
   togglePerfHud: () => void;
+  toggleSynthMode: () => void;
+  copyShareViewLink: () => void;
+  setLens: (lens: 'all' | 'aiml' | 'spatial') => void;
   togglePlainView: () => void;
   cycleGfxQuality: () => void;
   toggleAudio: () => void;
@@ -195,6 +198,46 @@ export class CommandPalette {
         subtitle: 'Display live FPS, frame time, draw calls, triangles & GPU textures',
         keywords: 'perf fps profiler diagnostics gpu draw calls webgl2 telemetry',
         run: () => cb.togglePerfHud(),
+      },
+      {
+        id: 'act-synth',
+        category: 'Desk Audio',
+        title: 'Toggle Mechanical Keyboard Ambient Synth Mode',
+        subtitle: 'Play pentatonic Rhodes synth chords live when typing on Hero desk',
+        keywords: 'synth music piano keyboard mechanical chords audio hero',
+        run: () => cb.toggleSynthMode(),
+      },
+      {
+        id: 'act-share-view',
+        category: 'Action',
+        title: 'Copy Exact 3D Scene Deep-Link URL',
+        subtitle: 'Share URL preserving active project, 3D ULPIN settings & portfolio lens',
+        keywords: 'share link deep url copy state 3d ulpin territory',
+        run: () => cb.copyShareViewLink(),
+      },
+      {
+        id: 'lens-aiml',
+        category: 'Role Lens',
+        title: 'Focus Lens · AI/ML Engineering & LLM Pipelines',
+        subtitle: 'Highlight PyTorch, LightGBM, FastAPI & 300+ req/day LLM automation work',
+        keywords: 'lens ai ml machine learning pytorch llm fastapi',
+        run: () => cb.setLens('aiml'),
+      },
+      {
+        id: 'lens-spatial',
+        category: 'Role Lens',
+        title: 'Focus Lens · Spatial 3D & Systems Engineering',
+        subtitle: 'Highlight Three.js, PostGIS, Clipper2, Go & volumetric cadastral twins',
+        keywords: 'lens spatial 3d threejs postgis systems go',
+        run: () => cb.setLens('spatial'),
+      },
+      {
+        id: 'lens-all',
+        category: 'Role Lens',
+        title: 'Restore Lens · Full Studio Overview',
+        subtitle: 'Show all verified projects, systems & research experience equally',
+        keywords: 'lens reset overview all',
+        run: () => cb.setLens('all'),
       },
       {
         id: 'act-replay',

@@ -103,7 +103,10 @@ function renderStaticContent(): void {
             </div>
             <div class="exp-xray-foot">
               <span class="exp-xray-status" id="exp-xray-status-${i}">NOMINAL // THROUGHPUT OK</span>
-              <button type="button" class="pill-btn exp-fault-btn" data-exp-fault="${i}">Simulate Failure → Auto-Recover</button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="pill-btn" data-exp-replay="${i}">Step Replay ▶</button>
+                <button type="button" class="pill-btn exp-fault-btn" data-exp-fault="${i}">Simulate Failure → Auto-Recover</button>
+              </div>
             </div>
           </div>
           <div class="timeline-foot">
@@ -127,6 +130,44 @@ function renderStaticContent(): void {
         btn.setAttribute('aria-expanded', String(nextOpen));
         btn.textContent = nextOpen ? 'Hide Pipeline' : 'Inspect Pipeline';
         StudioAudio.playToggleClick();
+      });
+    });
+
+    expList.querySelectorAll<HTMLButtonElement>('[data-exp-replay]').forEach((btn) => {
+      let timer: number | null = null;
+      btn.addEventListener('click', () => {
+        const idx = btn.getAttribute('data-exp-replay');
+        if (!idx) return;
+        const nodesWrap = document.querySelector(`[data-exp-nodes="${idx}"]`);
+        const statusEl = document.getElementById(`exp-xray-status-${idx}`);
+        if (!nodesWrap || !statusEl) return;
+        const nodes = Array.from(nodesWrap.querySelectorAll<HTMLElement>('.exp-node'));
+        if (nodes.length === 0) return;
+
+        if (timer !== null) window.clearInterval(timer);
+        nodes.forEach((n) => n.classList.remove('is-replay-node'));
+
+        const latencies = [14, 38, 285, 19, 24];
+        let step = 0;
+        const advance = () => {
+          nodes.forEach((n, ni) => n.classList.toggle('is-replay-node', ni === step));
+          const label = nodes[step]?.textContent?.trim() || `Stage ${step + 1}`;
+          const ms = latencies[step % latencies.length];
+          statusEl.textContent = `TRACE ${step + 1}/${nodes.length} · ${label} (${ms}ms) → OK`;
+          StudioAudio.playKeyTap(-0.4 + (step / Math.max(1, nodes.length - 1)) * 0.8);
+          step++;
+          if (step >= nodes.length && timer !== null) {
+            window.clearInterval(timer);
+            timer = null;
+            window.setTimeout(() => {
+              nodes.forEach((n) => n.classList.remove('is-replay-node'));
+              statusEl.textContent = '✓ PIPELINE TRACE COMPLETE (TOTAL 380ms · 0 ERRORS)';
+              StudioAudio.playConfirm();
+            }, 650);
+          }
+        };
+        advance();
+        timer = window.setInterval(advance, 560);
       });
     });
 
@@ -507,6 +548,213 @@ function setupTerritoryDraw(engine: NexusEngine | null): void {
     redraw();
   });
   redraw();
+}
+
+function setupTerritoryRepair(engine: NexusEngine | null): void {
+  const toggleBtn = document.getElementById('terr-repair-btn');
+  const box = document.getElementById('terr-repair-box');
+  const canvas = document.getElementById('terr-repair-canvas') as HTMLCanvasElement | null;
+  const runBtn = document.getElementById('terr-repair-run-btn');
+  const extrudeBtn = document.getElementById('terr-repair-extrude-btn');
+  const stageLabel = document.getElementById('terr-repair-stage-label');
+  const sqlLine = document.getElementById('terr-repair-sql');
+  if (!canvas || !box || !toggleBtn) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  // Bowtie / Figure-8 self-intersecting GPS capture -> repaired clean polygon
+  const rawPts = [
+    { x: 64, y: 28 },
+    { x: 294, y: 96 },
+    { x: 296, y: 28 },
+    { x: 66, y: 96 },
+  ];
+  const cleanPts = [
+    { x: 68, y: 26 },
+    { x: 180, y: 22 },
+    { x: 294, y: 30 },
+    { x: 296, y: 96 },
+    { x: 180, y: 104 },
+    { x: 66, y: 96 },
+  ];
+  const worldClean: [number, number][] = [
+    [-2.4, -1.8],
+    [0.0, -2.1],
+    [2.4, -1.7],
+    [2.5, 1.8],
+    [0.0, 2.0],
+    [-2.3, 1.7],
+  ];
+
+  let repaired = false;
+  const render = () => {
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#080b0e';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.lineWidth = 1;
+    for (let x = 0; x < W; x += 36) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 0; y < H; y += 32) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    const active = repaired ? cleanPts : rawPts;
+    ctx.beginPath();
+    active.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+    ctx.fillStyle = repaired ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.16)';
+    ctx.fill();
+    ctx.strokeStyle = repaired ? '#34d399' : '#f87171';
+    ctx.lineWidth = 2.2;
+    ctx.stroke();
+
+    if (!repaired) {
+      // Crossed intersection node highlight
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(180, 62, 5.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = '600 10px monospace';
+      ctx.fillStyle = '#fca5a5';
+      ctx.fillText('SELF-INTERSECTION @ ST_IsValid=false', 76, 118);
+    } else {
+      ctx.font = '600 10px monospace';
+      ctx.fillStyle = '#86efac';
+      ctx.fillText('VALID POLYGON · 1,640 m² · ST_IsValid=true', 68, 118);
+    }
+  };
+
+  toggleBtn.addEventListener('click', () => {
+    box.hidden = !box.hidden;
+    toggleBtn.classList.toggle('active', !box.hidden);
+    StudioAudio.playToggleClick();
+    if (!box.hidden) render();
+  });
+
+  runBtn?.addEventListener('click', () => {
+    repaired = !repaired;
+    if (stageLabel) {
+      stageLabel.textContent = repaired
+        ? 'REPAIRED // Clipper2 NonZero + ST_MakeValid Validated'
+        : 'RAW TRACE // Self-Intersecting Bowtie Detected';
+    }
+    if (sqlLine) {
+      sqlLine.textContent = repaired
+        ? "SELECT ST_IsValid(geom), ROUND(ST_Area(geom::geography)) AS m2; -- true, 1640"
+        : "SELECT ST_IsValidReason(ST_MakePolygon(line)); -- Self-intersection [180 62]";
+    }
+    render();
+    StudioAudio.playConfirm();
+  });
+
+  extrudeBtn?.addEventListener('click', () => {
+    repaired = true;
+    render();
+    if (stageLabel) stageLabel.textContent = 'EXTRUDED IN 3D STAGE // ST_MakeValid OK';
+    engine?.extrudeCustomPolygon(worldClean);
+    StudioAudio.playConfirm();
+  });
+
+  render();
+}
+
+function setupUlpinCustomParcel(engine: NexusEngine | null): void {
+  const toggleBtn = document.getElementById('ulpin-custom-btn');
+  const box = document.getElementById('ulpin-custom-box');
+  const canvas = document.getElementById('ulpin-custom-canvas') as HTMLCanvasElement | null;
+  const floorsInput = document.getElementById('ulpin-custom-floors') as HTMLInputElement | null;
+  const floorsVal = document.getElementById('ulpin-custom-floors-val');
+  const applyBtn = document.getElementById('ulpin-custom-apply-btn');
+  const resetBtn = document.getElementById('ulpin-custom-reset-btn');
+  if (!canvas || !box || !toggleBtn) return;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const pts: { x: number; y: number }[] = [
+    { x: 96, y: 26 },
+    { x: 266, y: 24 },
+    { x: 282, y: 98 },
+    { x: 112, y: 102 },
+  ];
+
+  const render = () => {
+    const W = canvas.width;
+    const H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    ctx.fillStyle = '#080b0e';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(180, 154, 118, 0.1)';
+    for (let x = 0; x < W; x += 36) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 0; y < H; y += 32) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+
+    if (pts.length > 0) {
+      ctx.beginPath();
+      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      if (pts.length >= 3) {
+        ctx.closePath();
+        ctx.fillStyle = 'rgba(180, 154, 118, 0.22)';
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#B49A76';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      for (const p of pts) {
+        ctx.fillStyle = '#E9E6DF';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  };
+
+  toggleBtn.addEventListener('click', () => {
+    box.hidden = !box.hidden;
+    toggleBtn.classList.toggle('active', !box.hidden);
+    StudioAudio.playToggleClick();
+    if (!box.hidden) render();
+  });
+
+  floorsInput?.addEventListener('input', () => {
+    if (floorsVal) floorsVal.textContent = floorsInput.value;
+  });
+
+  canvas.addEventListener('click', (e) => {
+    if (pts.length >= 8) pts.length = 0;
+    const rect = canvas.getBoundingClientRect();
+    pts.push({
+      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
+    });
+    render();
+  });
+
+  applyBtn?.addEventListener('click', () => {
+    if (pts.length < 3 || !engine) return;
+    const worldCoords: [number, number][] = pts.map((p) => [
+      (p.x / canvas.width - 0.5) * 4.4,
+      (p.y / canvas.height - 0.5) * 3.6,
+    ]);
+    const floors = Number(floorsInput?.value || 4);
+    engine.setUlpinCustomParcel(worldCoords, floors);
+    StudioAudio.playConfirm();
+  });
+
+  resetBtn?.addEventListener('click', () => {
+    engine?.clearUlpinCustomParcel();
+    StudioAudio.playToggleClick();
+  });
+
+  render();
 }
 
 function buildCaseStudyHtml(id: CaseStudyId): { title: string; html: string } {
@@ -1078,7 +1326,7 @@ function init(): void {
   let activeSkillFilter: string | null = null;
   const applySkillConstellation = (term: string | null) => {
     activeSkillFilter = term;
-    const pills = document.querySelectorAll<HTMLElement>('.who-skill-pill');
+    const pills = document.querySelectorAll<HTMLElement>('#who-constellation-pills .who-skill-pill');
     pills.forEach((p) => p.classList.toggle('is-active', p.dataset.skillFilter === term));
 
     const expItems = document.querySelectorAll<HTMLElement>('#exp-list .timeline-item');
@@ -1116,6 +1364,99 @@ function init(): void {
     StudioAudio.playToggleClick();
     applySkillConstellation(activeSkillFilter === key ? null : key);
   });
+
+  // Role-Adaptive Portfolio Lens ('all' | 'aiml' | 'spatial') & Shareable 3D Scene Deep-Links
+  type StudioLens = 'all' | 'aiml' | 'spatial';
+  let activeStudioLens: StudioLens = 'all';
+  const lensStatusEl = document.getElementById('studio-lens-status');
+  const setPortfolioLens = (lens: StudioLens) => {
+    activeStudioLens = lens;
+    document.querySelectorAll<HTMLButtonElement>('[data-studio-lens]').forEach((b) => {
+      const match = b.getAttribute('data-studio-lens') === lens;
+      b.classList.toggle('is-active', match);
+      b.setAttribute('aria-pressed', String(match));
+    });
+
+    const expItems = document.querySelectorAll<HTMLElement>('#exp-list .timeline-item');
+    const skillCols = document.querySelectorAll<HTMLElement>('#skills-grid .skill-col');
+    const aimlKeys = ['python', 'pytorch', 'scikit', 'llm', 'fastapi', 'agent', 'automation', 'ml'];
+    const spatialKeys = ['three', 'webgl', 'postgis', 'clipper', 'docker', 'go', 'flutter', 'blender'];
+    const keys = lens === 'aiml' ? aimlKeys : lens === 'spatial' ? spatialKeys : [];
+
+    for (const el of [...expItems, ...skillCols]) {
+      const txt = el.dataset.expText || el.dataset.skillText || '';
+      const isMatch = lens === 'all' ? false : keys.some((k) => txt.includes(k));
+      el.classList.toggle('is-constellation-match', isMatch);
+      el.classList.toggle('is-constellation-dim', lens !== 'all' && !isMatch);
+    }
+
+    if (lens === 'aiml') {
+      engine?.syncDeskProject('robot');
+      if (lensStatusEl) {
+        lensStatusEl.textContent = 'AI/ML Lens · Prioritizing PyTorch, LightGBM, FastAPI & 300+ req/day LLM Pipelines';
+        lensStatusEl.hidden = false;
+      }
+    } else if (lens === 'spatial') {
+      engine?.syncDeskProject('ulpin');
+      if (lensStatusEl) {
+        lensStatusEl.textContent = 'Systems & 3D Lens · Prioritizing Three.js, PostGIS, Clipper2 & Go Architecture';
+        lensStatusEl.hidden = false;
+      }
+    } else {
+      if (lensStatusEl) lensStatusEl.hidden = true;
+    }
+  };
+  document.getElementById('studio-lens-pills')?.addEventListener('click', (e) => {
+    const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-studio-lens]');
+    const lens = btn?.getAttribute('data-studio-lens') as StudioLens | null;
+    if (!lens) return;
+    StudioAudio.playToggleClick();
+    setPortfolioLens(lens);
+  });
+
+  const buildShareViewUrl = (): string => {
+    const url = new URL(window.location.href);
+    const params = new URLSearchParams();
+    if (activeStudioLens !== 'all') params.set('lens', activeStudioLens);
+    const activeSec = currentTopStage === 'selected-work' ? currentActiveProject : currentTopStage;
+    if (activeSec === 'territory' || activeSec === 'ulpin' || activeSec === 'robot') {
+      params.set('work', activeSec);
+    }
+    const ulpin = engine?.getUlpinState();
+    if (ulpin) {
+      if (Math.abs(ulpin.explode - 0.2) > 0.04) params.set('explode', ulpin.explode.toFixed(2));
+      if (ulpin.isXRay) params.set('xray', '1');
+      if (!ulpin.showUnderground) params.set('ug', '0');
+    }
+    if (DiscoveryTracker.isAllUnlocked()) {
+      params.set('hero', 'gold');
+    }
+    url.search = params.toString();
+    url.hash = `#${activeSec || 'hero'}`;
+    return url.toString();
+  };
+
+  const copyShareViewLink = async () => {
+    const shareUrl = buildShareViewUrl();
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+    } catch {
+      // Fallback gracefully when clipboard permission is unavailable
+    }
+    StudioAudio.playConfirm();
+    if (photoStageLabel && photoModeActive) {
+      photoStageLabel.textContent = '3D View Deep-Link copied to clipboard ✓';
+    } else if (toastEl && !document.body.classList.contains('plain-view')) {
+      toastEl.textContent = 'COPIED EXACT 3D VIEW LINK TO CLIPBOARD';
+      toastEl.hidden = false;
+      toastEl.classList.add('is-visible');
+      if (toastTimer !== null) window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => {
+        toastEl.classList.remove('is-visible');
+        toastEl.hidden = true;
+      }, 2600);
+    }
+  };
 
   // Header & Hero actions
   skipBtn?.addEventListener('click', () => {
@@ -1271,6 +1612,9 @@ function init(): void {
     }
   };
   document.getElementById('photo-exit-btn')?.addEventListener('click', () => setPhotoMode(false));
+  document.getElementById('photo-share-link-btn')?.addEventListener('click', () => {
+    void copyShareViewLink();
+  });
   document.getElementById('photo-capture-btn')?.addEventListener('click', () => {
     if (!engine) return;
     const captureStage: StageId =
@@ -1423,6 +1767,8 @@ function init(): void {
     btn.addEventListener('pointercancel', release);
   });
   setupTerritoryDraw(engine);
+  setupTerritoryRepair(engine);
+  setupUlpinCustomParcel(engine);
 
   engine?.subscribeTerritory((state) => {
     if (terrLabelEl) terrLabelEl.textContent = state.stageLabel;
@@ -1915,10 +2261,16 @@ function init(): void {
 
   draftSubjectInput?.addEventListener('input', () => {
     subjectEditedManually = true;
+    engine?.setTransmissionDraftEcho(draftNameInput?.value || '', draftSubjectInput.value);
+  });
+
+  draftNameInput?.addEventListener('input', () => {
+    engine?.setTransmissionDraftEcho(draftNameInput.value, draftSubjectInput?.value || '');
   });
 
   transMailCtaEl?.addEventListener('click', () => {
     engine?.triggerTransmissionDraft();
+    engine?.pulseTransmissionMorse(activeTransmissionMode);
     StudioAudio.playTerminalChime();
   });
 
@@ -1947,6 +2299,7 @@ function init(): void {
     const mailtoUrl = `mailto:${IDENTITY.email}?${params.toString().replace(/\+/g, '%20')}`;
 
     engine?.triggerTransmissionDraft();
+    engine?.pulseTransmissionMorse(sender || subject);
     StudioAudio.playTerminalChime();
     window.location.href = mailtoUrl;
 
@@ -2315,6 +2668,18 @@ function init(): void {
         togglePerfHud: () => {
           togglePerfHud();
         },
+        toggleSynthMode: () => {
+          nav?.scrollToSection('hero', 'smooth');
+          engine?.toggleDeskSynthMode();
+          DiscoveryTracker.unlock('midnight-engineer');
+        },
+        copyShareViewLink: () => {
+          void copyShareViewLink();
+        },
+        setLens: (lens) => {
+          setPortfolioLens(lens);
+          nav?.scrollToSection('who-i-am', 'smooth');
+        },
         togglePlainView: () => {
           const next = !document.body.classList.contains('plain-view');
           nav?.setPlainView(next);
@@ -2377,6 +2742,28 @@ function init(): void {
     }
   };
   window.addEventListener('hashchange', onHashIntroSkip);
+
+  // Hydrate optional Shareable 3D Scene Deep-Link query params (?lens=aiml&work=ulpin&explode=0.7&xray=1)
+  const urlParams = new URLSearchParams(window.location.search);
+  const paramLens = urlParams.get('lens') as StudioLens | null;
+  if (paramLens === 'aiml' || paramLens === 'spatial' || paramLens === 'all') {
+    setPortfolioLens(paramLens);
+  }
+  const paramWork = urlParams.get('work');
+  if (paramWork === 'territory' || paramWork === 'ulpin' || paramWork === 'robot') {
+    if (engine && !engine.getIntroController().isComplete()) {
+      engine.skipIntro();
+      skipBtn?.classList.add('hidden');
+    }
+    const explodeVal = parseFloat(urlParams.get('explode') || '');
+    if (!Number.isNaN(explodeVal)) engine?.setUlpinExplode(Math.max(0, Math.min(1, explodeVal)));
+    if (urlParams.get('xray') === '1') engine?.setUlpinXRay(true);
+    if (urlParams.get('ug') === '0') engine?.setUlpinUnderground(false);
+    window.setTimeout(() => nav?.scrollToSection(paramWork, 'instant'), 120);
+  }
+  if (urlParams.get('hero') === 'gold' && DiscoveryTracker.isAllUnlocked()) {
+    engine?.triggerDeskMasterKey();
+  }
 
   window.addEventListener('beforeunload', () => {
     window.removeEventListener('scroll', syncHeroScrollCamera);

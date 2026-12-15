@@ -118,6 +118,15 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
   private readonly parcelMarkers: THREE.Mesh[] = [];
   private readonly parcelEdgeLines: THREE.Line[] = [];
   private readonly parcelEdgeMats: THREE.LineBasicMaterial[] = [];
+  private readonly customTwinGroup = new THREE.Group();
+  private customFloors: {
+    group: THREE.Group;
+    mat: THREE.MeshStandardMaterial;
+    wireMat: THREE.LineBasicMaterial;
+    idx: number;
+  }[] = [];
+  private customBorder: THREE.LineLoop | null = null;
+  private usingCustomParcel = false;
   private keyLight!: THREE.DirectionalLight;
 
   private glbLoaded = false;
@@ -152,7 +161,8 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     this.buildWireframeFallback();
     this.loadBuildingModel();
 
-    this.buildingRoot.add(this.roofGroup);
+    this.buildingRoot.add(this.roofGroup, this.customTwinGroup);
+    this.customTwinGroup.visible = false;
     for (let i = 0; i < 4; i++) {
       this.wireframeRoot.add(this.wireFloorGroups[i]);
     }
@@ -728,7 +738,7 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
 
       const floorAlpha =
         smoothstep(0.0, 0.45, floorEnt) * exitSolidFade * (this.state.isXRay ? 0.22 : 1.0);
-      fg.visible = floorAlpha > 0.01;
+      fg.visible = !this.usingCustomParcel && floorAlpha > 0.01;
       this.setLayerOpacity(this.floorMatEntries[i], floorAlpha);
 
       // Sync matching wireframe floor height
@@ -743,9 +753,24 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
       const baseUnitOp = this.state.selectedFloor === null ? 0.56 : isSel ? 0.80 : 0.16;
       const unitEnt = smoothstep(0.60, 0.94, ent);
       const unitAlpha = unitEnt * exitUnitFade;
-      uMesh.visible = unitAlpha > 0.01;
+      uMesh.visible = !this.usingCustomParcel && unitAlpha > 0.01;
       uMat.emissiveIntensity = isSel ? 0.18 : 0.05;
       uMat.opacity = baseUnitOp * unitAlpha;
+    }
+
+    if (this.usingCustomParcel) {
+      this.customTwinGroup.visible = exitSolidFade > 0.01;
+      for (const cf of this.customFloors) {
+        const restY = 0.08 + cf.idx * (0.94 + effectiveExplode * 0.72);
+        cf.group.position.y = restY;
+        const isSel = this.state.selectedFloor === cf.idx;
+        const op = this.state.isXRay ? 0.28 : isSel ? 0.96 : this.state.selectedFloor !== null ? 0.44 : 0.84;
+        cf.mat.opacity = op * exitSolidFade;
+        cf.mat.emissiveIntensity = isSel ? 0.22 : 0.06;
+        cf.wireMat.opacity = (isSel || this.state.isXRay ? 0.9 : 0.48) * exitSolidFade;
+      }
+    } else {
+      this.customTwinGroup.visible = false;
     }
 
     const activeCut =
@@ -792,7 +817,7 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     this.roofGroup.scale.y = Math.max(0.02, roofEnt);
     const roofAlpha =
       smoothstep(0.0, 0.45, roofEnt) * exitSolidFade * (this.state.isXRay ? 0.22 : 1.0);
-    this.roofGroup.visible = roofAlpha > 0.01;
+    this.roofGroup.visible = !this.usingCustomParcel && roofAlpha > 0.01;
     this.setLayerOpacity(this.roofMatEntries, roofAlpha);
 
     this.wireRoofGroup.position.y = this.roofGroup.position.y;
@@ -986,7 +1011,88 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     return next;
   }
 
+  public setCustomParcel(coords: readonly [number, number][], floorCount: number): void {
+    if (coords.length < 3) return;
+    this.disposeCustomParcelObjects();
+    this.hasManualOverride = true;
+    this.storyProgress = 0;
+
+    const clampedFloors = Math.max(2, Math.min(6, Math.round(floorCount)));
+    const shape = new THREE.Shape();
+    coords.forEach(([x, z], idx) => (idx === 0 ? shape.moveTo(x, -z) : shape.lineTo(x, -z)));
+    shape.closePath();
+
+    const borderPts = coords.map(([x, z]) => new THREE.Vector3(x, 0.04, z));
+    const bGeo = new THREE.BufferGeometry().setFromPoints(borderPts);
+    const bMat = new THREE.LineBasicMaterial({ color: 0xb59b75, transparent: true, opacity: 0.95 });
+    this.customBorder = new THREE.LineLoop(bGeo, bMat);
+    this.customTwinGroup.add(this.customBorder);
+
+    for (let f = 0; f < clampedFloors; f++) {
+      const fGroup = new THREE.Group();
+      const slabGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.56, bevelEnabled: false });
+      slabGeo.rotateX(-Math.PI / 2);
+
+      const isTop = f === clampedFloors - 1;
+      const mat = new THREE.MeshStandardMaterial({
+        color: isTop ? 0xd98a3c : f === 0 ? 0x64748b : 0x10b981,
+        emissive: isTop ? 0x78350f : 0x064e3b,
+        emissiveIntensity: 0.06,
+        roughness: 0.36,
+        metalness: 0.16,
+        transparent: true,
+        opacity: 0.84,
+      });
+      const mesh = new THREE.Mesh(slabGeo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+
+      const edges = new THREE.EdgesGeometry(slabGeo, 15);
+      const wireMat = new THREE.LineBasicMaterial({
+        color: isTop ? 0xf59e0b : 0x34d399,
+        transparent: true,
+        opacity: 0.55,
+      });
+      const wire = new THREE.LineSegments(edges, wireMat);
+      fGroup.add(mesh, wire);
+      this.customTwinGroup.add(fGroup);
+      this.customFloors.push({ group: fGroup, mat, wireMat, idx: f });
+    }
+
+    this.usingCustomParcel = true;
+    this.applyTransitionVisuals();
+    this.emitState();
+  }
+
+  public clearCustomParcel(): void {
+    this.disposeCustomParcelObjects();
+    this.usingCustomParcel = false;
+    this.applyTransitionVisuals();
+    this.emitState();
+  }
+
+  private disposeCustomParcelObjects(): void {
+    for (const cf of this.customFloors) {
+      cf.group.traverse((n) => {
+        if (n instanceof THREE.Mesh || n instanceof THREE.LineSegments) {
+          n.geometry.dispose();
+        }
+      });
+      cf.mat.dispose();
+      cf.wireMat.dispose();
+      this.customTwinGroup.remove(cf.group);
+    }
+    this.customFloors = [];
+    if (this.customBorder) {
+      this.customBorder.geometry.dispose();
+      (this.customBorder.material as THREE.Material).dispose();
+      this.customTwinGroup.remove(this.customBorder);
+      this.customBorder = null;
+    }
+  }
+
   public reset(): void {
+    this.clearCustomParcel();
     this.hasManualOverride = false;
     this.storyProgress = 0;
     this.state = { ...DEFAULT_STATE };

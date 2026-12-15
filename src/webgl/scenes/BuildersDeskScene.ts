@@ -263,6 +263,7 @@ export class BuildersDeskScene implements SectionViewportScene {
   private notebookPageIdx = 0;
   private isGoldMode = false;
   private goldBlend = 0;
+  private isSynthMode = false;
 
   // Monitor Dynamic Screen Texture, Laptop Screen & Studio Terminal State
   private readonly screenCanvas: HTMLCanvasElement;
@@ -524,7 +525,7 @@ export class BuildersDeskScene implements SectionViewportScene {
             [
               'Commands: help | whoami | projects | skills | resume',
               '          experience | credentials | contact | inspect <item>',
-              '          stats | discoveries | clear | exit',
+              '          lamp | synth | gold | stats | discoveries | clear | exit',
             ],
             'bronze'
           ),
@@ -609,6 +610,20 @@ export class BuildersDeskScene implements SectionViewportScene {
         return {
           outputLines: pushOut(['Brewing dark roast at -1.68x · Keep scrolling.'], 'muted'),
         };
+      case 'synth': {
+        const on = this.toggleSynthMode();
+        DiscoveryTracker.unlock('midnight-engineer');
+        return {
+          outputLines: pushOut(
+            [
+              on
+                ? 'Ambient Mechanical Synth ENGAGED · Type on Hero to play pentatonic chords.'
+                : 'Ambient Mechanical Synth OFF · Standard tactile key switches restored.',
+            ],
+            on ? 'bronze' : 'muted'
+          ),
+        };
+      }
       case 'lamp':
         this.isLampOn = !this.isLampOn;
         DiscoveryTracker.unlock('torchbearer');
@@ -650,6 +665,22 @@ export class BuildersDeskScene implements SectionViewportScene {
           outputLines: pushOut([`Unknown command "${cmd}". Try "help".`], 'muted'),
         };
     }
+  }
+
+  public toggleSynthMode(enabled?: boolean): boolean {
+    this.isSynthMode = enabled ?? !this.isSynthMode;
+    this.lastScreenDraw = -1;
+    this.rgbBurstTimer = 1.4;
+    if (this.isSynthMode) {
+      StudioAudio.playSynthNote(4, 0);
+    } else {
+      StudioAudio.playToggleClick(0);
+    }
+    return this.isSynthMode;
+  }
+
+  public isSynthModeEnabled(): boolean {
+    return this.isSynthMode;
   }
 
   public inspectObject(target: DeskInspectTarget | null): InspectObjectSpec | null {
@@ -2479,7 +2510,12 @@ export class BuildersDeskScene implements SectionViewportScene {
       neighbor.hitTimer = Math.max(neighbor.hitTimer, 0.12);
       this.rgbBurstTimer = Math.max(this.rgbBurstTimer, 0.85);
       const keyPan = (((code % 7) - 3) / 3) * 0.24;
-      StudioAudio.playKeyTap(keyPan);
+      if (this.isSynthMode) {
+        this.keyWaveTimer = Math.max(this.keyWaveTimer, 0.9);
+        StudioAudio.playSynthNote(code, keyPan * 2.2);
+      } else {
+        StudioAudio.playKeyTap(keyPan);
+      }
     }
 
     if (/^[a-zA-Z]$/.test(rawKey)) {

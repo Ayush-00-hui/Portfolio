@@ -181,6 +181,8 @@ export class AchievementVaultScene implements SectionViewportScene {
 
   private torchSpot!: THREE.SpotLight;
   private torchTargetObj = new THREE.Object3D();
+  private loupeSpot!: THREE.SpotLight;
+  private loupeTargetObj = new THREE.Object3D();
   private keyLight!: THREE.DirectionalLight;
   private rimLight!: THREE.DirectionalLight;
 
@@ -397,6 +399,13 @@ export class AchievementVaultScene implements SectionViewportScene {
     this.torchSpot.target = this.torchTargetObj;
     this.scene.add(this.torchSpot);
     this.scene.add(this.torchTargetObj);
+
+    // Narrow gallery loupe rim-beam gliding across metallic engravings when hovering/inspecting
+    this.loupeSpot = new THREE.SpotLight(0xfff5e4, 0, 12.0, Math.PI * 0.085, 0.42, 1.15);
+    this.loupeSpot.position.set(1.2, 3.8, 3.4);
+    this.loupeSpot.target = this.loupeTargetObj;
+    this.scene.add(this.loupeSpot);
+    this.scene.add(this.loupeTargetObj);
   }
 
   private buildGalleryArchitecture(): void {
@@ -821,6 +830,26 @@ export class AchievementVaultScene implements SectionViewportScene {
       4.25,
       this.torchWorldTarget.z + 3.1
     );
+
+    // Gallery loupe spotlight glides across sculpture micro-details on hover or focused inspection
+    const activeEx =
+      (this.selectedId && this.exhibits.find((e) => e.spec.credId === this.selectedId)) ||
+      (this.hoveredId && this.exhibits.find((e) => e.spec.credId === this.hoveredId)) ||
+      null;
+    if (activeEx && !reducedMotion) {
+      const lx = activeEx.spec.pos[0] + this.pointerNdc.x * 0.42;
+      const ly = activeEx.spec.plinthHeight + activeEx.spec.targetYOffset * 0.92 + this.pointerNdc.y * 0.34;
+      const lz = activeEx.spec.pos[2] + 0.12;
+      this.loupeTargetObj.position.lerp(this.tmpVec.set(lx, ly, lz), camDamp * 1.6);
+      this.loupeSpot.position.set(
+        activeEx.spec.pos[0] + this.pointerNdc.x * 1.4 + 0.55,
+        activeEx.spec.plinthHeight + 2.65,
+        activeEx.spec.pos[2] + 2.35
+      );
+      this.loupeSpot.intensity += (5.2 - this.loupeSpot.intensity) * camDamp;
+    } else {
+      this.loupeSpot.intensity += (0 - this.loupeSpot.intensity) * camDamp;
+    }
 
     // Tactile per-exhibit hover lift, plinth halo glow, drawer reveal & continuous mechanical craft motion
     for (const ex of this.exhibits) {
