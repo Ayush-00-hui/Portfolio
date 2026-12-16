@@ -615,6 +615,10 @@
               <div class="robot-stage-bubble-slot" id="robot-stage-bubble-slot">
                 <div class="speech-bubble" id="robot-bubble" aria-live="polite" aria-atomic="true" hidden></div>
               </div>
+              <div class="vault-hover-pill ulpin-hover-pill" id="ulpin-hover-pill" hidden aria-hidden="true">
+                <span class="vault-hover-kicker">VOLUMETRIC UNIT</span>
+                <strong id="ulpin-hover-label">UNIT 101</strong>
+              </div>
               <div class="work-stage-caption" id="work-stage-caption" aria-live="polite">
                 <span>STAGE 01 // TERRITORY RUNNER</span>
               </div>
@@ -1173,6 +1177,46 @@
       </div>
       <div class="perf-hud-metrics" id="perf-hud-metrics">FPS -- · -- ms · Draws --</div>
     </aside>
+
+    <!-- Studio Blueprint Shortcut & Mechanics HUD (? Key) -->
+    <div class="modal-backdrop studio-cheatsheet-backdrop" id="studio-cheatsheet" hidden>
+      <div class="modal-dialog studio-cheatsheet-dialog" role="dialog" aria-modal="true" aria-labelledby="cheatsheet-title">
+        <div class="modal-head">
+          <h3 id="cheatsheet-title">STUDIO VIEWPORT // CONTROLS &amp; SHORTCUTS (?)</h3>
+          <button type="button" class="pill-btn" id="cheatsheet-close-btn">Close (Esc)</button>
+        </div>
+        <div class="modal-body studio-cheatsheet-body">
+          <div class="cheatsheet-grid">
+            <div class="cheatsheet-card">
+              <span class="sec-kicker">KEYBOARD SHORTCUTS</span>
+              <ul class="cheatsheet-list">
+                <li><code>Ctrl+K</code><span>Command Palette &amp; Quick Jump</span></li>
+                <li><code>Ctrl+Shift+P</code><span>Live WebGL2 Performance HUD</span></li>
+                <li><code>?</code><span>Toggle This Blueprint Overlay</span></li>
+                <li><code>gg</code><span>Toggle Desk Purple Gaming Mode</span></li>
+                <li><code>.</code> / <code>-</code><span>Key Morse on Contact MK-IV</span></li>
+                <li><code>←</code> / <code>→</code><span>Step Achievement Vault Sculptures</span></li>
+              </ul>
+            </div>
+            <div class="cheatsheet-card">
+              <span class="sec-kicker amber">INTERACTIVE MECHANICS</span>
+              <ul class="cheatsheet-list">
+                <li><strong>Desk Prop Orbits</strong><span>Click &amp; fling with flywheel inertia</span></li>
+                <li><strong>3D ULPIN Drawers</strong><span>Hover building cubes to pull strata</span></li>
+                <li><strong>Runner Contention</strong><span>WASD across red rival turf block</span></li>
+                <li><strong>Knob Wheel</strong><span>Shift+Wheel or focus+scroll notches</span></li>
+                <li><strong>5/5 Secrets</strong><span id="cheatsheet-secrets-val">0/5 Discovered</span></li>
+              </ul>
+              <div class="cheatsheet-actions">
+                <button type="button" class="pill-btn" id="cs-synth-btn">Toggle Keyboard Synth</button>
+                <button type="button" class="pill-btn" id="cs-perf-btn">WebGL2 Profiler</button>
+                <button type="button" class="pill-btn" id="cs-photo-btn">Photo Mode</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
 
     <!-- Case Study / Résumé / ML Lab Modal -->
     <div class="modal-backdrop" id="modal-backdrop" hidden>

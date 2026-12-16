@@ -20,6 +20,13 @@ export interface UlpinState {
   measuredEdge: number | null;
 }
 
+export interface UlpinUnitHoverInfo {
+  floorIndex: number;
+  label: string;
+  xPct: number;
+  yPct: number;
+}
+
 export type UlpinStateListener = (state: Readonly<UlpinState>) => void;
 
 interface MaterialEntry {
@@ -151,6 +158,10 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
   private containerAspect = 16 / 10;
   private readonly raycaster = new THREE.Raycaster();
   private readonly pointerNdc = new THREE.Vector2();
+  private readonly tmpProj = new THREE.Vector3();
+  private hoveredUnitIdx: number | null = null;
+  private readonly unitSlideOffsets = [0, 0, 0, 0];
+  private onUnitHover?: (info: UlpinUnitHoverInfo | null) => void;
 
   constructor() {
     this.setupLighting();
@@ -195,8 +206,15 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
     this.fitCameraToBounds(this.camera, this.containerAspect, true);
   }
 
-  public setActive(_active: boolean): void {
-    // Active state tracked by SceneManager
+  public setActive(active: boolean): void {
+    if (!active && this.hoveredUnitIdx !== null) {
+      this.hoveredUnitIdx = null;
+      this.onUnitHover?.(null);
+    }
+  }
+
+  public setOnUnitHover(cb: (info: UlpinUnitHoverInfo | null) => void): void {
+    this.onUnitHover = cb;
   }
 
   public setPointer(_nx: number, _ny: number): void {
@@ -911,11 +929,43 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
 
   /** Returns true when cursor hovers clickable building units or floor strata. */
   public checkHover(nx: number, ny: number): boolean {
-    if (!this.group.visible) return false;
+    if (!this.group.visible) {
+      if (this.hoveredUnitIdx !== null) {
+        this.hoveredUnitIdx = null;
+        this.onUnitHover?.(null);
+      }
+      return false;
+    }
     this.pointerNdc.set(nx, ny);
     this.raycaster.setFromCamera(this.pointerNdc, this.camera);
-    if (this.unitMeshes.length > 0 && this.raycaster.intersectObjects(this.unitMeshes, false).length > 0) {
-      return true;
+    if (!this.usingCustomParcel && this.unitMeshes.length > 0) {
+      const unitHits = this.raycaster.intersectObjects(this.unitMeshes, false);
+      if (unitHits.length > 0) {
+        const idx = this.unitMeshes.indexOf(unitHits[0].object as THREE.Mesh);
+        if (idx >= 0) {
+          this.hoveredUnitIdx = idx;
+          unitHits[0].object.getWorldPosition(this.tmpProj);
+          this.tmpProj.y += 0.36;
+          this.tmpProj.project(this.camera);
+          const labels = [
+            'GROUND // 240 m² COMMERCIAL LOBBY',
+            'UNIT 101 // RESIDENTIAL WING (118 m²)',
+            'UNIT 202 // TERRACE STRATA (124 m²)',
+            'PENTHOUSE // SOLAR & CORE VOLUME',
+          ];
+          this.onUnitHover?.({
+            floorIndex: idx,
+            label: labels[idx] || `FLOOR ${idx}`,
+            xPct: Math.max(14, Math.min(86, (this.tmpProj.x * 0.5 + 0.5) * 100)),
+            yPct: Math.max(12, Math.min(82, (-this.tmpProj.y * 0.5 + 0.5) * 100)),
+          });
+          return true;
+        }
+      }
+    }
+    if (this.hoveredUnitIdx !== null) {
+      this.hoveredUnitIdx = null;
+      this.onUnitHover?.(null);
     }
     return this.floorGroups.some((fg) => this.raycaster.intersectObject(fg, true).length > 0);
   }
@@ -1218,6 +1268,13 @@ export class UlpinArchitecturalModel implements UlpinExhibitionScene {
         ? Math.sin(elapsed * 0.2 * m) * 0.12 * m
         : 0;
     this.group.rotation.y = this.currentYaw + subtleIdleYaw;
+
+    // Tactile volumetric unit drawer slide-out on hover
+    for (let f = 0; f < this.unitMeshes.length; f++) {
+      const targetSlide = !this.usingCustomParcel && !reducedMotion && this.hoveredUnitIdx === f ? 0.32 : 0;
+      this.unitSlideOffsets[f] += (targetSlide - this.unitSlideOffsets[f]) * Math.min(1, safeDt * 11);
+      this.unitMeshes[f].position.z = 0.38 + this.unitSlideOffsets[f];
+    }
 
     this.applyTransitionVisuals();
 

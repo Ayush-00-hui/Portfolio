@@ -125,6 +125,9 @@ export class CompanionRobot implements RobotExhibitionScene {
   private knockTimer = 0;
   private diagnosticTimer = 0;
   private lastWallMs = 0;
+  private earSpringZ = 0;
+  private earVelZ = 0;
+  private readonly earStates: { mesh: THREE.Object3D; baseRotZ: number }[] = [];
   private readonly earHitMeshes: THREE.Object3D[] = [];
   private disposed = false;
 
@@ -175,6 +178,7 @@ export class CompanionRobot implements RobotExhibitionScene {
         child.receiveShadow = true;
         if (child.name.toLowerCase().includes('ear')) {
           this.earHitMeshes.push(child);
+          this.earStates.push({ mesh: child, baseRotZ: child.rotation.z });
         }
         const mats = Array.isArray(child.material) ? child.material : [child.material];
         for (const mat of mats) {
@@ -1055,6 +1059,18 @@ export class CompanionRobot implements RobotExhibitionScene {
     }
 
     this.drawOLED(elapsed);
+
+    // Secondary damped ear spring follow-through on head tilt/bounce
+    if (this.earStates.length > 0 && !reducedMotion) {
+      const targetEarZ = -this.robotRoot.rotation.z * 0.55 - this.bounceVel * 0.032;
+      const springAcc = (targetEarZ - this.earSpringZ) * 85 - this.earVelZ * 10;
+      this.earVelZ += springAcc * dt;
+      this.earSpringZ += this.earVelZ * dt;
+      for (let i = 0; i < this.earStates.length; i++) {
+        const es = this.earStates[i];
+        es.mesh.rotation.z = es.baseRotZ + this.earSpringZ * (i % 2 === 0 ? 1 : -1);
+      }
+    }
 
     if (this.onBubblePosition) {
       this.robotRoot.updateWorldMatrix(true, false);

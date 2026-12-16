@@ -24,7 +24,11 @@ import type {
   TerritoryViewMode,
 } from './scenes/TerritoryRunnerScene';
 import type { TerritorySimulationState } from './scenes/TerritorySimulation';
-import type { UlpinArchitecturalModel, UlpinState } from './scenes/UlpinArchitecturalModel';
+import type {
+  UlpinArchitecturalModel,
+  UlpinState,
+  UlpinUnitHoverInfo,
+} from './scenes/UlpinArchitecturalModel';
 import type { CompanionRobot, RobotExpression } from './scenes/CompanionRobot';
 import type {
   AchievementVaultScene,
@@ -47,6 +51,7 @@ export type {
   TerminalHoverInfo,
   TerminalPhysicalAction,
   TransmissionMode,
+  UlpinUnitHoverInfo,
   VaultHoverInfo,
 };
 
@@ -63,6 +68,7 @@ export interface NexusEngineCallbacks {
   onJumpToSection?: (sectionId: string) => void;
   onVaultSelectionChange?: (credId: string | null) => void;
   onVaultHoverChange?: (hover: VaultHoverInfo | null) => void;
+  onUlpinUnitHover?: (hover: UlpinUnitHoverInfo | null) => void;
   onTransmissionModeChange?: (mode: TransmissionMode) => void;
   onTransmissionAction?: (action: TerminalPhysicalAction) => void;
   onTransmissionHover?: (hover: TerminalHoverInfo | null) => void;
@@ -321,6 +327,9 @@ export class NexusEngine {
           return scene;
         }
         this.ulpinScene = scene;
+        if (this.callbacks.onUlpinUnitHover) {
+          scene.setOnUnitHover(this.callbacks.onUlpinUnitHover);
+        }
         this.sceneManager.register(scene);
         this.sharedRenderer.syncRendererSize();
         this.setViewportPending('ulpin', false);
@@ -690,6 +699,7 @@ export class NexusEngine {
       if (stageVp?.dataset.cursor) {
         delete stageVp.dataset.cursor;
       }
+      this.callbacks.onUlpinUnitHover?.(null);
     }
 
     if (!updatedVaultCursor) {
@@ -902,6 +912,9 @@ export class NexusEngine {
   }
   public isDeskSynthMode(): boolean {
     return this.buildersDesk.isSynthModeEnabled();
+  }
+  public setMusicBeatPlaying(playing: boolean): void {
+    this.buildersDesk.setMusicBeatPlaying(playing);
   }
   public triggerDeskMasterKey(): void {
     this.buildersDesk.triggerGoldConfetti();

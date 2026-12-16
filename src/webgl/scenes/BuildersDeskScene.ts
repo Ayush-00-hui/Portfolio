@@ -250,6 +250,11 @@ export class BuildersDeskScene implements SectionViewportScene {
   private inspectBlend = 0;
   private inspectOrbitYaw = 0;
   private inspectOrbitPitch = 0;
+  private inspectYawVel = 0;
+  private inspectPitchVel = 0;
+  private revealFovBase = 33;
+  private revealFovLast = -1;
+  private musicBeatActive = false;
   private readonly inspectListeners = new Set<(spec: InspectObjectSpec | null) => void>();
 
   // Lightweight Procedural Coffee Steam Wisps
@@ -415,7 +420,9 @@ export class BuildersDeskScene implements SectionViewportScene {
     const safeAspect = Math.max(0.25, aspect);
     this.viewportAspect = safeAspect;
     this.camera.aspect = safeAspect;
-    this.camera.fov = safeAspect < 0.75 ? 40 : safeAspect < 1.0 ? 36 : 33;
+    this.revealFovBase = safeAspect < 0.75 ? 40 : safeAspect < 1.0 ? 36 : 33;
+    this.camera.fov = this.revealFovBase;
+    this.revealFovLast = this.revealFovBase;
     this.camera.updateProjectionMatrix();
     this.recomputeFittedPose();
     this.applyCameraPose(this.localElapsed);
@@ -704,8 +711,16 @@ export class BuildersDeskScene implements SectionViewportScene {
 
   public orbitInspection(dx: number, dy: number): void {
     if (!this.inspectedTarget) return;
-    this.inspectOrbitYaw = THREE.MathUtils.clamp(this.inspectOrbitYaw - dx * 0.008, -1.65, 1.65);
-    this.inspectOrbitPitch = THREE.MathUtils.clamp(this.inspectOrbitPitch + dy * 0.006, 0.06, 1.05);
+    const dYaw = -dx * 0.008;
+    const dPitch = dy * 0.006;
+    this.inspectOrbitYaw = THREE.MathUtils.clamp(this.inspectOrbitYaw + dYaw, -1.65, 1.65);
+    this.inspectOrbitPitch = THREE.MathUtils.clamp(this.inspectOrbitPitch + dPitch, 0.06, 1.05);
+    this.inspectYawVel = THREE.MathUtils.clamp(dYaw * 24, -3.2, 3.2);
+    this.inspectPitchVel = THREE.MathUtils.clamp(dPitch * 24, -2.2, 2.2);
+  }
+
+  public setMusicBeatPlaying(playing: boolean): void {
+    this.musicBeatActive = playing;
   }
 
   public subscribeInspect(cb: (spec: InspectObjectSpec | null) => void): () => void {
@@ -806,7 +821,7 @@ export class BuildersDeskScene implements SectionViewportScene {
     }
 
     if (this.gyroHitMeshes.length > 0 && this.raycaster.intersectObjects(this.gyroHitMeshes, true).length > 0) {
-      this.gyroSpinBoost = 3.6;
+      this.gyroSpinBoost = 5.4;
       StudioAudio.playToggleClick(pan);
       return null;
     }
@@ -2376,7 +2391,7 @@ export class BuildersDeskScene implements SectionViewportScene {
     const restPos = new THREE.Vector3(
       this.fittedBasePos.x + px * 0.16,
       this.fittedBasePos.y + py * 0.1 + Math.sin(t * 0.45) * (this.reducedMotion ? 0 : 0.012),
-      this.fittedBasePos.z - px * 0.06
+      this.fittedBasePos.z - px * 0.06 + (1 - THREE.MathUtils.smoothstep(this.revealProgress, 0, 1)) * 0.28
     );
     const restLook = new THREE.Vector3(
       this.fittedBaseLook.x + px * 0.03,
@@ -2576,9 +2591,24 @@ export class BuildersDeskScene implements SectionViewportScene {
     this.springPos.x += this.springVel.x * dt;
     this.springPos.y += this.springVel.y * dt;
 
-    // Gentle reveal settle entrance
+    // Gentle reveal settle entrance + optical FOV dolly settle (Creeper -> Builder's Desk handoff)
     const revEase = THREE.MathUtils.smoothstep(this.revealProgress, 0, 1);
     this.workspaceRoot.position.y = (1 - revEase) * -0.18;
+    if (!reducedMotion) {
+      const targetFov = THREE.MathUtils.lerp(this.revealFovBase + 6.5, this.revealFovBase, revEase);
+      if (Math.abs(targetFov - this.revealFovLast) > 0.025) {
+        this.camera.fov = targetFov;
+        this.camera.updateProjectionMatrix();
+        this.revealFovLast = targetFov;
+      }
+      if (this.inspectedTarget && (Math.abs(this.inspectYawVel) > 0.002 || Math.abs(this.inspectPitchVel) > 0.002)) {
+        this.inspectOrbitYaw = THREE.MathUtils.clamp(this.inspectOrbitYaw + this.inspectYawVel * dt, -1.65, 1.65);
+        this.inspectOrbitPitch = THREE.MathUtils.clamp(this.inspectOrbitPitch + this.inspectPitchVel * dt, 0.06, 1.05);
+        const dampVel = Math.exp(-6.5 * dt);
+        this.inspectYawVel *= dampVel;
+        this.inspectPitchVel *= dampVel;
+      }
+    }
 
     this.applyCameraPose(this.localElapsed);
 
@@ -2774,7 +2804,9 @@ export class BuildersDeskScene implements SectionViewportScene {
           ? Math.abs(Math.sin(this.localElapsed * 9.5)) * 0.012
           : excited
             ? Math.abs(Math.sin(this.localElapsed * 12)) * 0.045
-            : Math.sin(this.localElapsed * 1.9) * 0.005;
+            : this.musicBeatActive
+              ? Math.abs(Math.sin(this.localElapsed * 6.5)) * 0.022
+              : Math.sin(this.localElapsed * 1.9) * 0.005;
 
       this.miniRobotRoot.position.x = THREE.MathUtils.lerp(-1.22, -0.88, gEase);
       this.miniRobotRoot.position.z = THREE.MathUtils.lerp(-0.02, 0.18, gEase);
@@ -2786,7 +2818,11 @@ export class BuildersDeskScene implements SectionViewportScene {
       this.miniRobotRoot.rotation.y = THREE.MathUtils.lerp(idleYaw, playYaw, gEase);
       this.miniRobotRoot.rotation.x = THREE.MathUtils.lerp(0, -0.14, gEase);
       this.miniRobotRoot.rotation.z =
-        gamingModeActive && !reducedMotion ? Math.sin(this.localElapsed * 7.8) * 0.045 : 0;
+        gamingModeActive && !reducedMotion
+          ? Math.sin(this.localElapsed * 7.8) * 0.045
+          : this.musicBeatActive && !reducedMotion
+            ? Math.sin(this.localElapsed * 3.25) * 0.042
+            : 0;
 
       if (this.robotGamepadGroup) {
         const padScale = THREE.MathUtils.smoothstep(this.gameModeBlend, 0.25, 0.9);
