@@ -1,3 +1,5 @@
+import { StudioAudio } from '../audio/StudioAudio';
+
 export type EmotionId =
   | 'neutral'
   | 'happy'
@@ -459,6 +461,7 @@ export class EmotionKnob {
     }
 
     if (emit && changed) {
+      StudioAudio.playDetentClick();
       this.onChange?.(option.id, clamped);
     }
   }

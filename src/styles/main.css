@@ -3993,3 +3993,171 @@ body.plain-view .chapter-mobile-viewport {
     bottom: 10px;
   }
 }
+
+/* Tactile Architectural Vernier Scroll Rail */
+.studio-vernier-rail {
+  position: fixed;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 44;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+.vernier-track {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  bottom: 4px;
+  width: 1px;
+  background: rgba(233, 230, 223, 0.1);
+}
+.vernier-progress {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--accent-bronze);
+  transform-origin: top center;
+  transform: scaleY(0);
+}
+.vernier-tick {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  color: var(--ink-muted);
+}
+.vernier-tag {
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(8, 9, 11, 0.92);
+  color: var(--ink-paper);
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 0.18s ease, transform 0.18s ease;
+  white-space: nowrap;
+}
+.vernier-line {
+  width: 10px;
+  height: 1px;
+  background: rgba(233, 230, 223, 0.34);
+  transition: width 0.2s ease, background-color 0.2s ease;
+}
+.vernier-tick:hover .vernier-tag,
+.vernier-tick:focus-visible .vernier-tag,
+.vernier-tick.is-active .vernier-tag {
+  opacity: 1;
+  transform: translateX(0);
+}
+.vernier-tick.is-active .vernier-line,
+.vernier-tick:hover .vernier-line {
+  width: 20px;
+  background: var(--accent-bronze);
+}
+.vernier-tick.is-active .vernier-tag {
+  border-color: var(--accent-bronze-border);
+  color: var(--accent-bronze);
+}
+body.intro-active .studio-vernier-rail,
+body.plain-view .studio-vernier-rail,
+body.photo-mode .studio-vernier-rail {
+  display: none;
+}
+@media (max-width: 1220px) {
+  .studio-vernier-rail { display: none; }
+}
+
+/* Hover ULPIN callout & Contested Overlap alert */
+.ulpin-hover-pill {
+  left: var(--vx, 50%);
+  top: var(--vy, 30%);
+}
+.terr-anticheat-banner.is-contested {
+  border-color: rgba(245, 158, 11, 0.48);
+  background: rgba(245, 158, 11, 0.12);
+  color: #fde68a;
+}
+
+/* Specular Magnetic CTA Buttons */
+.is-magnetic-cta {
+  position: relative;
+  overflow: hidden;
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background-color 0.2s ease;
+}
+.is-magnetic-cta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--mag-o, 0);
+  background: radial-gradient(120px circle at var(--btn-mx, 50%) var(--btn-my, 50%), rgba(233, 230, 223, 0.22), transparent 72%);
+  transition: opacity 0.2s ease;
+}
+.is-magnetic-cta:active {
+  transform: translate3d(var(--mag-x, 0px), var(--mag-y, 0px), 0) scale(0.97);
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-magnetic-cta,
+  .is-magnetic-cta::after {
+    transform: none !important;
+    opacity: 0 !important;
+  }
+}
+
+/* Studio Blueprint Cheat Sheet (? Key) */
+.studio-cheatsheet-dialog {
+  max-width: min(740px, 94vw);
+}
+.cheatsheet-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 14px;
+}
+.cheatsheet-card {
+  padding: 14px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(14, 16, 20, 0.88);
+}
+.cheatsheet-list {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: grid;
+  gap: 8px;
+}
+.cheatsheet-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--ink-muted);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  padding-bottom: 5px;
+}
+.cheatsheet-list code {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 6px;
+  border: 1px solid var(--border-subtle);
+  background: rgba(8, 9, 11, 0.9);
+  color: var(--accent-bronze);
+}
+.cheatsheet-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}

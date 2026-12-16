@@ -41,6 +41,7 @@ export interface TerritorySimulationState {
   recommendedPhoneScreen: TerritoryPhoneScreen;
   errorMessage: string | null;
   manualPlayActive: boolean;
+  rivalOverlapActive?: boolean;
 }
 
 export interface PolygonValidationResult {
@@ -90,6 +91,21 @@ export const RIVAL_TERRITORY_COORDS: readonly [number, number][] = [
   [-1.1, -1.4],
   [-3.5, -1.1],
 ];
+
+function isPointInsidePolygon(
+  pt: readonly [number, number],
+  poly: readonly [number, number][]
+): boolean {
+  let inside = false;
+  const [px, pz] = pt;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i];
+    const [xj, zj] = poly[j];
+    const intersect = zi > pz !== zj > pz && px < ((xj - xi) * (pz - zi)) / (zj - zi + 1e-9) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
 
 const PHASE_LABELS: Record<TerritoryPhase, string> = {
   READY: 'READY TO RUN',
@@ -302,6 +318,7 @@ export class TerritorySimulation {
       recommendedPhoneScreen: PHASE_PHONE_SCREEN.READY,
       errorMessage: null,
       manualPlayActive: false,
+      rivalOverlapActive: false,
     };
   }
 
@@ -558,6 +575,12 @@ export class TerritorySimulation {
     const startPt = this.state.routeTrail[0] ?? [0.35, 0.25];
     const distToStartMeters = Math.hypot(nextX - startPt[0], nextZ - startPt[1]) * METERS_PER_WORLD_UNIT;
     this.state.distanceToStartMeters = Math.round(distToStartMeters);
+    this.state.rivalOverlapActive = isPointInsidePolygon([nextX, nextZ], RIVAL_TERRITORY_COORDS);
+    if (this.state.rivalOverlapActive) {
+      this.state.stageLabel = 'CONTESTED OVERLAP // ST_Intersection';
+    } else if (!this.state.snapToCloseActive) {
+      this.state.stageLabel = 'PLAY DEMO · WASD / ARROWS';
+    }
 
     if (this.state.distanceMeters >= MIN_LOOP_DISTANCE_METERS && this.state.routeTrail.length >= 6) {
       this.state.snapToCloseActive = distToStartMeters <= SNAP_TO_CLOSE_METERS * 1.15;

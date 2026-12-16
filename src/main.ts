@@ -25,6 +25,7 @@ import { CursorParticles } from './ui/CursorParticles';
 import { EmotionKnob } from './ui/EmotionKnob';
 import { ObsidianSpatialField, type ObsidianEnvironment } from './ui/ObsidianSpatialField';
 import { RobotWarningOverlay } from './ui/RobotWarningOverlay';
+import { VernierScrollRail } from './ui/VernierScrollRail';
 import { VoxelContactBg } from './ui/VoxelContactBg';
 import {
   NexusEngine,
@@ -32,6 +33,7 @@ import {
   type TerminalHoverInfo,
   type TerminalPhysicalAction,
   type TransmissionMode,
+  type UlpinUnitHoverInfo,
   type VaultHoverInfo,
 } from './webgl/NexusEngine';
 import type { StageId, WorkChapterId } from './webgl/core/types';
@@ -875,6 +877,9 @@ function init(): void {
         onVaultHoverChange: (hover: VaultHoverInfo | null) => {
           updateVaultHoverUi(hover);
         },
+        onUlpinUnitHover: (hover: UlpinUnitHoverInfo | null) => {
+          updateUlpinHoverUi(hover);
+        },
         onTransmissionModeChange: (mode: TransmissionMode) => {
           applyTransmissionMode(mode, true);
           StudioAudio.playDialDetent();
@@ -963,8 +968,22 @@ function init(): void {
   };
 
   let nav: NavigationController | null = null;
+  let vernierRail: VernierScrollRail | null = null;
   let currentTopStage = 'hero';
   let currentActiveProject: WorkChapterId = 'territory';
+  const ulpinHoverPill = document.getElementById('ulpin-hover-pill');
+  const ulpinHoverLabel = document.getElementById('ulpin-hover-label');
+  const updateUlpinHoverUi = (hover: UlpinUnitHoverInfo | null) => {
+    if (!ulpinHoverPill) return;
+    if (!hover) {
+      ulpinHoverPill.hidden = true;
+      return;
+    }
+    ulpinHoverPill.style.setProperty('--vx', `${hover.xPct.toFixed(1)}%`);
+    ulpinHoverPill.style.setProperty('--vy', `${hover.yPct.toFixed(1)}%`);
+    if (ulpinHoverLabel) ulpinHoverLabel.textContent = hover.label;
+    ulpinHoverPill.hidden = false;
+  };
   const syncObsidianEnv = () => {
     obsidianField?.setEnvironment(mapFieldEnv(currentTopStage, currentActiveProject));
   };
@@ -973,6 +992,7 @@ function init(): void {
     onActiveProjectChange: (project) => {
       currentActiveProject = project;
       nav?.setCurrentWorkChapter(project);
+      vernierRail?.setActive(project);
       engine?.syncDeskProject(project);
       syncObsidianEnv();
     },
@@ -985,6 +1005,7 @@ function init(): void {
     onStageSync: (stage) => {
       currentTopStage = stage;
       engine?.setActiveStage(stage);
+      vernierRail?.setActive(stage === 'selected-work' ? currentActiveProject : stage);
       syncObsidianEnv();
     },
     onChapterNavigate: (chapter, behavior) => {
@@ -1007,6 +1028,10 @@ function init(): void {
         skipBtn?.classList.add('hidden');
       }
     },
+  });
+  vernierRail = new VernierScrollRail((id) => {
+    StudioAudio.playDetentClick();
+    nav?.scrollToSection(id, 'smooth');
   });
   nav.setCurrentWorkChapter(exhibition.getState().activeProject);
 
@@ -1637,9 +1662,65 @@ function init(): void {
     link.remove();
     if (photoStageLabel) photoStageLabel.textContent = `Saved ayush-midnight-studio-${captureStage}.png ✓`;
   });
+  // Specular Magnetic CTAs & Shortcut Blueprint HUD (? Key)
+  if (!reducedMotion && window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+    document
+      .querySelectorAll<HTMLElement>('.btn-solid, #robot-poke-btn, #copy-email-btn')
+      .forEach((btn) => {
+        btn.classList.add('is-magnetic-cta');
+        btn.addEventListener('pointermove', (ev) => {
+          const r = btn.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) return;
+          const rx = ev.clientX - r.left;
+          const ry = ev.clientY - r.top;
+          const magX = Math.max(-2, Math.min(2, ((rx / r.width) - 0.5) * 4));
+          const magY = Math.max(-2, Math.min(2, ((ry / r.height) - 0.5) * 4));
+          btn.style.setProperty('--btn-mx', `${rx.toFixed(1)}px`);
+          btn.style.setProperty('--btn-my', `${ry.toFixed(1)}px`);
+          btn.style.setProperty('--mag-x', `${magX.toFixed(2)}px`);
+          btn.style.setProperty('--mag-y', `${magY.toFixed(2)}px`);
+          btn.style.setProperty('--mag-o', '1');
+        });
+        btn.addEventListener('pointerleave', () => {
+          btn.style.setProperty('--mag-x', '0px');
+          btn.style.setProperty('--mag-y', '0px');
+          btn.style.setProperty('--mag-o', '0');
+        });
+      });
+  }
+
+  const cheatsheetBackdrop = document.getElementById('studio-cheatsheet');
+  const cheatsheetSecretsEl = document.getElementById('cheatsheet-secrets-val');
+  const setCheatsheetOpen = (open: boolean) => {
+    if (!cheatsheetBackdrop) return;
+    if (open && cheatsheetSecretsEl) {
+      cheatsheetSecretsEl.textContent = `${DiscoveryTracker.getUnlockedIds().length}/${DiscoveryTracker.getTotalCount()} Discovered`;
+    }
+    cheatsheetBackdrop.hidden = !open;
+    StudioAudio.playToggleClick();
+  };
+  document.getElementById('cheatsheet-close-btn')?.addEventListener('click', () => setCheatsheetOpen(false));
+  cheatsheetBackdrop?.addEventListener('click', (e) => {
+    if (e.target === cheatsheetBackdrop) setCheatsheetOpen(false);
+  });
+  document.getElementById('cs-synth-btn')?.addEventListener('click', () => {
+    engine?.toggleDeskSynthMode();
+    DiscoveryTracker.unlock('midnight-engineer');
+    setCheatsheetOpen(false);
+  });
+  document.getElementById('cs-perf-btn')?.addEventListener('click', () => {
+    togglePerfHud();
+    setCheatsheetOpen(false);
+  });
+  document.getElementById('cs-photo-btn')?.addEventListener('click', () => {
+    setCheatsheetOpen(false);
+    setPhotoMode(true);
+  });
+
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (githubPromptEl && !githubPromptEl.hidden) githubPromptEl.hidden = true;
+      if (cheatsheetBackdrop && !cheatsheetBackdrop.hidden) setCheatsheetOpen(false);
+      else if (githubPromptEl && !githubPromptEl.hidden) githubPromptEl.hidden = true;
       else if (photoModeActive) setPhotoMode(false);
       else if (engine?.getInspectedDeskObject()) engine.inspectDeskObject(null);
       return;
@@ -1652,6 +1733,11 @@ function init(): void {
         active.tagName === 'TEXTAREA' ||
         active.tagName === 'SELECT' ||
         active.isContentEditable);
+    if (!isTypingInput && !e.ctrlKey && !e.metaKey && (e.key === '?' || (e.shiftKey && (e.key === '/' || e.code === 'Slash')))) {
+      e.preventDefault();
+      setCheatsheetOpen(cheatsheetBackdrop ? cheatsheetBackdrop.hidden : true);
+      return;
+    }
     if (
       !isTypingInput &&
       !e.ctrlKey &&
@@ -1680,19 +1766,29 @@ function init(): void {
   const terrPipelineMetrics = document.getElementById('terr-pipeline-metrics');
   const terrRadarCanvas = document.getElementById('terr-radar-canvas') as HTMLCanvasElement | null;
   const terrRadarCtx = terrRadarCanvas?.getContext('2d') ?? null;
+  const terrAnticheatBanner = document.getElementById('terr-anticheat-banner');
   let spoofActive = false;
-  const drawTerritoryRadar = (trail: readonly [number, number][], runnerPos: readonly [number, number], captured: boolean) => {
+  const drawTerritoryRadar = (
+    trail: readonly [number, number][],
+    runnerPos: readonly [number, number],
+    captured: boolean,
+    overlapActive = false
+  ) => {
     const ctx = terrRadarCtx;
     if (!ctx) return;
     const S = 76;
     const mapX = (wx: number) => S * 0.5 + (wx - 1.68) * 7.2;
     const mapY = (wz: number) => S * 0.5 + (wz - 1.68) * 7.2;
     ctx.clearRect(0, 0, S, S);
-    ctx.fillStyle = spoofActive ? '#14090b' : '#070a09';
+    ctx.fillStyle = spoofActive ? '#14090b' : overlapActive ? '#171107' : '#070a09';
     ctx.beginPath();
     ctx.arc(S * 0.5, S * 0.5, S * 0.49, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = spoofActive ? 'rgba(239, 68, 68, 0.55)' : 'rgba(52, 211, 153, 0.22)';
+    ctx.strokeStyle = spoofActive
+      ? 'rgba(239, 68, 68, 0.55)'
+      : overlapActive
+        ? 'rgba(245, 158, 11, 0.65)'
+        : 'rgba(52, 211, 153, 0.22)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.arc(S * 0.5, S * 0.5, 16, 0, Math.PI * 2);
@@ -1787,7 +1883,24 @@ function init(): void {
       const snapLabel = state.snapToCloseActive ? ' · SNAP READY' : state.areaSqM > 0 ? ' · CLOSED LOOP' : '';
       terrPipelineMetrics.textContent = `${state.distanceMeters.toFixed(0)} m · Gap ${state.distanceToStartMeters.toFixed(0)} m${snapLabel}`;
     }
-    drawTerritoryRadar(state.routeTrail, state.runnerWorldPos, state.areaSqM > 0);
+    drawTerritoryRadar(
+      state.routeTrail,
+      state.runnerWorldPos,
+      state.areaSqM > 0,
+      Boolean(state.rivalOverlapActive)
+    );
+    if (terrAnticheatBanner && !spoofActive) {
+      if (state.rivalOverlapActive) {
+        terrAnticheatBanner.textContent = 'CONTESTED OVERLAP // ST_Intersection Arbitration Active';
+        terrAnticheatBanner.classList.add('is-contested');
+        terrAnticheatBanner.hidden = false;
+      } else {
+        terrAnticheatBanner.classList.remove('is-contested');
+        terrAnticheatBanner.textContent =
+          'REJECTED // Δv 28.4 m/s > 11.4 m/s cap · Straight-Line GPS Teleport Flagged';
+        terrAnticheatBanner.hidden = true;
+      }
+    }
     if (state.phase === 'COMPLETE' && state.areaSqM > 0) {
       DiscoveryTracker.unlock('territory-explorer');
     }
@@ -1843,7 +1956,6 @@ function init(): void {
     }
   });
   const terrSpoofBtn = document.getElementById('terr-spoof-btn');
-  const terrAnticheatBanner = document.getElementById('terr-anticheat-banner');
   terrSpoofBtn?.addEventListener('click', () => {
     spoofActive = !spoofActive;
     engine?.setTerritorySpoofTest(spoofActive);
@@ -1851,7 +1963,12 @@ function init(): void {
     terrSpoofBtn.classList.toggle('is-spoof-on', spoofActive);
     terrSpoofBtn.setAttribute('aria-pressed', String(spoofActive));
     terrSpoofBtn.textContent = spoofActive ? 'Spoof Active' : 'Spoof Test';
-    if (terrAnticheatBanner) terrAnticheatBanner.hidden = !spoofActive;
+    if (terrAnticheatBanner) {
+      terrAnticheatBanner.classList.remove('is-contested');
+      terrAnticheatBanner.textContent =
+        'REJECTED // Δv 28.4 m/s > 11.4 m/s cap · Straight-Line GPS Teleport Flagged';
+      terrAnticheatBanner.hidden = !spoofActive;
+    }
     const curState = engine?.getTerritoryInfo();
     const rx = curState?.runnerPos ? curState.runnerPos.x : 1.68;
     const rz = curState?.runnerPos ? curState.runnerPos.z : 1.68;
@@ -2036,6 +2153,7 @@ function init(): void {
       if (snap.state === 'PLAYING') {
         DiscoveryTracker.unlock('after-hours-regular');
       }
+      engine?.setMusicBeatPlaying(snap.state === 'PLAYING');
       catVibe?.setState(snap.state);
       if (snap.trackSeq !== lastTrackSeq) {
         lastTrackSeq = snap.trackSeq;
@@ -2785,6 +2903,7 @@ function init(): void {
       import('./ui/CertificateViewer').then((m) => m.disposeCertificateViewer()).catch(() => {});
     }
     nav?.dispose();
+    vernierRail?.dispose();
     exhibition.dispose();
     lifecycle.dispose();
     robotWarning.dispose();

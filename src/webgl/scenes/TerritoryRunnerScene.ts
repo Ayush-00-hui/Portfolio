@@ -175,6 +175,7 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
   private pointerY = 0;
   private manualIx = 0;
   private manualIz = 0;
+  private rivalOverlapActive = false;
 
   // Upgraded Blender Park Environment Groups & Materials
   private parkRoot: THREE.Object3D | null = null;
@@ -927,6 +928,7 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
   }
 
   private onSimulationState(state: TerritorySimulationState): void {
+    this.rivalOverlapActive = Boolean(state.rivalOverlapActive);
     this.runnerGroup.position.set(state.runnerWorldPos[0], TRACK_SURFACE_Y, state.runnerWorldPos[1]);
     this.setRouteTrailPoints(state.routeTrail);
 
@@ -1543,7 +1545,20 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
       this.routeMat.color.setHex(Math.sin(elapsed * 12) > 0 ? 0xf59e0b : 0xef4444);
     } else {
       this.runnerModelHolder.position.x *= Math.exp(-10 * safeDt);
-      this.routeMat.color.setHex(0x34d399);
+      this.routeMat.color.setHex(this.rivalOverlapActive ? 0xf59e0b : 0x34d399);
+    }
+
+    if (this.rivalPolyMesh && this.rivalPolyMat && this.rivalBorderMat && this.transitionToUlpin < 0.05) {
+      if (this.rivalOverlapActive && !reducedMotion) {
+        const p = 0.5 + 0.5 * Math.sin(elapsed * 10);
+        this.rivalPolyMat.color.setHex(0xef4444).lerp(this.tmpColor.setHex(0xf59e0b), p * 0.65);
+        this.rivalPolyMat.opacity = 0.44 + p * 0.18;
+        this.rivalBorderMat.color.setHex(0xfbbf24);
+      } else {
+        this.rivalPolyMat.color.setHex(0xef4444);
+        this.rivalPolyMat.opacity = 0.36;
+        this.rivalBorderMat.color.setHex(0xdc2626);
+      }
     }
 
     // 4. Snap-to-Close beacon pulse
