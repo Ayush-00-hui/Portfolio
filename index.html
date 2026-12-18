@@ -293,6 +293,7 @@
           <div class="compact-meta">
             <span>Delhi, India / AI &amp; ML / Class of 2028</span>
             <div class="compact-meta-actions">
+              <button type="button" class="text-btn" id="open-schema-lab-btn">LLM Schema Guard Lab →</button>
               <button type="button" class="text-btn" id="open-neural-lab-btn">2D Neural Playground →</button>
               <button type="button" class="text-btn" id="who-resume-btn">View Résumé →</button>
             </div>
@@ -318,6 +319,13 @@
             <a href="#experience" class="who-constellation-status" id="who-constellation-status" hidden></a>
           </div>
           <div class="who-qa-box" aria-label="Ask about Ayush's verified work">
+            <div class="who-qa-presets" aria-label="Quick technical questions">
+              <span class="who-constellation-label">ASK STACK //</span>
+              <button type="button" class="pill-btn who-skill-pill" data-qa-preset="How does 3D ULPIN store and extrude parcels?">3D ULPIN Storage</button>
+              <button type="button" class="pill-btn who-skill-pill" data-qa-preset="How do you detect GPS spoofing in Territory Runner?">GPS Anti-Cheat</button>
+              <button type="button" class="pill-btn who-skill-pill" data-qa-preset="Tell me about the production LLM automation pipeline">LLM Automation</button>
+              <button type="button" class="pill-btn who-skill-pill" data-qa-preset="How does WebGL2 rendering work across scenes?">WebGL2 Architecture</button>
+            </div>
             <form class="who-qa-form" id="who-qa-form">
               <label class="sr-only" for="who-qa-input">Ask about projects, skills, or internships</label>
               <input
@@ -589,9 +597,15 @@
                 <div class="chapter-controls" data-chapter-controls="robot">
                   <div class="robot-actions">
                     <button type="button" class="btn-solid sm" id="robot-poke-btn">Poke Me</button>
+                    <button type="button" class="pill-btn" id="robot-track-btn" aria-pressed="false" title="Lock 2-DOF optical gaze onto floating calibration target">Track Target</button>
+                    <button type="button" class="pill-btn" id="robot-sensor-btn" aria-pressed="false" title="Toggle ultrasonic and camera FOV schematic cone">Sensor FOV</button>
                   </div>
 
                   <div id="robot-knob-mount" class="emotion-knob-mount"></div>
+
+                  <div class="robot-telemetry-bar" id="robot-telemetry-bar" aria-live="off">
+                    YAW +00° · PITCH +00° · IMU 0.0° · SONAR 145cm
+                  </div>
                 </div>
 
                 <div class="robot-mobile-viewport-wrap">
@@ -865,6 +879,11 @@
                   <span class="vault-stage-pos" id="vault-stage-pos">01 – 06</span>
                   <button type="button" class="pill-btn" id="vault-next-btn" aria-label="Next exhibit">Next ›</button>
                   <button type="button" class="pill-btn" id="vault-spin-btn" aria-pressed="false" title="Toggle 360° sculpture turntable spin">360° Spin</button>
+                  <div class="vault-shader-group" role="group" aria-label="Sculpture inspection shader mode">
+                    <button type="button" class="pill-btn is-active" data-vault-shader="pbr" aria-pressed="true">PBR</button>
+                    <button type="button" class="pill-btn" data-vault-shader="wireframe" aria-pressed="false">Wireframe</button>
+                    <button type="button" class="pill-btn" data-vault-shader="ao" aria-pressed="false">AO Pass</button>
+                  </div>
                 </div>
                 <span class="vault-stage-hint" id="vault-stage-hint">Click any sculpture to inspect · Drag to orbit · Esc returns to overview</span>
               </div>
@@ -978,6 +997,9 @@
                 </button>
                 <button type="button" class="pill-btn" id="open-hiring-brief-btn" title="Open 15-second engineering spec sheet for hiring teams">
                   15s Brief
+                </button>
+                <button type="button" class="pill-btn" id="contact-studio-pass-btn" title="Download personalized Midnight Studio Explorer Pass PNG">
+                  Studio Pass
                 </button>
               </div>
 
@@ -1173,7 +1195,10 @@
     <aside class="studio-perf-hud" id="studio-perf-hud" aria-label="Live WebGL2 Performance Profiler" hidden>
       <div class="perf-hud-head">
         <span>WEBGL2 PROFILER</span>
-        <button type="button" class="pill-btn perf-hud-close" id="perf-hud-close" aria-label="Close profiler">✕</button>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <button type="button" class="pill-btn" id="perf-xray-btn" aria-pressed="false" title="Visualize SharedRenderer scissor viewports (Shift+X)">X-Ray</button>
+          <button type="button" class="pill-btn perf-hud-close" id="perf-hud-close" aria-label="Close profiler">✕</button>
+        </div>
       </div>
       <div class="perf-hud-metrics" id="perf-hud-metrics">FPS -- · -- ms · Draws --</div>
     </aside>
@@ -1192,6 +1217,7 @@
               <ul class="cheatsheet-list">
                 <li><code>Ctrl+K</code><span>Command Palette &amp; Quick Jump</span></li>
                 <li><code>Ctrl+Shift+P</code><span>Live WebGL2 Performance HUD</span></li>
+                <li><code>Shift+X</code><span>Engine Scissor X-Ray Overlay</span></li>
                 <li><code>?</code><span>Toggle This Blueprint Overlay</span></li>
                 <li><code>gg</code><span>Toggle Desk Purple Gaming Mode</span></li>
                 <li><code>.</code> / <code>-</code><span>Key Morse on Contact MK-IV</span></li>
@@ -1210,7 +1236,9 @@
               <div class="cheatsheet-actions">
                 <button type="button" class="pill-btn" id="cs-synth-btn">Toggle Keyboard Synth</button>
                 <button type="button" class="pill-btn" id="cs-perf-btn">WebGL2 Profiler</button>
+                <button type="button" class="pill-btn" id="cs-xray-btn">Engine X-Ray</button>
                 <button type="button" class="pill-btn" id="cs-photo-btn">Photo Mode</button>
+                <button type="button" class="pill-btn" id="cs-pass-btn">Download Studio Pass</button>
               </div>
             </div>
           </div>

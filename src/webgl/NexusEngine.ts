@@ -29,10 +29,15 @@ import type {
   UlpinState,
   UlpinUnitHoverInfo,
 } from './scenes/UlpinArchitecturalModel';
-import type { CompanionRobot, RobotExpression } from './scenes/CompanionRobot';
+import type {
+  CompanionRobot,
+  RobotExpression,
+  RobotTelemetryInfo,
+} from './scenes/CompanionRobot';
 import type {
   AchievementVaultScene,
   VaultHoverInfo,
+  VaultShaderMode,
 } from './scenes/AchievementVaultScene';
 import type {
   FinalTransmissionScene,
@@ -48,11 +53,13 @@ export type {
   GraphicsQuality,
   InspectObjectSpec,
   RendererDiagnostics,
+  RobotTelemetryInfo,
   TerminalHoverInfo,
   TerminalPhysicalAction,
   TransmissionMode,
   UlpinUnitHoverInfo,
   VaultHoverInfo,
+  VaultShaderMode,
 };
 
 export interface NexusEngineCallbacks {
@@ -62,6 +69,7 @@ export interface NexusEngineCallbacks {
   onRobotBubblePosition?: (pos: { xPct: number; yPct: number; visible: boolean }) => void;
   onRobotExpressionChange?: (exp: RobotExpression) => void;
   onRobotWarning?: () => void;
+  onRobotTelemetry?: (t: RobotTelemetryInfo) => void;
   onDeskSelectProject?: (chapter: WorkChapterId) => void;
   onDeskPromptGithub?: (url: string) => void;
   onOpenResume?: () => void;
@@ -355,6 +363,7 @@ export class NexusEngine {
         onBubblePosition: this.callbacks.onRobotBubblePosition,
         onExpressionChange: this.callbacks.onRobotExpressionChange,
         onWarning: this.callbacks.onRobotWarning,
+        onTelemetry: this.callbacks.onRobotTelemetry,
       });
       if (this.disposed) {
         scene.dispose();
@@ -869,6 +878,23 @@ export class NexusEngine {
     return this.sharedRenderer.getDiagnostics();
   }
 
+  public getViewportScissorFrames(): ReturnType<SharedRenderer['getViewportScissorFrames']> {
+    return this.sharedRenderer.getViewportScissorFrames();
+  }
+
+  public setDeskTelemetry(info: {
+    fps: number;
+    secrets: number;
+    totalSecrets: number;
+    activeStage: string;
+  }): void {
+    this.buildersDesk.setStudioTelemetry(info);
+  }
+
+  public setVaultShaderMode(mode: VaultShaderMode): void {
+    void this.ensureVault().then((s) => s.setShaderMode(mode));
+  }
+
   public captureStageSnapshotPng(stageId: StageId): string | null {
     return this.sharedRenderer.captureStageSnapshotPng(stageId);
   }
@@ -1044,6 +1070,12 @@ export class NexusEngine {
     }
     void this.ensureRobot().then((s) => s.poke());
     return 'curious';
+  }
+  public setRobotTargetTracking(enabled: boolean): void {
+    void this.ensureRobot().then((s) => s.setTargetTracking(enabled));
+  }
+  public setRobotSensorSchematics(enabled: boolean): void {
+    void this.ensureRobot().then((s) => s.setSensorSchematics(enabled));
   }
 
   public dispose(): void {

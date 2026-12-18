@@ -15,9 +15,9 @@ export default defineConfig({
   retries: 0,
   reporter: [
     ['list'],
-    ['html', { open: 'never', outputFolder: 'docs/swarm-review/release-v2/playwright-report' }],
+    ['html', { open: 'never', outputFolder: '.playwright-artifacts/playwright-report' }],
   ],
-  outputDir: 'docs/swarm-review/release-v2/test-artifacts',
+  outputDir: '.playwright-artifacts/test-artifacts',
   use: {
     baseURL,
     trace: 'retain-on-failure',

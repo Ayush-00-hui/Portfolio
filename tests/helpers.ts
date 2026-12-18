@@ -2,11 +2,10 @@ import { expect, type Page } from '@playwright/test';
 import * as path from 'node:path';
 import * as fs from 'node:fs';
 
-export const RELEASE_V2_DIR = path.resolve(process.cwd(), 'docs/swarm-review/release-v2');
+export const RELEASE_V2_DIR = path.resolve(process.cwd(), '.playwright-artifacts');
 export const SCREENSHOTS_V2_DIR = path.join(RELEASE_V2_DIR, 'screenshots');
 export const RECORDINGS_V2_DIR = path.join(RELEASE_V2_DIR, 'recordings');
-export const BRAIN_DIR =
-  'C:\\Users\\AYUSH\\.gemini\\antigravity\\brain\\3606ff7e-7ff3-4589-b5af-205bf40664b4';
+export const BRAIN_DIR = path.join(RELEASE_V2_DIR, 'brain-cache');
 
 export function ensureDirs() {
   fs.mkdirSync(RELEASE_V2_DIR, { recursive: true });

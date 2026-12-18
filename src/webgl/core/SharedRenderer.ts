@@ -207,6 +207,37 @@ export class SharedRenderer {
     };
   }
 
+  public getViewportScissorFrames(): Array<{
+    id: StageId;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+    visible: boolean;
+  }> {
+    const out: Array<{
+      id: StageId;
+      left: number;
+      top: number;
+      width: number;
+      height: number;
+      visible: boolean;
+    }> = [];
+    for (const id of this.viewportRegistry.getStageIds()) {
+      const rect = this.viewportRegistry.measure(id);
+      if (!rect || rect.width < 2 || rect.height < 2) continue;
+      out.push({
+        id,
+        left: Math.round(rect.left),
+        top: Math.round(rect.top),
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+        visible: rect.visible,
+      });
+    }
+    return out;
+  }
+
   /**
    * Explicit render-and-capture pipeline for Photo Mode.
    * Crops cleanly around `stageId`'s active viewport without permanently leaving

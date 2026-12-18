@@ -8,11 +8,21 @@ import type { RobotExhibitionScene, StageId, ViewportContext } from '../core/typ
 
 export type RobotExpression = EmotionId;
 
+export interface RobotTelemetryInfo {
+  yawDeg: number;
+  pitchDeg: number;
+  imuDeg: number;
+  sonarCm: number;
+  tracking: boolean;
+  sensorFov: boolean;
+}
+
 export interface CompanionRobotOptions {
   onBubble?: (msg: string | null) => void;
   onBubblePosition?: (pos: { xPct: number; yPct: number; visible: boolean }) => void;
   onExpressionChange?: (exp: RobotExpression) => void;
   onWarning?: () => void;
+  onTelemetry?: (t: RobotTelemetryInfo) => void;
 }
 
 interface MaterialBaseline {
@@ -112,6 +122,12 @@ export class CompanionRobot implements RobotExhibitionScene {
   private onBubblePosition?: (pos: { xPct: number; yPct: number; visible: boolean }) => void;
   private onExpressionChange?: (exp: RobotExpression) => void;
   private onWarning?: () => void;
+  private onTelemetry?: (t: RobotTelemetryInfo) => void;
+  private targetTrackActive = false;
+  private sensorSchematicsActive = false;
+  private calibrationOrbGroup = new THREE.Group();
+  private sensorFovGroup = new THREE.Group();
+  private lastTelemetryMs = 0;
   private readonly headAnchorObj = new THREE.Object3D();
   private readonly tmpHeadWorld = new THREE.Vector3();
   private lastAnchorXPct = 50;
@@ -139,10 +155,12 @@ export class CompanionRobot implements RobotExhibitionScene {
       this.onBubblePosition = onBubbleOrOptions.onBubblePosition;
       this.onExpressionChange = onBubbleOrOptions.onExpressionChange;
       this.onWarning = onBubbleOrOptions.onWarning;
+      this.onTelemetry = onBubbleOrOptions.onTelemetry;
     }
 
     this.setupLighting();
     this.setupPedestal();
+    this.setupTelemetryRigs();
     this.scene.add(this.group);
 
     // High-clarity OLED Face Display Texture (768x480)
@@ -284,6 +302,76 @@ export class CompanionRobot implements RobotExhibitionScene {
     this.ringMesh.rotation.x = -Math.PI / 2;
     this.ringMesh.position.y = 0.003;
     this.group.add(this.ringMesh);
+  }
+
+  private setupTelemetryRigs(): void {
+    // 1. Optical 2-DOF Calibration Target Orb
+    this.calibrationOrbGroup.visible = false;
+    this.calibrationOrbGroup.position.set(0, 0.92, 1.55);
+    const orbCore = new THREE.Mesh(
+      this.tracker.trackGeometry(new THREE.OctahedronGeometry(0.11, 0)),
+      this.tracker.trackMaterial(
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true, transparent: true, opacity: 0.88 })
+      )
+    );
+    const orbRing = new THREE.Mesh(
+      this.tracker.trackGeometry(new THREE.TorusGeometry(0.17, 0.01, 8, 32)),
+      this.tracker.trackMaterial(
+        new THREE.MeshBasicMaterial({ color: 0xe29b4d, transparent: true, opacity: 0.72 })
+      )
+    );
+    this.calibrationOrbGroup.add(orbCore, orbRing);
+    this.group.add(this.calibrationOrbGroup);
+
+    // 2. Ultrasonic + Optical FOV Frustum Schematic projected from visor (+Z)
+    this.sensorFovGroup.visible = false;
+    this.sensorFovGroup.position.set(0, 0.82, 0.52);
+    const coneGeo = this.tracker.trackGeometry(new THREE.ConeGeometry(0.68, 1.55, 16, 1, true));
+    coneGeo.translate(0, -0.775, 0);
+    coneGeo.rotateX(-Math.PI / 2);
+    const coneWire = new THREE.Mesh(
+      coneGeo,
+      this.tracker.trackMaterial(
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.24,
+          depthWrite: false,
+        })
+      )
+    );
+    const waveRingGeo = this.tracker.trackGeometry(new THREE.RingGeometry(0.26, 0.28, 32));
+    const waveRing = new THREE.Mesh(
+      waveRingGeo,
+      this.tracker.trackMaterial(
+        new THREE.MeshBasicMaterial({
+          color: 0x34d399,
+          transparent: true,
+          opacity: 0.55,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        })
+      )
+    );
+    waveRing.position.z = 0.75;
+    this.sensorFovGroup.add(coneWire, waveRing);
+    this.robotRoot.add(this.sensorFovGroup);
+  }
+
+  public setTargetTracking(enabled: boolean): void {
+    this.targetTrackActive = enabled;
+    this.calibrationOrbGroup.visible = enabled;
+    if (enabled && this.expression === 'sleepy') {
+      this.applyExpression('curious', true);
+    }
+    this.showBubble(enabled ? '2-DOF optical target locked!' : 'Target tracking released.');
+  }
+
+  public setSensorSchematics(enabled: boolean): void {
+    this.sensorSchematicsActive = enabled;
+    this.sensorFovGroup.visible = enabled;
+    this.showBubble(enabled ? 'FOV & ultrasonic array active.' : 'Sensor schematic hidden.');
   }
 
   private setupWireframeConstructionRig(): void {
@@ -1043,6 +1131,18 @@ export class CompanionRobot implements RobotExhibitionScene {
       this.robotRoot.rotation.y += (0 - this.robotRoot.rotation.y) * Math.min(1, lerp * 1.8);
       this.robotRoot.rotation.x += (-0.06 - this.robotRoot.rotation.x) * Math.min(1, lerp * 1.8);
       this.robotRoot.rotation.z = Math.sin(elapsed * 22 * m) * 0.04;
+    } else if (this.targetTrackActive) {
+      const tx = Math.abs(this.pointerTarget.x) > 0.02 ? this.pointerTarget.x * 0.85 : Math.sin(elapsed * 1.1 * m) * 0.72;
+      const ty = Math.abs(this.pointerTarget.y) > 0.02 ? this.pointerTarget.y * 0.45 + 0.92 : 0.95 + Math.cos(elapsed * 1.5 * m) * 0.24;
+      this.calibrationOrbGroup.position.lerp(new THREE.Vector3(tx, ty, 1.52), Math.min(1, lerp * 1.4));
+      this.calibrationOrbGroup.rotation.y = elapsed * 1.8 * m;
+      this.calibrationOrbGroup.rotation.x = elapsed * 1.1 * m;
+      const aimYaw = THREE.MathUtils.clamp(Math.atan2(this.calibrationOrbGroup.position.x, 1.52), -0.44, 0.44);
+      const aimPitch = THREE.MathUtils.clamp((0.86 - this.calibrationOrbGroup.position.y) * 0.34, -0.24, 0.24);
+      this.eyeOffset.lerp(new THREE.Vector2(aimYaw * 1.9, (0.92 - this.calibrationOrbGroup.position.y) * -2.2), Math.min(1, lerp * 1.5));
+      this.robotRoot.rotation.y += (aimYaw - this.robotRoot.rotation.y) * Math.min(1, lerp * 1.45);
+      this.robotRoot.rotation.x += (aimPitch - this.robotRoot.rotation.x) * Math.min(1, lerp * 1.45);
+      this.robotRoot.rotation.z = Math.sin(elapsed * 1.2 * m) * 0.02;
     } else {
       this.robotRoot.rotation.y += (this.eyeOffset.x * 0.35 - this.robotRoot.rotation.y) * chaseLerp;
       this.robotRoot.rotation.x +=
@@ -1055,6 +1155,39 @@ export class CompanionRobot implements RobotExhibitionScene {
         this.robotRoot.rotation.z = 0.14;
       } else {
         this.robotRoot.rotation.z = Math.sin(elapsed * 0.8 * m) * 0.03;
+      }
+    }
+
+    if (this.sensorSchematicsActive && !reducedMotion) {
+      const ring = this.sensorFovGroup.children[1];
+      if (ring) {
+        const pulse = ((elapsed * 0.85) % 1);
+        ring.position.z = 0.35 + pulse * 1.1;
+        ring.scale.setScalar(0.55 + pulse * 1.35);
+      }
+    }
+
+    if (this.onTelemetry) {
+      const now = performance.now();
+      if (now - this.lastTelemetryMs >= 110) {
+        this.lastTelemetryMs = now;
+        const sonarDist = this.targetTrackActive
+          ? Math.round(
+              Math.hypot(
+                this.calibrationOrbGroup.position.x,
+                this.calibrationOrbGroup.position.y - 0.82,
+                this.calibrationOrbGroup.position.z - 0.5
+              ) * 100
+            )
+          : Math.round(145 + Math.sin(elapsed * 1.4) * 6);
+        this.onTelemetry({
+          yawDeg: Math.round(THREE.MathUtils.radToDeg(this.robotRoot.rotation.y)),
+          pitchDeg: Math.round(THREE.MathUtils.radToDeg(-this.robotRoot.rotation.x)),
+          imuDeg: Number(THREE.MathUtils.radToDeg(this.robotRoot.rotation.z).toFixed(1)),
+          sonarCm: sonarDist,
+          tracking: this.targetTrackActive,
+          sensorFov: this.sensorSchematicsActive,
+        });
       }
     }
 

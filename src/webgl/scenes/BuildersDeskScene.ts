@@ -269,6 +269,21 @@ export class BuildersDeskScene implements SectionViewportScene {
   private isGoldMode = false;
   private goldBlend = 0;
   private isSynthMode = false;
+  private telemetryState = {
+    fps: 60,
+    secrets: 0,
+    totalSecrets: 5,
+    activeStage: 'HERO',
+  };
+
+  public setStudioTelemetry(info: Partial<{
+    fps: number;
+    secrets: number;
+    totalSecrets: number;
+    activeStage: string;
+  }>): void {
+    Object.assign(this.telemetryState, info);
+  }
 
   // Monitor Dynamic Screen Texture, Laptop Screen & Studio Terminal State
   private readonly screenCanvas: HTMLCanvasElement;
@@ -1672,15 +1687,26 @@ export class BuildersDeskScene implements SectionViewportScene {
       ctx.fillText(repo.lang, 534, y + 28);
     });
 
-    // Bottom prompt CTA
+    // Bottom prompt CTA + Live Studio Telemetry readout
     ctx.fillStyle = '#161B22';
     ctx.fillRect(0, H - 40, W, 40);
     ctx.fillStyle = '#30363D';
     ctx.fillRect(0, H - 40, W, 1);
-    ctx.font = '600 13px "IBM Plex Mono", monospace';
+    ctx.fillStyle = '#4ADE80';
+    ctx.beginPath();
+    ctx.arc(20, H - 20, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.font = '600 12px "IBM Plex Mono", monospace';
     ctx.fillStyle = '#C49A62';
-    ctx.textAlign = 'center';
-    ctx.fillText('CLICK LAPTOP -> WANNA CHECK THIS OUT? (GITHUB.COM/AYUSH-00-HUI) ->', W * 0.5, H - 15);
+    ctx.textAlign = 'left';
+    ctx.fillText(
+      `TEL // ${this.telemetryState.fps} FPS · SECRETS ${this.telemetryState.secrets}/${this.telemetryState.totalSecrets} · ${this.isLampOn ? 'LAMP ON' : 'DARK'}${this.isSynthMode ? ' · SYNTH' : ''}`,
+      32,
+      H - 16
+    );
+    ctx.fillStyle = '#58A6FF';
+    ctx.textAlign = 'right';
+    ctx.fillText('GITHUB ↗', W - 20, H - 16);
     ctx.textAlign = 'left';
 
     this.laptopTex.needsUpdate = true;
@@ -2786,9 +2812,12 @@ export class BuildersDeskScene implements SectionViewportScene {
         this.lastLaptopIdleKey = lapKey;
         this.drawLaptopScreen(this.localElapsed);
       }
-    } else if (this.lastLaptopIdleKey !== 'github_static' || this.lastScreenDraw < 0) {
-      this.lastLaptopIdleKey = 'github_static';
-      this.drawLaptopScreen(this.localElapsed);
+    } else {
+      const telKey = `tel_${this.telemetryState.fps}_${this.telemetryState.secrets}_${this.isLampOn ? 1 : 0}_${this.isSynthMode ? 1 : 0}`;
+      if (telKey !== this.lastLaptopIdleKey || this.lastScreenDraw < 0) {
+        this.lastLaptopIdleKey = telKey;
+        this.drawLaptopScreen(this.localElapsed);
+      }
     }
     this.lastScreenDraw = monBucket;
 

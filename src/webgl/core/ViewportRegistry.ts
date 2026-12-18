@@ -53,6 +53,10 @@ export class ViewportRegistry {
     this.lastSizes.delete(id);
   }
 
+  public getStageIds(): StageId[] {
+    return Array.from(this.containers.keys());
+  }
+
   public getContainer(id: StageId): HTMLElement | undefined {
     return this.containers.get(id);
   }

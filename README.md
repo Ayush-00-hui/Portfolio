@@ -35,7 +35,7 @@ A production multi-entry web experience built around a **single shared WebGL2 co
 - **Wall-Clock Decoupled Simulation Timers** — Visual spring damping remains clamped to safe physics deltas while interactive countdowns (Robot 5-poke cooldown, Sleepy inactivity, After Hours animations) read real `performance.now()` deltas so timings stay accurate even under low-FPS software WebGL.
 - **Blender GLB Pipeline + Cycles Contact AO** — Custom `.glb` scenes grounded with baked `1024×1024` OptiX Cycles ambient occlusion (`desk_contact_ao.webp`), paired with procedural dynamic canvas textures for monitors, CRT screens, notebooks, and OLED robot faces.
 - **Role-Adaptive Lens, Vernier Scroll Rail & Shareable Deep-Links** — Switch portfolio focus (`Overview`, `AI / ML Focus`, `Systems & 3D Focus`), jump across sections via the desktop architectural **Vernier Scroll Rail** (`VernierScrollRail.ts`), or export deep-link URLs (`?lens=spatial&work=ulpin&explode=0.75&xray=1`) that hydrate the exact section, 3D parameters, and Master Key theme on load.
-- **Multi-Entry Code Splitting & Prerendered SEO** — `vite.config.ts` compiles `/` plus standalone crawlable project pages (`/projects/territory-runner`, `/projects/3d-ulpin`) into isolated lazy chunks alongside `scripts/prerender-seo.mjs` semantic snapshot injection, JSON-LD metadata, `sitemap.xml`, and strict CSP headers (`vercel.json`).
+- **Multi-Entry Code Splitting & Prerendered SEO** — `vite.config.ts` compiles `/` plus standalone crawlable project pages (`/projects/territory-runner`, `/projects/3d-ulpin`) into isolated lazy chunks alongside `scripts/build/prerender-seo.mjs` semantic snapshot injection, JSON-LD metadata, `sitemap.xml`, and strict CSP headers (`vercel.json`).
 
 ---
 
@@ -44,7 +44,7 @@ A production multi-entry web experience built around a **single shared WebGL2 co
 ### 01 · Creeper Opening Cinematic & The Builder's Desk (`#hero`)
 - **Opening Sequence (`CreeperHero`):** Wall-clock-timed WebGL approach, charge telegraph, instanced voxel burst, and feathered dissolve into the hero on fresh root visits (skippable immediately via `Skip`, bypassed on direct section hashes or reduced motion).
 - **Interactive Desk Diorama (`BuildersDeskScene`):**
-  - **Studio Terminal (`Terminal >_`):** Live read-only shell rendered onto the 3D ultrawide monitor & mirrored onto the angled laptop (`help`, `whoami`, `projects`, `skills`, `experience`, `credentials`, `inspect <item>`, `lamp`, `synth`, `gold`, `perf`, `discoveries`, `clear`, `exit`).
+  - **Studio Terminal (`Terminal >_`):** Live read-only shell rendered onto the 3D ultrawide monitor & mirrored onto the angled laptop (`help`, `whoami`, `projects`, `skills`, `experience`, `credentials`, `inspect <item>`, `lamp`, `synth`, `gold`, `perf`, `discoveries`, `clear`, `exit`), while idle mode renders live **FPS, Secrets `x/5`, and Desk Telemetry** across the angled laptop footer alongside the GitHub card.
   - **Mechanical Keyboard & `synth` Mode:** Typing anywhere on Hero depresses corresponding 3D keycaps; toggling **`synth`** turns the keyboard into a stereo-panned pentatonic Rhodes synth.
   - **Arcade Bot (`gg` / Table Switch):** Switches setup lighting to violet-purple gaming ambience while the mini Companion Robot dons headphones and plays **Shadow Fight // Cyber Dojo** with controller mash physics.
   - **Tactile Desk Props:** Click the **notebook** to flip through 3 procedural engineering sketches (*Territory Loop Snap*, *3D ULPIN Strata*, *LLM Pipeline*), click the **Architect Lamp** for true dark-room cutoff, click the **espresso mug** for rising steam wisps, click the **laptop** for GitHub confirmation, click the **mini Creeper** for a voxel pop burst, or unlock **5/5 Secrets** for the golden voxel **Master Key** (`Midnight Gold`).
@@ -62,7 +62,7 @@ On desktop (`> 900px`), `WorkExhibitionController` maps scroll across a sticky s
 | :--- | :--- | :--- |
 | **01** | **Territory Runner**<br>[GitHub](https://github.com/Ayush-00-hui/Territory-Runner-Game) · [Case Study](https://www.ayusharya.online/projects/territory-runner) | Animated park runner diorama (`human_runner.glb`, `territory_park.glb`, `smartphone.glb`), **`Start Run`** & WASD/D-pad **`Play Demo`**, live **rival turf overlap detection**, `76×76` circular GPS telemetry radar, freehand **`Draw Route`** canvas, **`SQL Repair`** drawer visualizing bowtie figure-8 self-intersection → `ST_Snap` + `ST_MakeValid` polygon cleanup with 1-click 3D extrusion, **`Spoof Test`** velocity teleport blocker (`28.4 m/s > 11.4 m/s cap`), physics-damped orbit inertia, camera views (`Overview`, `Follow Runner`, `GPS Map`, `Mobile App`), and lazy **GPS Anti-Cheat ML Lab** (`antiCheatLab.ts`). |
 | **02** | **3D ULPIN**<br>[GitHub](https://github.com/Ayush-00-hui/3D-ULPIN) · [Case Study](https://www.ayusharya.online/projects/3d-ulpin) | Volumetric multi-storey building twin (`ulpin_building.glb`) with `Explode Floors`, horizontal **`Section Cut`** plane, **`Solar Angle`** (`06:00 → 18:00`) real-time azimuth shadow sweep, hovering **`#ulpin-hover-pill`** floor/unit telemetry callouts, clickable perimeter boundary **`Measure`** selector (`54.0 m × 42.0 m` / `2,268 m²`), **`Custom Parcel`** click-to-draw footprint & `2–6` storey procedural Three.js extruder, `Ground → Penthouse` isolation, `2D Parcel`, `Underground` utility conduits, and `X-Ray` wireframe inspection. |
-| **03** | **Companion Robotics Concept** | OLED companion robot (`companion_robot.glb`) with secondary **damped ear spring physics**, world-projected anchored speech bubbles (`#robot-bubble`), bidirectional `EmotionKnob` dial (`role="slider"`, 10 expressions), tap-ear/antenna hardware self-check diagnostic, fast-torch chase reaction, idle knock alert (`Still exploring?`), and escalating 5-poke **`STOP IT BROOO!`** warning cooldown. |
+| **03** | **Companion Robotics Concept** | OLED companion robot (`companion_robot.glb`) with **`Track Target`** 2-DOF optical orb tracking, **`Sensor FOV`** ultrasonic/camera cone schematic, live **Yaw / Pitch / IMU / Sonar telemetry**, secondary damped ear-spring physics, anchored `#robot-bubble` speech bubbles, 10-expression rotary `EmotionKnob`, ear/antenna diagnostic check, fast-torch chase, and 5-poke **`STOP IT BROOO!`** warning cooldown. |
 
 <p align="center">
   <img src="docs/media/territory-runner.png" alt="Territory Runner 3D GPS territory conquest simulation" width="49%" />
@@ -75,10 +75,10 @@ On desktop (`> 900px`), `WorkExhibitionController` maps scroll across a sticky s
 ---
 
 ### 03 · Intelligence Labs, Role Lens & Interactive Chronology (`#who-i-am`, `#experience`)
-- **Role Lens & Ask Stack Q&A (`#who-i-am`):** Toggle **Overview / AI-ML Focus / Systems & 3D Focus** or query `"Ask Stack"` (`studioQa.ts`) for verified project/stack answers with direct jump CTAs.
+- **Role Lens & Ask Stack Q&A (`#who-i-am`):** Toggle **Overview / AI-ML Focus / Systems & 3D Focus** or tap **"Ask Stack"** quick preset pills (`studioQa.ts`) for instant verified answers with direct section jump CTAs.
 - **Career Chronology Console (`#experience`):** Filterable timeline (`All Roles`, `Production`, `AI & Agents`, `MLOps & DevOps`, `Data Science`), horizontal era scrubber, animated spine fill, sticky blueprint card, clickable capability cross-filters, and expandable **Inspect Pipeline** drawers featuring both **`Step Replay ▶`** (live per-stage latency telemetry trace) and **`Simulate Failure → Auto-Recover`** (`502` circuit-breaker + exponential backoff demo).
-- **Client-Side ML Labs:** Lazy-loaded **2D Neural Playground** (`neuralPlayground.ts` — trains a real MLP with backprop in the browser across XOR, Clusters, Rings, or custom points) and **GPS Anti-Cheat Lab** (`antiCheatLab.ts`).
-- **Live WebGL2 Profiler HUD (`Ctrl+Shift+P` / `perf`):** Floating diagnostics panel reporting FPS, frame time (`ms`), draw calls, triangle counts, and active renderer tier.
+- **Client-Side ML & AI Agent Labs:** Lazy-loaded **LLM Agent Schema Guard & Retry Lab** (`schemaGuardLab.ts` — validates & auto-repairs `CampaignBriefV2` payloads across fence-wrapped/malformed JSON completions), **2D Neural Playground** (`neuralPlayground.ts`), and **GPS Anti-Cheat Lab** (`antiCheatLab.ts`).
+- **Live WebGL2 Profiler HUD (`Ctrl+Shift+P` / `perf`) & Engine X-Ray (`Shift+X`):** Floating diagnostics panel paired with **`Engine X-Ray`** live DOM-scissor bounding overlay across active 3D viewports.
 
 <p align="center">
   <img src="docs/media/experience-console.png" alt="Interactive Experience Chronology with Pipeline Step Replay debugger" width="880" />
@@ -87,9 +87,9 @@ On desktop (`> 900px`), `WorkExhibitionController` maps scroll across a sticky s
 ---
 
 ### 04 · Achievement Vault, After Hours Lounge & Final Transmission
-- **The Achievement Vault (`#credentials`):** Six custom Blender 3D exhibition sculptures on basalt/bronze plinths (`Pixel Forge — Ignite AI 2K26` silver chalice, `Internal SIH 2025` mechanical medallion, `OCI AI Foundations` plaque, `ML & DevOps` workstation, `Gen AI Security` shield, `Gen AI Data` strata tower) illuminated by a pointer-tracking **Museum Loupe Spotlight** (`loupeSpot`) + `360° Spin` + keyboard tour (`←` / `→` / `Enter`), paired with **strict click-to-load** archival viewing (`CertificateViewer` with pan, pinch/Ctrl-wheel zoom, fit-width/1:1, fullscreen, retry recovery, and exact scroll restoration).
+- **The Achievement Vault (`#credentials`):** Six custom Blender 3D exhibition sculptures on basalt/bronze plinths (`Pixel Forge — Ignite AI 2K26` silver chalice, `Internal SIH 2025` mechanical medallion, `OCI AI Foundations` plaque, `ML & DevOps` workstation, `Gen AI Security` shield, `Gen AI Data` strata tower) illuminated by a pointer-tracking **Museum Loupe Spotlight**, **`PBR` / `Wireframe` / `AO Pass`** real-time sculpture inspection shaders, `360° Spin`, keyboard tour (`←` / `→` / `Enter`), and strict click-to-load archival viewing (`CertificateViewer`).
 - **After Hours Listening Lounge (`#after-hours`):** User-initiated auto-shuffled YouTube Music player (`PlaylistPlayer`), animated cream/charcoal headphone cats (`CatVibeCanvas`), scratchable vinyl turntable (`playVinylScratch`), procedural Web Audio **Rain Ambience** toggle, and hidden 7-click **Doge Party Mode** Easter egg.
-- **The Final Transmission (`#contact`):** Interactive 3D desktop terminal (`FinalTransmissionScene` / `transmission_terminal.glb`) with tactile switches & rotary dial (`Hire Me`, `Collaborate`, `Say Hello`), interactive **CW Morse decoder** (`.` / `-`), live Draft Composer **CRT buffering & ACK capsule animation**, `.vcf` vCard export, thumbs-up cat toast on clipboard copy (`CatThumbsUpToast`), **specular magnetic CTA buttons** (`.is-magnetic-cta`), and pointer-illuminated backdrop (`VoxelContactBg` + `ObsidianSpatialField` paired with the 45° Minecraft torch cursor).
+- **The Final Transmission (`#contact`):** Interactive 3D desktop terminal (`FinalTransmissionScene` / `transmission_terminal.glb`) with tactile switches & rotary dial (`Hire Me`, `Collaborate`, `Say Hello`), interactive **CW Morse decoder** (`.` / `-`), live Draft Composer **CRT buffering & ACK capsule animation**, `.vcf` vCard export, downloadable **`Obsidian Studio Explorer Pass`** PNG card, thumbs-up cat toast on clipboard copy (`CatThumbsUpToast`), specular magnetic CTAs, and pointer-illuminated backdrop (`VoxelContactBg` + `ObsidianSpatialField`).
 
 <p align="center">
   <img src="docs/media/credentials-gallery.png" alt="The Achievement Vault 3D trophy gallery and archive controls" width="49%" />
@@ -102,8 +102,9 @@ On desktop (`> 900px`), `WorkExhibitionController` maps scroll across a sticky s
 
 | Trigger | Action |
 | :--- | :--- |
-| `?` | Open the **Studio Shortcut Blueprint HUD** (`synth`, `perf`, `Photo Mode`, shortcuts & discovery count) |
-| `Ctrl+K` / `Cmd+K` | Open Search & Command Palette (sections, case studies, ML labs, Director Tour, Photo Mode, Role Lens, Synth, Share View Link) |
+| `?` | Open the **Studio Shortcut Blueprint HUD** (`synth`, `perf`, `Engine X-Ray`, `Photo Mode`, `Studio Pass` & secrets count) |
+| `Shift+X` | Toggle **Engine X-Ray** (`SharedRenderer` live WebGL2 scissor viewports & draw budget overlay) |
+| `Ctrl+K` / `Cmd+K` | Open Search & Command Palette (sections, case studies, ML/Schema labs, Director Tour, Photo Mode, Studio Pass, X-Ray) |
 | `Ctrl+Shift+P` or Terminal `perf` | Toggle live WebGL2 Performance Profiler HUD (`FPS`, `ms`, `draws`, `tris`, `tier`) |
 | Type `gg` on `#hero` or click Desk Switch | Engage Purple Arcade Mode |
 | Terminal `synth` | Toggle Hero mechanical keyboard pentatonic synth |
@@ -127,7 +128,7 @@ Built as independent zero-bundle HTML/Canvas/CSS routes with self-referencing ca
 | Layer | Technologies |
 | :--- | :--- |
 | **Frontend & 3D** | TypeScript `5.7`, Three.js `0.174` (`GLTFLoader`, `PMREMGenerator`, `InstancedMesh`, custom GLSL dissolve/clipping shaders), GSAP `3.15`, Canvas 2D, Web Audio API (`StereoPannerNode`) |
-| **Asset & Build Tooling** | Blender Python scripts (`scripts/*.py`), Cycles OptiX AO baking (`scripts/bake_desk_ao.py`), Vite `6.2` multi-entry bundler, `scripts/prerender-seo.mjs` |
+| **Asset & Build Tooling** | Blender Python scripts (`scripts/blender/*.py`), Cycles OptiX AO baking (`scripts/blender/bake_desk_ao.py`), Vite `6.2` multi-entry bundler, `scripts/build/prerender-seo.mjs` |
 | **Client-Side ML & Spatial** | Pure-TS binary MLP playground (`src/ml/neuralPlayground.ts`), synthetic GPS anti-cheat scorer (`src/ml/antiCheatLab.ts`), deterministic stack Q&A (`src/ml/studioQa.ts`) |
 | **Verification Suite** | Playwright `1.66` (`accessibility`, `contact`, `credentials`, `cursor`, `intro`, `music`, `navigation`, `performance`, `responsive`, `robot`, `territory-runner`, `ulpin`, `unreal-edition`, `v2-features`, `work-exhibition`) |
 | **Deployment & Security** | Vercel (`vercel.json` strict CSP headers, immutable hashed asset caching, `/certificates/*` `X-Robots-Tag: noindex, nofollow, noimageindex`, clean rewrites), `robots.txt` & `sitemap.xml` |
@@ -138,7 +139,7 @@ Built as independent zero-bundle HTML/Canvas/CSS routes with self-referencing ca
 
 ### Prerequisites
 - **Node.js** `20+` and `npm`
-- **Blender** `5.x` *(optional — required only when regenerating `.glb` assets or `.webp` AO maps from `scripts/`)*
+- **Blender** `5.x` *(optional — required only when regenerating `.glb` assets or `.webp` AO maps from `scripts/blender/`)*
 
 ### Setup & Build
 
@@ -190,14 +191,18 @@ $env:PW_PREVIEW='1'; npx playwright test --reporter=list
 │   ├── cursors/                # Crisp 32×32 45° Minecraft torch pointer PNG frames
 │   ├── models/                 # Optimized Blender GLBs (desk, park, runner, building, robot, terminal, trophies)
 │   └── favicon.svg / og-image.png / robots.txt / sitemap.xml
-├── scripts/                    # Blender scene/AO generators, cursor script & scripts/prerender-seo.mjs
+├── scripts/                    # Organized script pipelines
+│   ├── blender/                # 3D scene generators, cursors & Cycles OptiX AO baking scripts
+│   ├── ml/                     # Synthetic trajectory trainer (`train_anticheat.py`)
+│   └── build/                  # Post-build SEO HTML prerenderer (`prerender-seo.mjs`)
 ├── src/
 │   ├── audio/                  # StudioAudio (opt-in stereo SFX, Rhodes synth, Morse tones & rain generator)
 │   ├── core/                   # IntroController, WorkExhibitionController, NavigationController, Director, DiscoveryTracker
 │   ├── data/                   # Typed portfolio profile, credentials & music playlist config
-│   ├── ml/                     # antiCheatLab, neuralPlayground & studioQa
+│   ├── features/               # StaticSections, ProjectSandboxes, ModalViews, ContactTransmission, EngineXRayOverlay, StudioPassGenerator
+│   ├── ml/                     # antiCheatLab, neuralPlayground, schemaGuardLab & studioQa
 │   ├── services/               # YouTube Music player service (user-initiated, auto-shuffled)
-│   ├── styles/                 # Midnight Studio design tokens & responsive layouts
+│   ├── styles/                 # Midnight Studio design tokens, main.css entry & partials/
 │   ├── ui/                     # CommandPalette, CertificateViewer, ExperienceChronology, EmotionKnob, VernierScrollRail,
 │   │                           # ObsidianSpatialField, CatVibeCanvas, CatThumbsUpToast, CursorParticles, RobotWarningOverlay, VoxelContactBg
 │   └── webgl/                  # SharedRenderer, ViewportRegistry, SceneManager, CameraFraming, BuildersDeskScene,

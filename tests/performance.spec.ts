@@ -54,7 +54,7 @@ test.describe('Performance, frame timing, asset sizes & Plain View pause', () =>
     await plainBtn.click();
     await expect(plainBtn).toHaveAttribute('aria-pressed', 'false');
 
-    // Write raw perf metrics to docs/swarm-review/release-v2/perf-metrics.json (merge dev & preview keys if run separately)
+    // Write raw perf metrics to .playwright-artifacts/perf-metrics.json (merge dev & preview keys if run separately)
     const modelsDir = path.resolve(process.cwd(), 'public/models');
     const modelSizes: Record<string, number> = {};
     if (fs.existsSync(modelsDir)) {

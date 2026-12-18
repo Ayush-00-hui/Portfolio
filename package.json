@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build && node scripts/prerender-seo.mjs",
+    "build": "tsc && vite build && node scripts/build/prerender-seo.mjs",
     "preview": "vite preview"
   },
   "dependencies": {

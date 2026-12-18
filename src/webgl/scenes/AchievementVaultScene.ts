@@ -10,6 +10,8 @@ import type {
   ViewportContext,
 } from '../core/types';
 
+export type VaultShaderMode = 'pbr' | 'wireframe' | 'ao';
+
 export interface VaultHoverInfo {
   credId: string;
   title: string;
@@ -173,6 +175,19 @@ export class AchievementVaultScene implements SectionViewportScene {
   private goalOrbitYaw = OVERVIEW_BASE_YAW;
   private goalOrbitPitch = OVERVIEW_BASE_PITCH;
   private orbitDist = OVERVIEW_BASE_DIST;
+  private shaderMode: VaultShaderMode = 'pbr';
+  private readonly matBaselines = new Map<
+    THREE.MeshStandardMaterial,
+    {
+      colorHex: number;
+      metalness: number;
+      roughness: number;
+      wireframe: boolean;
+      map: THREE.Texture | null;
+      emissiveHex: number;
+      emissiveIntensity: number;
+    }
+  >();
   private goalOrbitDist = OVERVIEW_BASE_DIST;
   private transitionArc = 0;
 
@@ -296,6 +311,39 @@ export class AchievementVaultScene implements SectionViewportScene {
 
   public setAutoSpin(enabled: boolean): void {
     this.autoSpin = enabled;
+  }
+
+  public setShaderMode(mode: VaultShaderMode): void {
+    if (this.shaderMode === mode) return;
+    this.shaderMode = mode;
+    for (const [mat, base] of this.matBaselines.entries()) {
+      if (mode === 'pbr') {
+        mat.color.setHex(base.colorHex);
+        mat.metalness = base.metalness;
+        mat.roughness = base.roughness;
+        mat.wireframe = base.wireframe;
+        mat.map = base.map;
+        mat.emissive.setHex(base.emissiveHex);
+        mat.emissiveIntensity = base.emissiveIntensity;
+      } else if (mode === 'wireframe') {
+        mat.color.setHex(0xB49A76);
+        mat.metalness = 0.15;
+        mat.roughness = 0.45;
+        mat.wireframe = true;
+        mat.map = null;
+        mat.emissive.setHex(0x2a2114);
+        mat.emissiveIntensity = 0.45;
+      } else {
+        mat.color.setHex(0xdad6cd);
+        mat.metalness = 0.0;
+        mat.roughness = 0.92;
+        mat.wireframe = false;
+        mat.map = null;
+        mat.emissive.setHex(0x000000);
+        mat.emissiveIntensity = 0;
+      }
+      mat.needsUpdate = true;
+    }
   }
 
   public getSelectedAchievementId(): string | null {
@@ -670,6 +718,22 @@ export class AchievementVaultScene implements SectionViewportScene {
                     m.normalScale.set(0, 0);
                   }
                   m.needsUpdate = true;
+                  if (!this.matBaselines.has(m)) {
+                    this.matBaselines.set(m, {
+                      colorHex: m.color.getHex(),
+                      metalness: m.metalness,
+                      roughness: m.roughness,
+                      wireframe: m.wireframe,
+                      map: m.map,
+                      emissiveHex: m.emissive.getHex(),
+                      emissiveIntensity: m.emissiveIntensity,
+                    });
+                    if (this.shaderMode !== 'pbr') {
+                      const saved = this.shaderMode;
+                      this.shaderMode = 'pbr';
+                      this.setShaderMode(saved);
+                    }
+                  }
                 }
               }
             }

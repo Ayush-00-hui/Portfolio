@@ -1,12 +1,6 @@
 import './styles/main.css';
-import {
-  CASE_STUDIES,
-  EXPERIENCE,
-  IDENTITY,
-  TECHNICAL_SKILLS,
-  type SkillCategory,
-} from './data/theOtherSideData';
-import { CREDENTIALS, type CredentialCategory } from './data/credentials';
+import { CASE_STUDIES } from './data/theOtherSideData';
+import { CREDENTIALS } from './data/credentials';
 import { SectionLifecycle } from './core/SectionLifecycle';
 import {
   NavigationController,
@@ -17,7 +11,10 @@ import { DirectorController } from './core/DirectorController';
 import { DiscoveryTracker } from './core/DiscoveryTracker';
 import { StudioAudio } from './audio/StudioAudio';
 import { PlaylistPlayer } from './services/PlaylistPlayer';
-import { CatThumbsUpToast } from './ui/CatThumbsUpToast';
+import {
+  setupContactTransmission,
+  type ContactTransmissionController,
+} from './features/ContactTransmission';
 import { CatVibeCanvas } from './ui/CatVibeCanvas';
 import { ExperienceChronology } from './ui/ExperienceChronology';
 import { answerStudioQuestion } from './ml/studioQa';
@@ -27,767 +24,33 @@ import { ObsidianSpatialField, type ObsidianEnvironment } from './ui/ObsidianSpa
 import { RobotWarningOverlay } from './ui/RobotWarningOverlay';
 import { VernierScrollRail } from './ui/VernierScrollRail';
 import { VoxelContactBg } from './ui/VoxelContactBg';
+import { renderStaticContent } from './features/StaticSections';
+import {
+  setupTerritoryDraw,
+  setupTerritoryRepair,
+  setupUlpinCustomParcel,
+} from './features/ProjectSandboxes';
+import {
+  buildCaseStudyHtml,
+  openRecruiterBriefModal,
+  openResumeModal,
+} from './features/ModalViews';
+import { EngineXRayOverlay } from './features/EngineXRayOverlay';
+import { downloadStudioPassPng } from './features/StudioPassGenerator';
 import {
   NexusEngine,
   type GraphicsQuality,
+  type RobotTelemetryInfo,
   type TerminalHoverInfo,
   type TerminalPhysicalAction,
   type TransmissionMode,
   type UlpinUnitHoverInfo,
   type VaultHoverInfo,
+  type VaultShaderMode,
 } from './webgl/NexusEngine';
 import type { StageId, WorkChapterId } from './webgl/core/types';
 import type { TerritoryViewMode } from './webgl/scenes/TerritoryRunnerScene';
 import type { RobotExpression } from './webgl/scenes/CompanionRobot';
-
-const SKILL_ICONS: Record<SkillCategory['icon'], string> = {
-  code: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>',
-  brain: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M2 12h3m14 0h3M4.9 19.1 7 17m10-10 2.1-2.1"/></svg>',
-  layers: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>',
-  cube: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
-  server: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="3" width="20" height="7" rx="1"/><rect x="2" y="14" width="20" height="7" rx="1"/><line x1="6" y1="6.5" x2="6.01" y2="6.5"/><line x1="6" y1="17.5" x2="6.01" y2="17.5"/></svg>',
-  database: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>',
-};
-
-const CRED_ICONS: Record<CredentialCategory, string> = {
-  competition:
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
-  hackathon:
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>',
-  certification:
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>',
-  training:
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="7 10 10 13 7 16"/><line x1="12" y1="16" x2="17" y2="16"/></svg>',
-  course:
-    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>',
-};
-
-function renderStaticContent(): void {
-  const expList = document.getElementById('exp-list');
-  if (expList) {
-    const pipelineNodesFor = (idx: number): string[] =>
-      idx === 0
-        ? ['Event Cron', 'LLM Router', 'Schema Guard', 'FastAPI', 'Dispatch']
-        : ['Git Commit', 'Docker Build', 'ML Train', 'CI Gate', 'Prod Sync'];
-
-    expList.innerHTML = EXPERIENCE.map(
-      (e, i) => {
-        const nodes = pipelineNodesFor(i);
-        return `
-      <article class="timeline-item${i === 0 ? ' is-current' : ''}" data-exp-text="${`${e.role} ${e.organization} ${e.technologies.join(' ')}`.toLowerCase()}">
-        <div class="timeline-rail" aria-hidden="true">
-          <span class="timeline-node"></span>
-          <span class="timeline-stem"></span>
-        </div>
-        <div class="timeline-card">
-          <div class="timeline-meta">
-            <span class="timeline-period">${e.period}</span>
-            <span class="timeline-org">${e.organization} · ${e.location}</span>
-          </div>
-          <h3 class="timeline-role">${e.role}</h3>
-          <p class="timeline-sum">${e.summary}</p>
-          ${i === 0 ? `<div class="exp-pipeline-trace" aria-hidden="true"><span class="exp-pipe-dot"></span><span>TRIGGER → PROMPT LOGIC → FASTAPI → DAILY DISPATCH (ACTIVE)</span></div>` : ''}
-          <div class="exp-xray-bar">
-            <button type="button" class="pill-btn exp-xray-toggle" data-exp-xray="${i}" aria-expanded="false">Inspect Pipeline</button>
-          </div>
-          <div class="exp-xray-drawer" id="exp-xray-drawer-${i}" hidden>
-            <div class="exp-xray-nodes" data-exp-nodes="${i}">
-              ${nodes
-                .map(
-                  (label, ni) => `
-                <span class="exp-node" data-node-idx="${ni}">
-                  <span class="exp-node-dot"></span>
-                  <span>${label}</span>
-                </span>
-                ${ni < nodes.length - 1 ? '<span class="exp-edge" aria-hidden="true"><span class="exp-packet"></span></span>' : ''}`
-                )
-                .join('')}
-            </div>
-            <div class="exp-xray-foot">
-              <span class="exp-xray-status" id="exp-xray-status-${i}">NOMINAL // THROUGHPUT OK</span>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                <button type="button" class="pill-btn" data-exp-replay="${i}">Step Replay ▶</button>
-                <button type="button" class="pill-btn exp-fault-btn" data-exp-fault="${i}">Simulate Failure → Auto-Recover</button>
-              </div>
-            </div>
-          </div>
-          <div class="timeline-foot">
-            <div class="timeline-tags">
-              ${e.highlight ? `<span class="exp-hl">${e.highlight}</span>` : ''}
-              ${e.technologies.map((t) => `<button type="button" class="tech-tag tech-tag-btn" data-exp-tag="${t.toLowerCase()}">${t}</button>`).join('')}
-            </div>
-          </div>
-        </div>
-      </article>`;
-      }
-    ).join('');
-
-    expList.querySelectorAll<HTMLButtonElement>('[data-exp-xray]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = btn.getAttribute('data-exp-xray');
-        const drawer = idx ? document.getElementById(`exp-xray-drawer-${idx}`) : null;
-        if (!drawer) return;
-        const nextOpen = drawer.hidden;
-        drawer.hidden = !nextOpen;
-        btn.setAttribute('aria-expanded', String(nextOpen));
-        btn.textContent = nextOpen ? 'Hide Pipeline' : 'Inspect Pipeline';
-        StudioAudio.playToggleClick();
-      });
-    });
-
-    expList.querySelectorAll<HTMLButtonElement>('[data-exp-replay]').forEach((btn) => {
-      let timer: number | null = null;
-      btn.addEventListener('click', () => {
-        const idx = btn.getAttribute('data-exp-replay');
-        if (!idx) return;
-        const nodesWrap = document.querySelector(`[data-exp-nodes="${idx}"]`);
-        const statusEl = document.getElementById(`exp-xray-status-${idx}`);
-        if (!nodesWrap || !statusEl) return;
-        const nodes = Array.from(nodesWrap.querySelectorAll<HTMLElement>('.exp-node'));
-        if (nodes.length === 0) return;
-
-        if (timer !== null) window.clearInterval(timer);
-        nodes.forEach((n) => n.classList.remove('is-replay-node'));
-
-        const latencies = [14, 38, 285, 19, 24];
-        let step = 0;
-        const advance = () => {
-          nodes.forEach((n, ni) => n.classList.toggle('is-replay-node', ni === step));
-          const label = nodes[step]?.textContent?.trim() || `Stage ${step + 1}`;
-          const ms = latencies[step % latencies.length];
-          statusEl.textContent = `TRACE ${step + 1}/${nodes.length} · ${label} (${ms}ms) → OK`;
-          StudioAudio.playKeyTap(-0.4 + (step / Math.max(1, nodes.length - 1)) * 0.8);
-          step++;
-          if (step >= nodes.length && timer !== null) {
-            window.clearInterval(timer);
-            timer = null;
-            window.setTimeout(() => {
-              nodes.forEach((n) => n.classList.remove('is-replay-node'));
-              statusEl.textContent = '✓ PIPELINE TRACE COMPLETE (TOTAL 380ms · 0 ERRORS)';
-              StudioAudio.playConfirm();
-            }, 650);
-          }
-        };
-        advance();
-        timer = window.setInterval(advance, 560);
-      });
-    });
-
-    expList.querySelectorAll<HTMLButtonElement>('[data-exp-fault]').forEach((btn) => {
-      let busy = false;
-      btn.addEventListener('click', () => {
-        if (busy) return;
-        const idx = btn.getAttribute('data-exp-fault');
-        if (!idx) return;
-        const drawer = document.getElementById(`exp-xray-drawer-${idx}`);
-        const statusEl = document.getElementById(`exp-xray-status-${idx}`);
-        if (!drawer || !statusEl) return;
-
-        busy = true;
-        btn.disabled = true;
-        drawer.classList.remove('is-retrying', 'is-recovered');
-        drawer.classList.add('is-fault');
-        statusEl.textContent = '⚠ 502 UPSTREAM TIMEOUT @ NODE 3 → OPENING GUARD';
-        StudioAudio.playToggleClick();
-
-        window.setTimeout(() => {
-          drawer.classList.remove('is-fault');
-          drawer.classList.add('is-retrying');
-          statusEl.textContent = '↻ BACKOFF RETRY #1 (400ms JITTER) → RE-ROUTING';
-        }, 700);
-
-        window.setTimeout(() => {
-          drawer.classList.remove('is-retrying');
-          drawer.classList.add('is-recovered');
-          statusEl.textContent = '✓ CIRCUIT CLOSED · AUTO-RECOVERED (0 DROPPED)';
-          StudioAudio.playConfirm();
-          window.setTimeout(() => {
-            drawer.classList.remove('is-recovered');
-            statusEl.textContent = 'NOMINAL // THROUGHPUT OK';
-            btn.disabled = false;
-            busy = false;
-          }, 1600);
-        }, 1500);
-      });
-    });
-  }
-
-  const skillsGrid = document.getElementById('skills-grid');
-  if (skillsGrid) {
-    const SKILL_PROVENANCE: Record<string, { where: string; href: string; cta: string }> = {
-      python: {
-        where: 'Territory Runner anti-cheat telemetry · 3D ULPIN FastAPI backend · Max Power Nutrition agent (300+ req/day) · Swaptech & Brain Hub internships.',
-        href: '#experience',
-        cta: 'See Applied Roles ↑',
-      },
-      pytorch: {
-        where: 'Applied machine learning training pipelines during Data Science internship at The Brain Hub.',
-        href: '#experience',
-        cta: 'Brain Hub Role ↑',
-      },
-      'scikit-learn': {
-        where: 'Tabular feature evaluation and classical ML baselines alongside Territory Runner LightGBM benchmarking.',
-        href: '#territory',
-        cta: 'Territory Runner →',
-      },
-      'llm agents': {
-        where: 'Production marketing & content automation agent for Max Power Nutrition handling 300+ daily requests.',
-        href: '#experience',
-        cta: 'Max Power Role ↑',
-      },
-      flutter: {
-        where: 'Cross-platform GPS mobile client in Territory Runner (live trajectory stream, polygon loop capture & daily standings).',
-        href: '#territory',
-        cta: 'Inspect Territory →',
-      },
-      go: {
-        where: 'High-concurrency backend API & loop-closure adjudication engine powering Territory Runner.',
-        href: '#territory',
-        cta: 'Inspect Territory →',
-      },
-      fastapi: {
-        where: 'Volumetric extrusion spatial service in 3D ULPIN and production automation APIs at Max Power Nutrition.',
-        href: '#ulpin',
-        cta: 'Inspect 3D ULPIN →',
-      },
-      'three.js': {
-        where: 'Powering every 3D scene across this portfolio & 3D ULPIN’s multi-storey cadastral twin.',
-        href: '#ulpin',
-        cta: 'Open 3D ULPIN →',
-      },
-      'webgl / glsl': {
-        where: 'Single shared WebGL2 scissor/viewport renderer with custom Fresnel & shadow shader choreography.',
-        href: '#hero',
-        cta: 'Hero Desk ↑',
-      },
-      postgis: {
-        where: 'Polygon overlap checks in Territory Runner and 3D parcel envelope validation in 3D ULPIN.',
-        href: '#territory',
-        cta: 'Inspect Territory →',
-      },
-      'postgis 3.4': {
-        where: 'Spatial indexing and geometric containment queries inside PostgreSQL 16 for Territory Runner & 3D ULPIN.',
-        href: '#territory',
-        cta: 'Inspect Territory →',
-      },
-      'postgresql 16': {
-        where: 'Primary geospatial & transactional persistence layer paired with PostGIS 3.4.',
-        href: '#ulpin',
-        cta: 'Open 3D ULPIN →',
-      },
-      blender: {
-        where: 'Blender 5.3 OptiX Cycles modeling, rigging, and contact AO texture baking across all hero & vault 3D assets.',
-        href: '#credentials',
-        cta: 'Achievement Vault ↓',
-      },
-      docker: {
-        where: 'Containerized CI/CD pipelines and reproducible ML workflows built during PIET DevOps & MLOps training.',
-        href: '#experience',
-        cta: 'DevOps Role ↑',
-      },
-      'github actions': {
-        where: 'Automated build validation & deployment pipelines paired with Docker container workflows.',
-        href: '#experience',
-        cta: 'DevOps Role ↑',
-      },
-      playwright: {
-        where: 'End-to-end headless Chromium regression & multi-viewport visual suite verifying this portfolio.',
-        href: '#hero',
-        cta: 'Top of Studio ↑',
-      },
-    };
-
-    skillsGrid.innerHTML = TECHNICAL_SKILLS.map(
-      (s, idx) => `
-      <div class="skill-col" data-skill-domain-idx="${idx}" data-skill-text="${`${s.group} ${s.items.join(' ')}`.toLowerCase()}">
-        <div class="skill-col-top">
-          <div class="skill-col-head">
-            <span class="skill-icon">${SKILL_ICONS[s.icon]}</span>
-            <h4>${s.group}</h4>
-          </div>
-          <span class="skill-col-idx">0${idx + 1}</span>
-        </div>
-        <div class="skill-chips">
-          ${s.items
-            .map(
-              (item) =>
-                `<button type="button" class="skill-chip" data-skill-chip="${item.toLowerCase()}" aria-pressed="false">${item}</button>`
-            )
-            .join('')}
-        </div>
-        ${s.projectLink ? `<a href="${s.projectLink.href}" class="skill-link">${s.projectLink.label} →</a>` : ''}
-      </div>`
-    ).join('');
-
-    const domainBtns = document.querySelectorAll<HTMLButtonElement>('[data-skill-domain]');
-    const skillCols = Array.from(skillsGrid.querySelectorAll<HTMLElement>('.skill-col'));
-    const skillChips = Array.from(skillsGrid.querySelectorAll<HTMLButtonElement>('[data-skill-chip]'));
-    const provDock = document.getElementById('skills-provenance-dock');
-    const provKicker = document.getElementById('skills-prov-kicker');
-    const provText = document.getElementById('skills-prov-text');
-    const provLink = document.getElementById('skills-prov-link') as HTMLAnchorElement | null;
-    const clearBtn = document.getElementById('skills-clear-btn') as HTMLButtonElement | null;
-    const countLabel = document.getElementById('skills-count-label');
-
-    let activeDomain = 'all';
-    let activeToken: string | null = null;
-
-    const syncSkillsUi = () => {
-      domainBtns.forEach((b) => {
-        const match = b.getAttribute('data-skill-domain') === activeDomain;
-        b.classList.toggle('is-active', match);
-        b.setAttribute('aria-pressed', String(match));
-      });
-
-      let visibleTools = 0;
-      skillCols.forEach((col, cIdx) => {
-        const domainMatch = activeDomain === 'all' || Number(activeDomain) === cIdx;
-        const txt = col.getAttribute('data-skill-text') || '';
-        const tokenMatch = !activeToken || txt.includes(activeToken);
-        const lit = domainMatch && tokenMatch;
-        if (lit) visibleTools += TECHNICAL_SKILLS[cIdx].items.length;
-
-        col.classList.toggle('is-constellation-match', Boolean(activeToken && tokenMatch));
-        col.classList.toggle('is-skill-dim', !lit);
-      });
-
-      skillChips.forEach((chip) => {
-        const isHit = activeToken !== null && chip.getAttribute('data-skill-chip') === activeToken;
-        chip.classList.toggle('is-active', isHit);
-        chip.setAttribute('aria-pressed', String(isHit));
-      });
-
-      if (provDock && provKicker && provText && provLink) {
-        if (activeToken) {
-          const hitCol = TECHNICAL_SKILLS.find((s) =>
-            s.items.some((item) => item.toLowerCase() === activeToken)
-          );
-          const custom = SKILL_PROVENANCE[activeToken];
-          provKicker.textContent = `PROVENANCE // ${activeToken.toUpperCase()}`;
-          provText.textContent =
-            custom?.where ??
-            `Part of Ayush's ${hitCol?.group ?? 'engineering'} stack — shipped across verified portfolio projects & internships.`;
-          provLink.href = custom?.href ?? hitCol?.projectLink?.href ?? '#selected-work';
-          provLink.textContent = custom?.cta ?? `${hitCol?.projectLink?.label ?? 'Explore Work'} →`;
-          provDock.hidden = false;
-        } else {
-          provDock.hidden = true;
-        }
-      }
-
-      if (clearBtn) {
-        clearBtn.hidden = activeDomain === 'all' && activeToken === null;
-      }
-      if (countLabel) {
-        countLabel.textContent =
-          activeToken
-            ? `FOCUSED // ${activeToken.toUpperCase()}`
-            : activeDomain === 'all'
-              ? '06 DOMAINS // 34 TOOLS'
-              : `DOMAIN 0${Number(activeDomain) + 1} // ${visibleTools} TOOLS`;
-      }
-    };
-
-    domainBtns.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        activeDomain = btn.getAttribute('data-skill-domain') || 'all';
-        activeToken = null;
-        StudioAudio.playToggleClick();
-        syncSkillsUi();
-      });
-    });
-
-    skillChips.forEach((chip) => {
-      chip.addEventListener('click', () => {
-        const tok = chip.getAttribute('data-skill-chip');
-        if (!tok) return;
-        activeToken = activeToken === tok ? null : tok;
-        StudioAudio.playDetentClick();
-        syncSkillsUi();
-      });
-    });
-
-    clearBtn?.addEventListener('click', () => {
-      activeDomain = 'all';
-      activeToken = null;
-      StudioAudio.playToggleClick();
-      syncSkillsUi();
-    });
-
-    // Subtle pointer radial spotlight across skill domain cards
-    skillCols.forEach((col) => {
-      col.addEventListener('pointermove', (e: PointerEvent) => {
-        const rect = col.getBoundingClientRect();
-        col.style.setProperty('--sk-mx', `${(((e.clientX - rect.left) / Math.max(1, rect.width)) * 100).toFixed(1)}%`);
-        col.style.setProperty('--sk-my', `${(((e.clientY - rect.top) / Math.max(1, rect.height)) * 100).toFixed(1)}%`);
-      });
-    });
-  }
-
-  const credGrid = document.getElementById('cred-grid');
-  if (credGrid) {
-    credGrid.innerHTML = CREDENTIALS.map((c, idx) => {
-      const tierClass =
-        c.accent === 'gold'
-          ? ' is-featured is-gold'
-          : c.accent === 'featured'
-            ? ' is-featured'
-            : '';
-      const achievementBadge = c.achievement
-        ? `<span class="cred-achievement" data-accent="${c.accent}">${c.achievement}</span>`
-        : '';
-      const metaRows = [
-        c.trainingPeriod ? `<span>Training period: ${c.trainingPeriod}</span>` : '',
-        `<span>${c.dateLabel ?? 'Issued'}: ${c.issuedAt}</span>`,
-        c.expiresAt ? `<span>Valid until: ${c.expiresAt}</span>` : '',
-      ]
-        .filter(Boolean)
-        .join('');
-      return `
-      <article class="cred-card${tierClass}" style="--stagger-i: ${idx};" data-cred-id="${c.id}">
-        <div class="cred-portrait-wrap" aria-hidden="true">
-          <img
-            src="${c.portraitUrl}"
-            alt=""
-            class="cred-portrait-img"
-            loading="lazy"
-            decoding="async"
-            width="240"
-            height="240"
-          />
-        </div>
-        <div class="cred-card-body">
-          <div class="cred-card-top">
-            <span class="cred-cat" data-cat="${c.category}">
-              <span class="cred-cat-index">${c.index}</span>
-              <span class="cred-cat-icon">${CRED_ICONS[c.category]}</span>
-              <span>${c.categoryLabel}</span>
-            </span>
-            ${achievementBadge}
-          </div>
-          <h3 class="cred-title">${c.title}</h3>
-          <div class="cred-org">${c.organization}</div>
-          <p class="cred-sculpture-note">${c.sculptureTitle}</p>
-          <div class="cred-meta-list">${metaRows}</div>
-          <div class="cred-actions">
-            <button type="button" class="pill-btn cred-focus-btn" data-focus-vault="${c.id}">
-              Inspect 3D
-            </button>
-            <button type="button" class="btn-solid sm cert-trigger-btn" data-view-cert="${c.id}">
-              <span>View Certificate</span>
-              <span class="cred-btn-arrow" aria-hidden="true">→</span>
-            </button>
-          </div>
-        </div>
-      </article>`;
-    }).join('');
-  }
-}
-
-function setupTerritoryDraw(engine: NexusEngine | null): void {
-  const canvas = document.getElementById('terr-draw-canvas') as HTMLCanvasElement | null;
-  const clearBtn = document.getElementById('terr-draw-clear');
-  if (!canvas) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const pts: { x: number; y: number }[] = [];
-  const redraw = () => {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = 'rgba(244,241,234,0.08)';
-    for (let x = 0; x < canvas.width; x += 36) {
-      ctx.beginPath();
-      ctx.moveTo(x, 0);
-      ctx.lineTo(x, canvas.height);
-      ctx.stroke();
-    }
-    for (let y = 0; y < canvas.height; y += 32) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(canvas.width, y);
-      ctx.stroke();
-    }
-
-    if (pts.length > 0) {
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-      if (pts.length >= 3) {
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.28)';
-        ctx.fill();
-      }
-      ctx.strokeStyle = '#10b981';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      for (const p of pts) {
-        ctx.fillStyle = '#f4f1ea';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  };
-
-  canvas.addEventListener('click', (e) => {
-    const rect = canvas.getBoundingClientRect();
-    const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
-    const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
-    pts.push({ x, y });
-    redraw();
-
-    if (pts.length >= 3 && engine) {
-      const worldCoords: [number, number][] = pts.map((p) => [
-        (p.x / canvas.width - 0.5) * 7.5,
-        (p.y / canvas.height - 0.5) * 7.5,
-      ]);
-      engine.extrudeCustomPolygon(worldCoords);
-    }
-  });
-
-  clearBtn?.addEventListener('click', () => {
-    pts.length = 0;
-    redraw();
-  });
-  redraw();
-}
-
-function setupTerritoryRepair(engine: NexusEngine | null): void {
-  const toggleBtn = document.getElementById('terr-repair-btn');
-  const box = document.getElementById('terr-repair-box');
-  const canvas = document.getElementById('terr-repair-canvas') as HTMLCanvasElement | null;
-  const runBtn = document.getElementById('terr-repair-run-btn');
-  const extrudeBtn = document.getElementById('terr-repair-extrude-btn');
-  const stageLabel = document.getElementById('terr-repair-stage-label');
-  const sqlLine = document.getElementById('terr-repair-sql');
-  if (!canvas || !box || !toggleBtn) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  // Bowtie / Figure-8 self-intersecting GPS capture -> repaired clean polygon
-  const rawPts = [
-    { x: 64, y: 28 },
-    { x: 294, y: 96 },
-    { x: 296, y: 28 },
-    { x: 66, y: 96 },
-  ];
-  const cleanPts = [
-    { x: 68, y: 26 },
-    { x: 180, y: 22 },
-    { x: 294, y: 30 },
-    { x: 296, y: 96 },
-    { x: 180, y: 104 },
-    { x: 66, y: 96 },
-  ];
-  const worldClean: [number, number][] = [
-    [-2.4, -1.8],
-    [0.0, -2.1],
-    [2.4, -1.7],
-    [2.5, 1.8],
-    [0.0, 2.0],
-    [-2.3, 1.7],
-  ];
-
-  let repaired = false;
-  const render = () => {
-    const W = canvas.width;
-    const H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#080b0e';
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
-    ctx.lineWidth = 1;
-    for (let x = 0; x < W; x += 36) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-    }
-    for (let y = 0; y < H; y += 32) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-    }
-
-    const active = repaired ? cleanPts : rawPts;
-    ctx.beginPath();
-    active.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-    ctx.closePath();
-    ctx.fillStyle = repaired ? 'rgba(16, 185, 129, 0.25)' : 'rgba(239, 68, 68, 0.16)';
-    ctx.fill();
-    ctx.strokeStyle = repaired ? '#34d399' : '#f87171';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    if (!repaired) {
-      // Crossed intersection node highlight
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(180, 62, 5.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.font = '600 10px monospace';
-      ctx.fillStyle = '#fca5a5';
-      ctx.fillText('SELF-INTERSECTION @ ST_IsValid=false', 76, 118);
-    } else {
-      ctx.font = '600 10px monospace';
-      ctx.fillStyle = '#86efac';
-      ctx.fillText('VALID POLYGON · 1,640 m² · ST_IsValid=true', 68, 118);
-    }
-  };
-
-  toggleBtn.addEventListener('click', () => {
-    box.hidden = !box.hidden;
-    toggleBtn.classList.toggle('active', !box.hidden);
-    StudioAudio.playToggleClick();
-    if (!box.hidden) render();
-  });
-
-  runBtn?.addEventListener('click', () => {
-    repaired = !repaired;
-    if (stageLabel) {
-      stageLabel.textContent = repaired
-        ? 'REPAIRED // Clipper2 NonZero + ST_MakeValid Validated'
-        : 'RAW TRACE // Self-Intersecting Bowtie Detected';
-    }
-    if (sqlLine) {
-      sqlLine.textContent = repaired
-        ? "SELECT ST_IsValid(geom), ROUND(ST_Area(geom::geography)) AS m2; -- true, 1640"
-        : "SELECT ST_IsValidReason(ST_MakePolygon(line)); -- Self-intersection [180 62]";
-    }
-    render();
-    StudioAudio.playConfirm();
-  });
-
-  extrudeBtn?.addEventListener('click', () => {
-    repaired = true;
-    render();
-    if (stageLabel) stageLabel.textContent = 'EXTRUDED IN 3D STAGE // ST_MakeValid OK';
-    engine?.extrudeCustomPolygon(worldClean);
-    StudioAudio.playConfirm();
-  });
-
-  render();
-}
-
-function setupUlpinCustomParcel(engine: NexusEngine | null): void {
-  const toggleBtn = document.getElementById('ulpin-custom-btn');
-  const box = document.getElementById('ulpin-custom-box');
-  const canvas = document.getElementById('ulpin-custom-canvas') as HTMLCanvasElement | null;
-  const floorsInput = document.getElementById('ulpin-custom-floors') as HTMLInputElement | null;
-  const floorsVal = document.getElementById('ulpin-custom-floors-val');
-  const applyBtn = document.getElementById('ulpin-custom-apply-btn');
-  const resetBtn = document.getElementById('ulpin-custom-reset-btn');
-  if (!canvas || !box || !toggleBtn) return;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-
-  const pts: { x: number; y: number }[] = [
-    { x: 96, y: 26 },
-    { x: 266, y: 24 },
-    { x: 282, y: 98 },
-    { x: 112, y: 102 },
-  ];
-
-  const render = () => {
-    const W = canvas.width;
-    const H = canvas.height;
-    ctx.clearRect(0, 0, W, H);
-    ctx.fillStyle = '#080b0e';
-    ctx.fillRect(0, 0, W, H);
-
-    ctx.strokeStyle = 'rgba(180, 154, 118, 0.1)';
-    for (let x = 0; x < W; x += 36) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
-    }
-    for (let y = 0; y < H; y += 32) {
-      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-    }
-
-    if (pts.length > 0) {
-      ctx.beginPath();
-      pts.forEach((p, idx) => (idx === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
-      if (pts.length >= 3) {
-        ctx.closePath();
-        ctx.fillStyle = 'rgba(180, 154, 118, 0.22)';
-        ctx.fill();
-      }
-      ctx.strokeStyle = '#B49A76';
-      ctx.lineWidth = 2;
-      ctx.stroke();
-      for (const p of pts) {
-        ctx.fillStyle = '#E9E6DF';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 3.5, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  };
-
-  toggleBtn.addEventListener('click', () => {
-    box.hidden = !box.hidden;
-    toggleBtn.classList.toggle('active', !box.hidden);
-    StudioAudio.playToggleClick();
-    if (!box.hidden) render();
-  });
-
-  floorsInput?.addEventListener('input', () => {
-    if (floorsVal) floorsVal.textContent = floorsInput.value;
-  });
-
-  canvas.addEventListener('click', (e) => {
-    if (pts.length >= 8) pts.length = 0;
-    const rect = canvas.getBoundingClientRect();
-    pts.push({
-      x: ((e.clientX - rect.left) / rect.width) * canvas.width,
-      y: ((e.clientY - rect.top) / rect.height) * canvas.height,
-    });
-    render();
-  });
-
-  applyBtn?.addEventListener('click', () => {
-    if (pts.length < 3 || !engine) return;
-    const worldCoords: [number, number][] = pts.map((p) => [
-      (p.x / canvas.width - 0.5) * 4.4,
-      (p.y / canvas.height - 0.5) * 3.6,
-    ]);
-    const floors = Number(floorsInput?.value || 4);
-    engine.setUlpinCustomParcel(worldCoords, floors);
-    StudioAudio.playConfirm();
-  });
-
-  resetBtn?.addEventListener('click', () => {
-    engine?.clearUlpinCustomParcel();
-    StudioAudio.playToggleClick();
-  });
-
-  render();
-}
-
-function buildCaseStudyHtml(id: CaseStudyId): { title: string; html: string } {
-  const s = CASE_STUDIES[id];
-  return {
-    title: `${s.index} // ${s.title}`,
-    html: `
-      <p style="color:var(--ink);font-size:15.5px;"><strong>${s.oneLiner}</strong></p>
-      <div class="study-shots">
-        ${s.screenshots
-          .map(
-            (sc) =>
-              `<figure><img src="${sc.src}" alt="${sc.caption}" loading="lazy" /><figcaption>${sc.caption}</figcaption></figure>`
-          )
-          .join('')}
-      </div>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">Problem &amp; Objective</h4><p>${s.problem}</p>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">User Workflow</h4><p>${s.workflow}</p>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">Architecture</h4><ul>${s.architecture
-        .map((a) => `<li>${a}</li>`)
-        .join('')}</ul>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">Technical Challenges</h4><p>${s.challenges}</p>
-      <h4 style="color:var(--amber);margin:14px 0 4px;">Verified Contribution</h4><p>${s.contribution}</p>
-      <p style="font-family:var(--font-mono);font-size:12px;">Technologies: ${s.technologies.join(' · ')}</p>
-      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
-        <a href="${s.repoUrl}" target="_blank" rel="noopener noreferrer" class="btn-solid sm">Open Repository ↗</a>
-        ${id === 'territory-runner' ? '<button type="button" class="btn-outline" id="open-anticheat-lab-btn">GPS Anti-Cheat ML Lab</button>' : ''}
-      </div>
-    `,
-  };
-}
 
 function init(): void {
   (window as unknown as { __nexusBooted?: boolean }).__nexusBooted = true;
@@ -852,6 +115,13 @@ function init(): void {
           DiscoveryTracker.unlock('robot-annoyer');
           robotWarning.trigger(3200);
         },
+        onRobotTelemetry: (tel: RobotTelemetryInfo) => {
+          const el = document.getElementById('robot-telemetry-bar');
+          if (!el) return;
+          const signY = tel.yawDeg >= 0 ? `+${tel.yawDeg}` : `${tel.yawDeg}`;
+          const signP = tel.pitchDeg >= 0 ? `+${tel.pitchDeg}` : `${tel.pitchDeg}`;
+          el.textContent = `YAW ${signY}° · PITCH ${signP}° · IMU ${tel.imuDeg.toFixed(1)}° · SONAR ${tel.sonarCm}cm${tel.tracking ? ' · TRACK LOCK' : ''}${tel.sensorFov ? ' · FOV ON' : ''}`;
+        },
         onDeskSelectProject: (chapter) => {
           const hash = `#${chapter}`;
           if (window.location.hash !== hash) {
@@ -881,14 +151,14 @@ function init(): void {
           updateUlpinHoverUi(hover);
         },
         onTransmissionModeChange: (mode: TransmissionMode) => {
-          applyTransmissionMode(mode, true);
+          contactTransmission?.applyMode(mode, true);
           StudioAudio.playDialDetent();
         },
         onTransmissionAction: (action: TerminalPhysicalAction) => {
-          handlePhysicalTerminalAction(action);
+          contactTransmission?.handlePhysicalAction(action);
         },
         onTransmissionHover: (hover: TerminalHoverInfo | null) => {
-          updateTransmissionHoverUi(hover);
+          contactTransmission?.updateHoverUi(hover);
         },
         onSceneHydrated: () => {
           exhibitionRef?.syncLazySceneHydration();
@@ -968,9 +238,11 @@ function init(): void {
   };
 
   let nav: NavigationController | null = null;
+  let contactTransmission: ContactTransmissionController | null = null;
   let vernierRail: VernierScrollRail | null = null;
   let currentTopStage = 'hero';
   let currentActiveProject: WorkChapterId = 'territory';
+  const visitedStations = new Set<string>(['hero']);
   const ulpinHoverPill = document.getElementById('ulpin-hover-pill');
   const ulpinHoverLabel = document.getElementById('ulpin-hover-label');
   const updateUlpinHoverUi = (hover: UlpinUnitHoverInfo | null) => {
@@ -991,6 +263,7 @@ function init(): void {
     engine,
     onActiveProjectChange: (project) => {
       currentActiveProject = project;
+      visitedStations.add(project);
       nav?.setCurrentWorkChapter(project);
       vernierRail?.setActive(project);
       engine?.syncDeskProject(project);
@@ -1004,6 +277,7 @@ function init(): void {
   nav = new NavigationController(lifecycle, {
     onStageSync: (stage) => {
       currentTopStage = stage;
+      visitedStations.add(stage);
       engine?.setActiveStage(stage);
       vernierRail?.setActive(stage === 'selected-work' ? currentActiveProject : stage);
       syncObsidianEnv();
@@ -1169,6 +443,20 @@ function init(): void {
     StudioAudio.playToggleClick();
   });
 
+  document.querySelectorAll<HTMLButtonElement>('[data-vault-shader]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.getAttribute('data-vault-shader') as VaultShaderMode | null;
+      if (!mode) return;
+      document.querySelectorAll<HTMLButtonElement>('[data-vault-shader]').forEach((b) => {
+        const hit = b === btn;
+        b.classList.toggle('is-active', hit);
+        b.setAttribute('aria-pressed', String(hit));
+      });
+      engine?.setVaultShaderMode(mode);
+      StudioAudio.playDetentClick();
+    });
+  });
+
   window.addEventListener('keydown', (e) => {
     const certOpen = Boolean(document.getElementById('cert-modal-backdrop')?.classList.contains('is-open'));
     const studyOpen = Boolean(backdrop && !backdrop.hidden);
@@ -1243,26 +531,7 @@ function init(): void {
     }
   });
 
-  const openResume = () => {
-    openModal(
-      'AYUSH ARYA — VERIFIED RÉSUMÉ',
-      `
-      <p><strong>${IDENTITY.heroRole}</strong><br/>Delhi, India · B.Tech CSE (AI &amp; ML), PIET (Expected 2028)</p>
-      <h4 style="color:var(--amber);margin:14px 0 6px;">Experience</h4>
-      ${EXPERIENCE.map((e) => `<p><strong>${e.role}</strong> — ${e.organization} (${e.period})<br/>${e.summary}</p>`).join('')}
-      <h4 style="color:var(--amber);margin:14px 0 6px;">Credentials &amp; Achievements</h4>
-      ${CREDENTIALS.map((c) => `<p>◆ <strong>${c.title}</strong> — ${c.organization} (${c.achievement ? `${c.achievement}, ` : ''}${c.issuedAt})</p>`).join('')}
-      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:14px;">
-        <button type="button" class="btn-solid sm" id="print-resume-btn">Print Résumé</button>
-        <a href="${IDENTITY.github}" target="_blank" rel="noopener noreferrer" class="btn-outline">GitHub ↗</a>
-        <a href="${IDENTITY.linkedin}" target="_blank" rel="noopener noreferrer" class="btn-outline">LinkedIn ↗</a>
-      </div>
-    `
-    );
-    document.getElementById('print-resume-btn')?.addEventListener('click', () => {
-      window.print();
-    });
-  };
+  const openResume = () => openResumeModal(openModal);
   document.getElementById('open-resume-btn')?.addEventListener('click', () => {
     engine?.triggerDeskCelebration();
     openResume();
@@ -1276,59 +545,7 @@ function init(): void {
     openResume();
   });
 
-  const openRecruiterBrief = () => {
-    const teamIntroSummary = [
-      `${IDENTITY.name} — ${IDENTITY.heroRole}`,
-      `Education: ${IDENTITY.whoMeta}`,
-      `Core Systems: Territory Runner (Flutter + Go + PostGIS + LightGBM anti-cheat) | 3D ULPIN (Three.js + FastAPI + PostGIS volumetric land twin) | Companion Robotics Concept`,
-      `Experience: ${EXPERIENCE.map((e) => `${e.role} @ ${e.organization} (${e.period})`).join(' | ')}`,
-      `Selected Credentials: ${CREDENTIALS.slice(0, 3).map((c) => c.title).join(' · ')}`,
-      `Contact: ${IDENTITY.email} | GitHub: ${IDENTITY.github} | Portfolio: https://www.ayusharya.online`,
-    ].join('\n');
-
-    openModal(
-      '15-SECOND HIRING BRIEF // AYUSH ARYA',
-      `
-      <p style="font-family:var(--font-mono);font-size:11px;color:var(--amber);letter-spacing:0.08em;margin-top:0;">VERIFIED ENGINEERING SPEC SHEET · ZERO FLUFF</p>
-      <p><strong>${IDENTITY.name}</strong> — ${IDENTITY.whoMeta} (${IDENTITY.heroRole}). Focused on AI/ML pipelines, spatial Three.js systems, Go/FastAPI services, and applied automation.</p>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:14px 0;">
-        <div style="padding:12px;border:1px solid var(--border-subtle);background:rgba(16,18,22,0.85);">
-          <strong style="color:var(--ink-paper);display:block;margin-bottom:4px;">01 · Systems Built</strong>
-          <span style="font-size:13px;color:var(--ink-muted);">• Territory Runner (Go + PostGIS + Flutter)<br/>• 3D ULPIN Twin (Three.js + FastAPI)<br/>• Production LLM Automation (Python + FastAPI)</span>
-        </div>
-        <div style="padding:12px;border:1px solid var(--border-subtle);background:rgba(16,18,22,0.85);">
-          <strong style="color:var(--ink-paper);display:block;margin-bottom:4px;">02 · Recognized Work</strong>
-          <span style="font-size:13px;color:var(--ink-muted);">• Pixel Forge Ignite AI 2K26 — 2nd Position<br/>• Oracle OCI AI Foundations Associate<br/>• PIET Internal SIH 2025 Finalist</span>
-        </div>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;">
-        <button type="button" class="btn-solid sm" id="copy-brief-summary-btn">Copy Intro Summary for Team</button>
-        <a href="mailto:${IDENTITY.email}" class="btn-outline">Email ${IDENTITY.email} ↗</a>
-        <a href="${IDENTITY.github}" target="_blank" rel="noopener noreferrer" class="btn-outline">GitHub ↗</a>
-        <a href="${IDENTITY.linkedin}" target="_blank" rel="noopener noreferrer" class="btn-outline">LinkedIn ↗</a>
-      </div>
-      <p id="brief-copy-status" role="status" aria-live="polite" style="font-family:var(--font-mono);font-size:11px;color:#4ade80;margin-top:10px;" hidden>Copied candidate brief to clipboard!</p>
-      `
-    );
-
-    document.getElementById('copy-brief-summary-btn')?.addEventListener('click', async () => {
-      const status = document.getElementById('brief-copy-status');
-      try {
-        await navigator.clipboard.writeText(teamIntroSummary);
-        if (status) {
-          status.textContent = 'Copied verified team summary to clipboard!';
-          status.hidden = false;
-        }
-        engine?.triggerDeskCelebration();
-        StudioAudio.playConfirm();
-      } catch {
-        if (status) {
-          status.textContent = `Clipboard unavailable — email ${IDENTITY.email}.`;
-          status.hidden = false;
-        }
-      }
-    });
-  };
+  const openRecruiterBrief = () => openRecruiterBriefModal(openModal, engine);
   document.getElementById('open-hiring-brief-btn')?.addEventListener('click', openRecruiterBrief);
 
   // Restore non-sensitive visitor Plain View / Graphics preferences if explicitly saved
@@ -1712,6 +929,56 @@ function init(): void {
     togglePerfHud();
     setCheatsheetOpen(false);
   });
+  const perfXrayBtn = document.getElementById('perf-xray-btn');
+  const csXrayBtn = document.getElementById('cs-xray-btn');
+  const engineXRay = new EngineXRayOverlay(
+    () => engine,
+    (active) => {
+      perfXrayBtn?.classList.toggle('is-active', active);
+      perfXrayBtn?.setAttribute('aria-pressed', String(active));
+      csXrayBtn?.classList.toggle('is-active', active);
+      csXrayBtn?.setAttribute('aria-pressed', String(active));
+    }
+  );
+  perfXrayBtn?.addEventListener('click', () => {
+    engineXRay.toggle();
+    StudioAudio.playToggleClick();
+  });
+
+  const triggerDownloadStudioPass = () => {
+    const diag = engine?.getDiagnostics();
+    downloadStudioPassPng({
+      visitedSections: Array.from(visitedStations),
+      activeLens: activeStudioLens,
+      fps: diag?.fps ?? 60,
+      effectiveTier: diag?.effectiveTier ?? 'high',
+    });
+  };
+
+  document.getElementById('cs-pass-btn')?.addEventListener('click', () => {
+    triggerDownloadStudioPass();
+    setCheatsheetOpen(false);
+  });
+  document.getElementById('contact-studio-pass-btn')?.addEventListener('click', () => {
+    triggerDownloadStudioPass();
+  });
+
+  const deskTelemetryInterval = window.setInterval(() => {
+    if (!engine || document.hidden || currentTopStage !== 'hero') return;
+    const d = engine.getDiagnostics();
+    engine.setDeskTelemetry({
+      fps: d.fps,
+      secrets: DiscoveryTracker.getUnlockedIds().length,
+      totalSecrets: DiscoveryTracker.getTotalCount(),
+      activeStage: currentTopStage.toUpperCase(),
+    });
+  }, 1200);
+
+  document.getElementById('cs-xray-btn')?.addEventListener('click', () => {
+    engineXRay.toggle();
+    setCheatsheetOpen(false);
+    StudioAudio.playToggleClick();
+  });
   document.getElementById('cs-photo-btn')?.addEventListener('click', () => {
     setCheatsheetOpen(false);
     setPhotoMode(true);
@@ -1733,6 +1000,12 @@ function init(): void {
         active.tagName === 'TEXTAREA' ||
         active.tagName === 'SELECT' ||
         active.isContentEditable);
+    if (!isTypingInput && !e.ctrlKey && !e.metaKey && e.shiftKey && e.key.toLowerCase() === 'x') {
+      e.preventDefault();
+      engineXRay.toggle();
+      StudioAudio.playToggleClick();
+      return;
+    }
     if (!isTypingInput && !e.ctrlKey && !e.metaKey && (e.key === '?' || (e.shiftKey && (e.key === '/' || e.code === 'Slash')))) {
       e.preventDefault();
       setCheatsheetOpen(cheatsheetBackdrop ? cheatsheetBackdrop.hidden : true);
@@ -2110,6 +1383,26 @@ function init(): void {
     engine?.pokeRobot();
   });
 
+  let robotTrackActive = false;
+  const robotTrackBtn = document.getElementById('robot-track-btn');
+  robotTrackBtn?.addEventListener('click', () => {
+    robotTrackActive = !robotTrackActive;
+    robotTrackBtn.classList.toggle('is-active', robotTrackActive);
+    robotTrackBtn.setAttribute('aria-pressed', String(robotTrackActive));
+    engine?.setRobotTargetTracking(robotTrackActive);
+    StudioAudio.playToggleClick();
+  });
+
+  let robotSensorActive = false;
+  const robotSensorBtn = document.getElementById('robot-sensor-btn');
+  robotSensorBtn?.addEventListener('click', () => {
+    robotSensorActive = !robotSensorActive;
+    robotSensorBtn.classList.toggle('is-active', robotSensorActive);
+    robotSensorBtn.setAttribute('aria-pressed', String(robotSensorActive));
+    engine?.setRobotSensorSchematics(robotSensorActive);
+    StudioAudio.playToggleClick();
+  });
+
   exhibition.setEmotionKnob(emotionKnob);
   exhibition.recompute(true);
 
@@ -2239,313 +1532,11 @@ function init(): void {
     })
   );
 
-  const catThumbsToast = new CatThumbsUpToast();
-  const copyBtn = document.getElementById('copy-email-btn');
-  const copyLabel = copyBtn?.querySelector<HTMLElement>('.copy-label');
-  const copySrStatus = document.getElementById('copy-sr-status');
-  let copyResetTimer: number | null = null;
-  copyBtn?.addEventListener('click', async () => {
-    if (copyResetTimer !== null) {
-      window.clearTimeout(copyResetTimer);
-      copyResetTimer = null;
-    }
-    try {
-      await navigator.clipboard.writeText(IDENTITY.email);
-      copyBtn.dataset.copied = 'true';
-      copyBtn.classList.add('is-copied');
-      if (copyLabel) copyLabel.textContent = 'Copied';
-      else copyBtn.textContent = 'Copied ✓';
-      if (copySrStatus) copySrStatus.textContent = `Copied ${IDENTITY.email} to clipboard.`;
-      engine?.triggerTransmissionCopy();
-      engine?.triggerDeskCelebration();
-      catThumbsToast.trigger();
-      StudioAudio.playConfirm();
-      copyResetTimer = window.setTimeout(() => {
-        copyBtn.dataset.copied = 'false';
-        copyBtn.classList.remove('is-copied');
-        if (copyLabel) copyLabel.textContent = 'Copy Email';
-        else copyBtn.textContent = 'Copy Email';
-        if (copySrStatus) copySrStatus.textContent = '';
-        copyResetTimer = null;
-      }, 2200);
-    } catch {
-      copyBtn.dataset.copied = 'false';
-      copyBtn.classList.remove('is-copied');
-      if (copyLabel) copyLabel.textContent = 'Copy unavailable — select email';
-      else copyBtn.textContent = 'Copy unavailable — select email';
-      if (copySrStatus) {
-        copySrStatus.textContent = `Clipboard unavailable. Email address is ${IDENTITY.email}.`;
-      }
-      copyResetTimer = window.setTimeout(() => {
-        if (copyLabel) copyLabel.textContent = 'Copy Email';
-        else copyBtn.textContent = 'Copy Email';
-        if (copySrStatus) copySrStatus.textContent = '';
-        copyResetTimer = null;
-      }, 3000);
-    }
+  contactTransmission = setupContactTransmission({
+    getEngine: () => engine,
+    getNav: () => nav,
+    reducedMotion,
   });
-
-  // THE FINAL TRANSMISSION — Interactive Modes, Draft Composer, vCard, Hover & Farewell Standby
-  const TRANSMISSION_MODES: Record<
-    TransmissionMode,
-    { brief: string; ctaLabel: string; subject: string }
-  > = {
-    hire: {
-      brief:
-        'Focused on AI/ML systems, full-stack TypeScript & Python engineering, automation pipelines, and spatial software.',
-      ctaLabel: 'Email About a Role',
-      subject: 'Engineering Role Inquiry — Ayush Arya',
-    },
-    collab: {
-      brief:
-        'Open to project discussions, applied ML experiments, spatial WebGL prototypes, and engineering research collaborations.',
-      ctaLabel: 'Propose Collaboration',
-      subject: 'Project / Research Collaboration — Ayush Arya',
-    },
-    hello: {
-      brief:
-        'Always happy to talk about creative systems engineering, robotics concepts, or interesting technical ideas.',
-      ctaLabel: 'Say Hello',
-      subject: 'Hello — Ayush Arya Portfolio',
-    },
-  };
-
-  let activeTransmissionMode: TransmissionMode = 'hire';
-  let subjectEditedManually = false;
-
-  const transModeBriefEl = document.getElementById('transmission-mode-brief');
-  const transMailCtaEl = document.getElementById('transmission-mail-cta') as HTMLAnchorElement | null;
-  const transCtaLabelEl = document.getElementById('transmission-cta-label');
-  const transHoverPill = document.getElementById('transmission-hover-pill');
-  const transHoverLabel = document.getElementById('transmission-hover-label');
-  const draftPurposeSel = document.getElementById('draft-purpose') as HTMLSelectElement | null;
-  const draftNameInput = document.getElementById('draft-name') as HTMLInputElement | null;
-  const draftSubjectInput = document.getElementById('draft-subject') as HTMLInputElement | null;
-  const draftMessageInput = document.getElementById('draft-message') as HTMLTextAreaElement | null;
-  const composerBox = document.getElementById('transmission-composer');
-  const toggleComposerBtn = document.getElementById('toggle-composer-btn');
-  const composerStatus = document.getElementById('composer-status');
-
-  const updateTransmissionHoverUi = (hover: TerminalHoverInfo | null) => {
-    if (!transHoverPill) return;
-    if (!hover) {
-      transHoverPill.hidden = true;
-      return;
-    }
-    transHoverPill.style.setProperty('--vx', `${hover.xPct.toFixed(1)}%`);
-    transHoverPill.style.setProperty('--vy', `${hover.yPct.toFixed(1)}%`);
-    if (transHoverLabel) transHoverLabel.textContent = hover.label;
-    transHoverPill.hidden = false;
-  };
-
-  const applyTransmissionMode = (mode: TransmissionMode, fromTerminal = false) => {
-    activeTransmissionMode = mode;
-    const cfg = TRANSMISSION_MODES[mode];
-    document.querySelectorAll<HTMLButtonElement>('[data-trans-mode]').forEach((tab) => {
-      const selected = tab.getAttribute('data-trans-mode') === mode;
-      tab.classList.toggle('is-active', selected);
-      tab.setAttribute('aria-selected', selected ? 'true' : 'false');
-    });
-    if (transModeBriefEl) transModeBriefEl.textContent = cfg.brief;
-    if (transCtaLabelEl) transCtaLabelEl.textContent = cfg.ctaLabel;
-    if (transMailCtaEl) {
-      transMailCtaEl.href = `mailto:${IDENTITY.email}?subject=${encodeURIComponent(cfg.subject)}`;
-    }
-    if (draftPurposeSel) draftPurposeSel.value = mode;
-    if (draftSubjectInput && !subjectEditedManually) {
-      draftSubjectInput.value = cfg.subject;
-    }
-    if (!fromTerminal) {
-      engine?.setTransmissionMode(mode);
-    }
-  };
-
-  document.querySelectorAll<HTMLButtonElement>('[data-trans-mode]').forEach((tab) => {
-    tab.addEventListener('click', () => {
-      const mode = tab.getAttribute('data-trans-mode') as TransmissionMode | null;
-      if (!mode || !TRANSMISSION_MODES[mode]) return;
-      applyTransmissionMode(mode, false);
-      StudioAudio.playSwitchThrow();
-    });
-  });
-
-  draftPurposeSel?.addEventListener('change', () => {
-    const val = draftPurposeSel.value as TransmissionMode;
-    if (TRANSMISSION_MODES[val]) {
-      applyTransmissionMode(val, false);
-      StudioAudio.playSwitchThrow();
-    }
-  });
-
-  draftSubjectInput?.addEventListener('input', () => {
-    subjectEditedManually = true;
-    engine?.setTransmissionDraftEcho(draftNameInput?.value || '', draftSubjectInput.value);
-  });
-
-  draftNameInput?.addEventListener('input', () => {
-    engine?.setTransmissionDraftEcho(draftNameInput.value, draftSubjectInput?.value || '');
-  });
-
-  transMailCtaEl?.addEventListener('click', () => {
-    engine?.triggerTransmissionDraft();
-    engine?.pulseTransmissionMorse(activeTransmissionMode);
-    StudioAudio.playTerminalChime();
-  });
-
-  toggleComposerBtn?.addEventListener('click', () => {
-    if (!composerBox) return;
-    const nextHidden = !composerBox.hidden;
-    composerBox.hidden = nextHidden;
-    toggleComposerBtn.setAttribute('aria-expanded', nextHidden ? 'false' : 'true');
-    if (!nextHidden) {
-      draftMessageInput?.focus({ preventScroll: true });
-    }
-    StudioAudio.playToggleClick();
-  });
-
-  const draftForm = document.getElementById('transmission-draft-form') as HTMLFormElement | null;
-  draftForm?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const subject =
-      draftSubjectInput?.value.trim() || TRANSMISSION_MODES[activeTransmissionMode].subject;
-    const rawMsg = draftMessageInput?.value.trim() || '';
-    const sender = draftNameInput?.value.trim() || '';
-    const bodyText = sender && rawMsg ? `${rawMsg}\n\n— ${sender}` : rawMsg || (sender ? `From: ${sender}` : '');
-    const params = new URLSearchParams();
-    params.set('subject', subject);
-    if (bodyText) params.set('body', bodyText);
-    const mailtoUrl = `mailto:${IDENTITY.email}?${params.toString().replace(/\+/g, '%20')}`;
-
-    engine?.triggerTransmissionDraft();
-    engine?.pulseTransmissionMorse(sender || subject);
-    StudioAudio.playTerminalChime();
-    window.location.href = mailtoUrl;
-
-    if (composerStatus) {
-      composerStatus.textContent =
-        'Email draft opened via your mail application. Use Copy Message or Copy Email if no client opens.';
-      composerStatus.hidden = false;
-    }
-  });
-
-  document.getElementById('composer-copy-msg')?.addEventListener('click', async () => {
-    const subject =
-      draftSubjectInput?.value.trim() || TRANSMISSION_MODES[activeTransmissionMode].subject;
-    const body = draftMessageInput?.value.trim() || '';
-    const text = body ? `Subject: ${subject}\n\n${body}` : `Subject: ${subject}`;
-    try {
-      await navigator.clipboard.writeText(text);
-      if (composerStatus) {
-        composerStatus.textContent = 'Draft message copied to clipboard.';
-        composerStatus.hidden = false;
-      }
-      StudioAudio.playConfirm();
-    } catch {
-      if (composerStatus) {
-        composerStatus.textContent = `Copy unavailable — please select text manually or email ${IDENTITY.email}.`;
-        composerStatus.hidden = false;
-      }
-    }
-  });
-
-  document.getElementById('composer-copy-email')?.addEventListener('click', () => {
-    copyBtn?.click();
-  });
-
-  const downloadPublicVCard = () => {
-    const vcardLines = [
-      'BEGIN:VCARD',
-      'VERSION:3.0',
-      'N:Arya;Ayush;;;',
-      'FN:Ayush Arya',
-      'TITLE:AI/ML Engineering & Software Development',
-      `EMAIL;TYPE=INTERNET:${IDENTITY.email}`,
-      'URL:https://www.ayusharya.online',
-      `NOTE:Portfolio: https://www.ayusharya.online | GitHub: ${IDENTITY.github}`,
-      'END:VCARD',
-    ].join('\r\n');
-    const blob = new Blob([vcardLines], { type: 'text/vcard;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = 'Ayush_Arya.vcf';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-    engine?.triggerTransmissionVCard();
-    engine?.triggerDeskCelebration();
-    StudioAudio.playConfirm();
-  };
-
-  document.getElementById('save-vcard-btn')?.addEventListener('click', downloadPublicVCard);
-
-  const returnToStudio = () => {
-    nav?.scrollToSection('hero', 'smooth');
-    StudioAudio.playToggleClick();
-  };
-  document.getElementById('return-to-studio-btn')?.addEventListener('click', returnToStudio);
-  document.getElementById('colophon-return-btn')?.addEventListener('click', returnToStudio);
-
-  const morseTapBtn = document.getElementById('morse-tap-btn');
-  let morseDownAt = 0;
-  let morseHandledPointer = false;
-  morseTapBtn?.addEventListener('pointerdown', () => {
-    morseDownAt = performance.now();
-  });
-  morseTapBtn?.addEventListener('pointerup', () => {
-    if (!morseDownAt) return;
-    const heldMs = performance.now() - morseDownAt;
-    morseDownAt = 0;
-    morseHandledPointer = true;
-    engine?.transmitMorseSymbol(heldMs >= 175 ? '-' : '.');
-  });
-  morseTapBtn?.addEventListener('click', () => {
-    if (morseHandledPointer) {
-      morseHandledPointer = false;
-      return;
-    }
-    engine?.transmitMorseSymbol('demo');
-  });
-
-  const handlePhysicalTerminalAction = (action: TerminalPhysicalAction) => {
-    if (action === 'mail') {
-      StudioAudio.playTerminalChime();
-      transMailCtaEl?.click();
-    } else if (action === 'copy') {
-      copyBtn?.click();
-    } else if (action === 'vcard') {
-      downloadPublicVCard();
-    } else if (action === 'return') {
-      returnToStudio();
-    }
-  };
-
-  // Restrained bottom-scroll farewell standby state for the 3D terminal
-  const syncTransmissionStandby = () => {
-    if (!engine) return;
-    const vh = window.innerHeight || 900;
-    const docH = document.documentElement.scrollHeight;
-    const atBottom = window.scrollY + vh >= docH - 64;
-    engine.setTransmissionStandby(atBottom);
-  };
-  window.addEventListener('scroll', syncTransmissionStandby, { passive: true });
-
-  const contactLinksEl = document.querySelector<HTMLElement>('#contact .contact-links');
-  if (contactLinksEl && !reducedMotion) {
-    contactLinksEl.addEventListener(
-      'pointermove',
-      (e: PointerEvent) => {
-        if (e.pointerType === 'touch') return;
-        const card = (e.target as HTMLElement | null)?.closest<HTMLElement>('.contact-card');
-        if (!card) return;
-        const rect = card.getBoundingClientRect();
-        card.style.setProperty('--mx', `${(e.clientX - rect.left).toFixed(1)}px`);
-        card.style.setProperty('--my', `${(e.clientY - rect.top).toFixed(1)}px`);
-      },
-      { passive: true }
-    );
-  }
 
   // Builder's Desk Interactive Studio Terminal (synchronized with 3D monitor canvas)
   const termPanel = document.getElementById('studio-terminal-panel');
@@ -2629,9 +1620,8 @@ function init(): void {
   const whoQaReply = document.getElementById('who-qa-reply');
   const whoQaAnswer = document.getElementById('who-qa-answer');
   const whoQaCta = document.getElementById('who-qa-cta') as HTMLAnchorElement | null;
-  whoQaForm?.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const res = answerStudioQuestion(whoQaInput?.value || '');
+  const runWhoQa = (q: string) => {
+    const res = answerStudioQuestion(q);
     if (whoQaAnswer) whoQaAnswer.textContent = res.answer;
     if (whoQaCta) {
       whoQaCta.href = `#${res.targetSection}`;
@@ -2639,6 +1629,17 @@ function init(): void {
     }
     if (whoQaReply) whoQaReply.hidden = false;
     StudioAudio.playToggleClick();
+  };
+  whoQaForm?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    runWhoQa(whoQaInput?.value || '');
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-qa-preset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const q = btn.getAttribute('data-qa-preset') || '';
+      if (whoQaInput) whoQaInput.value = q;
+      runWhoQa(q);
+    });
   });
 
   termToggle?.addEventListener('click', () => {
@@ -2750,6 +1751,17 @@ function init(): void {
     }
   };
 
+  const openSchemaGuardLab = async () => {
+    DiscoveryTracker.unlock('territory-explorer');
+    openModal('AI AGENT SANDBOX · LLM SCHEMA GUARD & RETRY LAB', '<p style="color:var(--ink-muted)">Initializing Pydantic contract validator...</p>');
+    const mod = await import('./ml/schemaGuardLab');
+    if (titleEl) titleEl.textContent = 'AI AGENT SANDBOX · LLM SCHEMA GUARD & RETRY LAB';
+    if (bodyEl) {
+      bodyEl.innerHTML = mod.buildSchemaGuardLabHtml();
+      activeModalCleanup = mod.mountSchemaGuardLab(bodyEl);
+    }
+  };
+
   const openCommandPalette = async (triggerEl?: HTMLElement | null) => {
     if (!paletteInstance) {
       const { CommandPalette } = await import('./ui/CommandPalette');
@@ -2772,6 +1784,9 @@ function init(): void {
         openNeuralPlayground: () => {
           void openNeuralPlayground();
         },
+        openSchemaGuardLab: () => {
+          void openSchemaGuardLab();
+        },
         startDirectorTour: () => {
           director.start();
         },
@@ -2785,6 +1800,13 @@ function init(): void {
         },
         togglePerfHud: () => {
           togglePerfHud();
+        },
+        toggleEngineXRay: () => {
+          engineXRay.toggle();
+          StudioAudio.playToggleClick();
+        },
+        downloadStudioPass: () => {
+          triggerDownloadStudioPass();
         },
         toggleSynthMode: () => {
           nav?.scrollToSection('hero', 'smooth');
@@ -2844,6 +1866,9 @@ function init(): void {
   document.getElementById('open-neural-lab-btn')?.addEventListener('click', () => {
     void openNeuralPlayground();
   });
+  document.getElementById('open-schema-lab-btn')?.addEventListener('click', () => {
+    void openSchemaGuardLab();
+  });
 
   document.addEventListener('click', (e) => {
     const labBtn = (e.target as HTMLElement).closest('#open-anticheat-lab-btn');
@@ -2885,7 +1910,6 @@ function init(): void {
 
   window.addEventListener('beforeunload', () => {
     window.removeEventListener('scroll', syncHeroScrollCamera);
-    window.removeEventListener('scroll', syncTransmissionStandby);
     window.removeEventListener('keydown', onTerrKeyDown);
     window.removeEventListener('keyup', onTerrKeyUp);
     window.removeEventListener('keydown', onPaletteShortcut);
@@ -2896,8 +1920,10 @@ function init(): void {
     unsubInspect?.();
     activeModalCleanup?.();
     if (toastTimer !== null) window.clearTimeout(toastTimer);
-    if (copyResetTimer !== null) window.clearTimeout(copyResetTimer);
     if (perfInterval !== null) window.clearInterval(perfInterval);
+    window.clearInterval(deskTelemetryInterval);
+    engineXRay.dispose();
+    contactTransmission?.dispose();
     contactBg?.dispose();
     if (certViewerLoaded) {
       import('./ui/CertificateViewer').then((m) => m.disposeCertificateViewer()).catch(() => {});
@@ -2912,7 +1938,6 @@ function init(): void {
     emotionKnob?.dispose();
     playlistPlayer?.dispose();
     catVibe?.dispose();
-    catThumbsToast.dispose();
     expChronology?.dispose();
     engine?.dispose();
   });

@@ -6,8 +6,7 @@ dist
 .env.*
 !.env.example
 /certificates/
-docs/swarm-review/release-v2/playwright-report/
-docs/swarm-review/release-v2/test-artifacts/
+.playwright-artifacts/
 *.webm
 playwright-report/
 test-results/

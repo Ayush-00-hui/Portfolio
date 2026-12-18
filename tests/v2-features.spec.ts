@@ -167,4 +167,68 @@ test.describe('Portfolio V2.0 — Standalone Case Studies, Command Palette, Play
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
+
+  test('Engine X-Ray (Shift+X), Ask Stack presets, LLM Schema Guard Lab, Robot Tracking/FOV, Vault Shader Pass & Studio Pass', async ({
+    page,
+  }) => {
+    const { consoleErrors, pageErrors } = attachErrorCollectors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/#who-i-am', { waitUntil: 'domcontentloaded' });
+    await skipIntroIfVisible(page);
+    await page.waitForTimeout(450);
+
+    // 1. Ask Stack Quick Preset Pill
+    const presetBtn = page.locator('[data-qa-preset]').first();
+    await presetBtn.click();
+    await expect(page.locator('#who-qa-reply')).toBeVisible();
+    await expect(page.locator('#who-qa-answer')).toContainText('3D ULPIN');
+
+    // 2. LLM Agent Schema Guard & Retry Lab Modal
+    await page.locator('#open-schema-lab-btn').click();
+    const verdict = page.locator('#sg-verdict');
+    await expect(verdict).toBeVisible();
+    await page.locator('[data-sg-preset="malformed"]').click();
+    await page.waitForTimeout(320);
+    await expect(verdict).toContainText('SCHEMA ISSUE');
+    await page.locator('[data-sg-preset="clean"]').click();
+    await page.waitForTimeout(320);
+    await expect(verdict).toContainText('FIRST-PASS VALID');
+    await page.locator('#modal-close-btn').click();
+
+    // 3. Engine X-Ray Scissor Overlay (Shift+X)
+    await page.keyboard.press('Shift+X');
+    await expect(page.locator('#studio-engine-xray')).toBeVisible();
+    await expect(page.locator('.xray-global-badge')).toContainText('ENGINE X-RAY');
+    await page.keyboard.press('Shift+X');
+    await expect(page.locator('#studio-engine-xray')).toBeHidden();
+
+    // 4. Companion Robot Target Tracking + Sensor FOV + Telemetry
+    await scrollToSection(page, 'robot');
+    await page.locator('#robot-track-btn').click();
+    await expect(page.locator('#robot-track-btn')).toHaveClass(/is-active/);
+    await page.locator('#robot-sensor-btn').click();
+    await expect(page.locator('#robot-sensor-btn')).toHaveClass(/is-active/);
+    await page.waitForTimeout(250);
+    await expect(page.locator('#robot-telemetry-bar')).toContainText('TRACK LOCK');
+    await expect(page.locator('#robot-telemetry-bar')).toContainText('FOV ON');
+
+    // 5. Achievement Vault Inspection Shaders (Wireframe / AO / PBR)
+    await scrollToSection(page, 'credentials');
+    const wfBtn = page.locator('[data-vault-shader="wireframe"]');
+    await wfBtn.click();
+    await expect(wfBtn).toHaveClass(/is-active/);
+    await page.locator('[data-vault-shader="ao"]').click();
+    await expect(page.locator('[data-vault-shader="ao"]')).toHaveClass(/is-active/);
+    await page.locator('[data-vault-shader="pbr"]').click();
+
+    // 6. Obsidian Studio Explorer Pass PNG download
+    await scrollToSection(page, 'contact');
+    const downloadPromise = page.waitForEvent('download');
+    await page.locator('#contact-studio-pass-btn').click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toBe('Ayush_Arya_Studio_Pass.png');
+
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
 });

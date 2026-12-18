@@ -47,6 +47,14 @@ export function answerStudioQuestion(rawQuery: string): StudioQaReply {
     };
   }
 
+  if (/(webgl2?|scissor|sharedrenderer|engine|shader)/.test(q)) {
+    return {
+      answer: 'This portfolio uses a single shared WebGL2 context (SharedRenderer + ViewportRegistry) rendering Hero Desk, Territory Runner, 3D ULPIN, Companion Robot, Achievement Vault, and MK-IV Terminal through live DOM scissor clipping rects.',
+      targetSection: 'hero',
+      ctaLabel: 'Top of Studio ↑',
+    };
+  }
+
   if (/(experience|intern|work|max power|swaptech|brain hub|production|devops|mlops|agent)/.test(q)) {
     const latest = EXPERIENCE[0];
     return {

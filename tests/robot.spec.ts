@@ -131,11 +131,11 @@ test.describe('Companion Robot & Rotary EmotionKnob', () => {
     });
     expect(cardAlpha).toBeGreaterThanOrEqual(0.95);
 
-    await saveReviewScreenshot(page, 'robot-stop-it-brooo-warning.png', true);
-
     // Cooldown verification: clicking Poke Me while warning is active MUST NOT skip straight to Heyyy!
     await pokeBtn.click();
     await expect(bubble).toContainText('STOP IT BROOO!');
+
+    await saveReviewScreenshot(page, 'robot-stop-it-brooo-warning.png', true);
 
     // Warning disappears cleanly and counter resets back to neutral (0)
     await expect(warningAlert).toBeHidden({ timeout: 4500 });

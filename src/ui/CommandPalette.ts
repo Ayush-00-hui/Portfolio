@@ -17,10 +17,13 @@ export interface CommandPaletteCallbacks {
   openRecruiterBrief: () => void;
   openAntiCheatLab: () => void;
   openNeuralPlayground: () => void;
+  openSchemaGuardLab: () => void;
   startDirectorTour: () => void;
   enterPhotoMode: () => void;
   openTerminal: () => void;
   togglePerfHud: () => void;
+  toggleEngineXRay: () => void;
+  downloadStudioPass: () => void;
   toggleSynthMode: () => void;
   copyShareViewLink: () => void;
   setLens: (lens: 'all' | 'aiml' | 'spatial') => void;
@@ -192,12 +195,36 @@ export class CommandPalette {
         run: () => cb.toggleAudio(),
       },
       {
+        id: 'ml-schema-guard',
+        category: 'ML Lab',
+        title: 'LLM Agent Schema Guard & Retry Lab',
+        subtitle: 'Test CampaignBriefV2 strict JSON contract repair & FastAPI dispatch trace',
+        keywords: 'llm agent schema guard pydantic json repair fastapi prompt validation',
+        run: () => cb.openSchemaGuardLab(),
+      },
+      {
         id: 'act-perf',
         category: 'Diagnostics',
         title: 'Toggle Live WebGL2 Performance Profiler HUD',
         subtitle: 'Display live FPS, frame time, draw calls, triangles & GPU textures',
         keywords: 'perf fps profiler diagnostics gpu draw calls webgl2 telemetry',
         run: () => cb.togglePerfHud(),
+      },
+      {
+        id: 'act-engine-xray',
+        category: 'Diagnostics',
+        title: 'Toggle Engine Scissor X-Ray Overlay (Shift+X)',
+        subtitle: 'Visualize SharedRenderer single-context WebGL2 scissor viewports live',
+        keywords: 'xray engine scissor debug webgl2 shared renderer viewports',
+        run: () => cb.toggleEngineXRay(),
+      },
+      {
+        id: 'act-studio-pass',
+        category: 'Collectible',
+        title: 'Download Obsidian Studio Explorer Pass PNG',
+        subtitle: 'Export verified session exploration card with secrets, stations & FPS metrics',
+        keywords: 'pass badge png download receipt card secrets explorer',
+        run: () => cb.downloadStudioPass(),
       },
       {
         id: 'act-synth',
