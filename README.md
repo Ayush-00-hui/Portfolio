@@ -13,6 +13,8 @@
 
 **[Live Portfolio](https://www.ayusharya.online)** · **[Territory Runner Case Study](https://www.ayusharya.online/projects/territory-runner)** · **[3D ULPIN Case Study](https://www.ayusharya.online/projects/3d-ulpin)** · **[GitHub](https://github.com/Ayush-00-hui)**
 
+<sub>Single shared WebGL2 context (`SharedRenderer`) · Blender 5.x OptiX AO GLBs · Client-side ML & Schema Sandboxes · 15 Playwright E2E Suites</sub>
+
 </div>
 
 ---
@@ -44,10 +46,10 @@ A production multi-entry web experience built around a **single shared WebGL2 co
 ### 01 · Creeper Opening Cinematic & The Builder's Desk (`#hero`)
 - **Opening Sequence (`CreeperHero`):** Wall-clock-timed WebGL approach, charge telegraph, instanced voxel burst, and feathered dissolve into the hero on fresh root visits (skippable immediately via `Skip`, bypassed on direct section hashes or reduced motion).
 - **Interactive Desk Diorama (`BuildersDeskScene`):**
-  - **Studio Terminal (`Terminal >_`):** Live read-only shell rendered onto the 3D ultrawide monitor & mirrored onto the angled laptop (`help`, `whoami`, `projects`, `skills`, `experience`, `credentials`, `inspect <item>`, `lamp`, `synth`, `gold`, `perf`, `discoveries`, `clear`, `exit`), while idle mode renders live **FPS, Secrets `x/5`, and Desk Telemetry** across the angled laptop footer alongside the GitHub card.
+  - **Studio Terminal (`Terminal >_`):** Live read-only shell rendered onto the 3D ultrawide monitor & mirrored onto the angled laptop (`help`, `whoami`, `projects`, `skills`, `experience`, `credentials`, `inspect <item>`, `lamp`, `synth`, `gold`, `perf`, `discoveries`, `clear`, `exit`), while idle mode renders live **FPS, Secrets `x/5`, Lamp & Synth telemetry** in the angled laptop status bar alongside the `@Ayush-00-hui` GitHub card.
   - **Mechanical Keyboard & `synth` Mode:** Typing anywhere on Hero depresses corresponding 3D keycaps; toggling **`synth`** turns the keyboard into a stereo-panned pentatonic Rhodes synth.
   - **Arcade Bot (`gg` / Table Switch):** Switches setup lighting to violet-purple gaming ambience while the mini Companion Robot dons headphones and plays **Shadow Fight // Cyber Dojo** with controller mash physics.
-  - **Tactile Desk Props:** Click the **notebook** to flip through 3 procedural engineering sketches (*Territory Loop Snap*, *3D ULPIN Strata*, *LLM Pipeline*), click the **Architect Lamp** for true dark-room cutoff, click the **espresso mug** for rising steam wisps, click the **laptop** for GitHub confirmation, click the **mini Creeper** for a voxel pop burst, or unlock **5/5 Secrets** for the golden voxel **Master Key** (`Midnight Gold`).
+  - **Tactile Desk Props:** Click and fling desk props with rotational flywheel inertia, flip the **notebook** across 3 engineering sketches (*Territory Loop Snap*, *3D ULPIN Strata*, *LLM Pipeline*), click the **Architect Lamp** for true dark-room cutoff, click the **espresso mug** for rising steam wisps, click the **laptop** for GitHub confirmation, click the **mini Creeper** for a voxel pop burst, or unlock **5/5 Secrets** for the golden voxel **Master Key** (`Midnight Gold`).
 
 <p align="center">
   <img src="docs/media/hero-desk.png" alt="The Builder's Desk interactive 3D workspace hero at www.ayusharya.online" width="880" />
@@ -75,7 +77,7 @@ On desktop (`> 900px`), `WorkExhibitionController` maps scroll across a sticky s
 ---
 
 ### 03 · Intelligence Labs, Role Lens & Interactive Chronology (`#who-i-am`, `#experience`)
-- **Role Lens & Ask Stack Q&A (`#who-i-am`):** Toggle **Overview / AI-ML Focus / Systems & 3D Focus** or tap **"Ask Stack"** quick preset pills (`studioQa.ts`) for instant verified answers with direct section jump CTAs.
+- **Role Lens, Ask Stack & Recruiter Brief (`#who-i-am`):** Toggle **Overview / AI-ML Focus / Systems & 3D Focus**, launch the **`15-Second Hiring Brief`** modal (`Copy Intro Summary for Team`), or tap **"Ask Stack"** quick preset pills (`studioQa.ts`) for instant verified answers with direct section jump CTAs.
 - **Career Chronology Console (`#experience`):** Filterable timeline (`All Roles`, `Production`, `AI & Agents`, `MLOps & DevOps`, `Data Science`), horizontal era scrubber, animated spine fill, sticky blueprint card, clickable capability cross-filters, and expandable **Inspect Pipeline** drawers featuring both **`Step Replay ▶`** (live per-stage latency telemetry trace) and **`Simulate Failure → Auto-Recover`** (`502` circuit-breaker + exponential backoff demo).
 - **Client-Side ML & AI Agent Labs:** Lazy-loaded **LLM Agent Schema Guard & Retry Lab** (`schemaGuardLab.ts` — validates & auto-repairs `CampaignBriefV2` payloads across fence-wrapped/malformed JSON completions), **2D Neural Playground** (`neuralPlayground.ts`), and **GPS Anti-Cheat Lab** (`antiCheatLab.ts`).
 - **Live WebGL2 Profiler HUD (`Ctrl+Shift+P` / `perf`) & Engine X-Ray (`Shift+X`):** Floating diagnostics panel paired with **`Engine X-Ray`** live DOM-scissor bounding overlay across active 3D viewports.
@@ -129,7 +131,7 @@ Built as independent zero-bundle HTML/Canvas/CSS routes with self-referencing ca
 | :--- | :--- |
 | **Frontend & 3D** | TypeScript `5.7`, Three.js `0.174` (`GLTFLoader`, `PMREMGenerator`, `InstancedMesh`, custom GLSL dissolve/clipping shaders), GSAP `3.15`, Canvas 2D, Web Audio API (`StereoPannerNode`) |
 | **Asset & Build Tooling** | Blender Python scripts (`scripts/blender/*.py`), Cycles OptiX AO baking (`scripts/blender/bake_desk_ao.py`), Vite `6.2` multi-entry bundler, `scripts/build/prerender-seo.mjs` |
-| **Client-Side ML & Spatial** | Pure-TS binary MLP playground (`src/ml/neuralPlayground.ts`), synthetic GPS anti-cheat scorer (`src/ml/antiCheatLab.ts`), deterministic stack Q&A (`src/ml/studioQa.ts`) |
+| **Client-Side ML & Spatial** | Pure-TS binary MLP playground (`src/ml/neuralPlayground.ts`), LLM `CampaignBriefV2` schema validator & repair simulator (`src/ml/schemaGuardLab.ts`), synthetic GPS anti-cheat scorer (`src/ml/antiCheatLab.ts`), deterministic stack Q&A (`src/ml/studioQa.ts`) |
 | **Verification Suite** | Playwright `1.66` (`accessibility`, `contact`, `credentials`, `cursor`, `intro`, `music`, `navigation`, `performance`, `responsive`, `robot`, `territory-runner`, `ulpin`, `unreal-edition`, `v2-features`, `work-exhibition`) |
 | **Deployment & Security** | Vercel (`vercel.json` strict CSP headers, immutable hashed asset caching, `/certificates/*` `X-Robots-Tag: noindex, nofollow, noimageindex`, clean rewrites), `robots.txt` & `sitemap.xml` |
 
@@ -176,6 +178,14 @@ $env:PW_PREVIEW='1'; npx playwright test --reporter=list
 
 ---
 
+### GitHub → Vercel Deployment Workflow
+
+Pushing verified commits to **`main`** triggers Vercel production deployment automatically:
+1. Build command executes `npm run build` (`tsc` strict type-check → multi-entry `vite build` → `scripts/build/prerender-seo.mjs` semantic snapshot injection into `dist/index.html`).
+2. `vercel.json` enforces strict CSP headers, `X-Robots-Tag: noindex, nofollow, noimageindex` on `/certificates/*`, immutable asset caching, canonical `https://www.ayusharya.online` routing, and standalone clean rewrites for `/projects/territory-runner` and `/projects/3d-ulpin`.
+
+---
+
 ## Project Structure
 
 ```text
@@ -202,7 +212,8 @@ $env:PW_PREVIEW='1'; npx playwright test --reporter=list
 │   ├── features/               # StaticSections, ProjectSandboxes, ModalViews, ContactTransmission, EngineXRayOverlay, StudioPassGenerator
 │   ├── ml/                     # antiCheatLab, neuralPlayground, schemaGuardLab & studioQa
 │   ├── services/               # YouTube Music player service (user-initiated, auto-shuffled)
-│   ├── styles/                 # Midnight Studio design tokens, main.css entry & partials/
+│   ├── styles/                 # Midnight Studio design tokens, main.css entry & modular CSS partials
+│   │                           # (shell-work.css, contact-experience-vault.css, overlays-responsive.css)
 │   ├── ui/                     # CommandPalette, CertificateViewer, ExperienceChronology, EmotionKnob, VernierScrollRail,
 │   │                           # ObsidianSpatialField, CatVibeCanvas, CatThumbsUpToast, CursorParticles, RobotWarningOverlay, VoxelContactBg
 │   └── webgl/                  # SharedRenderer, ViewportRegistry, SceneManager, CameraFraming, BuildersDeskScene,
