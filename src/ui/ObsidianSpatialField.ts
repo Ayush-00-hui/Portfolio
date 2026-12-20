@@ -25,9 +25,17 @@ const INACTIVE_LINE = 'rgba(32, 34, 37, 0.72)';
 const INACTIVE_SUB = 'rgba(32, 34, 37, 0.38)';
 const INACTIVE_ACCENT = 'rgba(41, 43, 48, 0.85)';
 
-const LIT_LINE = 'rgba(153, 119, 73, 0.84)';
-const LIT_SUB = 'rgba(153, 119, 73, 0.44)';
-const LIT_ACCENT = 'rgba(196, 154, 98, 0.96)';
+const ENV_GLYPHS: Record<ObsidianEnvironment, readonly string[]> = {
+  hero: ['SHARED WEBGL2', 'CYCLES AO · 1024px', 'BLENDER 5.3'],
+  'who-i-am': ['PYTORCH // MLP', 'LIGHTGBM 0.004ms', 'SCHEMA GUARD'],
+  territory: ['EPSG:4326', 'ST_MakeValid()', 'SNAP <= 30m'],
+  ulpin: ['VOLUMETRIC TWIN', 'CLIPPER2 MANIFOLD', 'FASTAPI + Z'],
+  robot: ['2-DOF SERVO', 'OLED 60HZ BUS', 'IMU NOMINAL'],
+  'after-hours': ['STEREO FFT', 'RAIN SYNTH', 'YOUTUBE IFRAME'],
+  experience: ['300+ REQ/DAY', '502 CIRCUIT', 'CI/CD PIPELINE'],
+  credentials: ['BASALT PLINTHS', 'CYCLES WIREFRAME', 'LAZY ARCHIVE'],
+  contact: ['CW MORSE MK-IV', 'VCARD 3.0', 'HTTPS://AYUSHARYA.ONLINE'],
+};
 
 /**
  * Obsidian Spatial Field — Midnight Studio Interactive Decorative Background.
@@ -58,6 +66,8 @@ export class ObsidianSpatialField {
   private lowPerfStatic = false;
   private slowFrames = 0;
   private disposed = false;
+  private litRgb: [number, number, number] = [196, 154, 98];
+  private lineRgb: [number, number, number] = [153, 119, 73];
 
   private currentEnv: ObsidianEnvironment = 'hero';
   private prevEnv: ObsidianEnvironment = 'hero';
@@ -441,22 +451,38 @@ export class ObsidianSpatialField {
       // Subtle warm atmospheric tint strictly under revealed lines (never a bright yellow disc)
       if (activeGlow > 0.01) {
         const ambRadius = radius * 0.88;
+        const [lr, lg, lb] = this.litRgb;
+        const [dr, dg, db] = this.lineRgb;
         const amb = ctx.createRadialGradient(this.smoothX, this.smoothY, 0, this.smoothX, this.smoothY, ambRadius);
-        amb.addColorStop(0, `rgba(196, 154, 98, ${(0.042 * activeGlow).toFixed(3)})`);
-        amb.addColorStop(0.5, `rgba(153, 119, 73, ${(0.016 * activeGlow).toFixed(3)})`);
-        amb.addColorStop(1, 'rgba(153, 119, 73, 0)');
+        amb.addColorStop(0, `rgba(${lr}, ${lg}, ${lb}, ${(0.042 * activeGlow).toFixed(3)})`);
+        amb.addColorStop(0.5, `rgba(${dr}, ${dg}, ${db}, ${(0.016 * activeGlow).toFixed(3)})`);
+        amb.addColorStop(1, `rgba(${dr}, ${dg}, ${db}, 0)`);
         ctx.fillStyle = amb;
         ctx.fillRect(this.smoothX - ambRadius, this.smoothY - ambRadius, ambRadius * 2, ambRadius * 2);
       }
 
       ctx.drawImage(this.composeCanvas, 0, 0, this.vw, this.vh);
 
+      // Reveal subtle section-reactive spatial vector glyphs inside the torch cone
+      if (activeGlow > 0.08 && !this.isMobile && this.finePointer) {
+        const glyphs = ENV_GLYPHS[this.currentEnv] || ENV_GLYPHS.hero;
+        const [lr, lg, lb] = this.litRgb;
+        ctx.save();
+        ctx.font = '600 10px "IBM Plex Mono", monospace';
+        ctx.fillStyle = `rgba(${lr}, ${lg}, ${lb}, ${(0.42 * activeGlow).toFixed(3)})`;
+        ctx.fillText(glyphs[0], this.smoothX + 34, this.smoothY - 26);
+        ctx.fillStyle = `rgba(${lr}, ${lg}, ${lb}, ${(0.28 * activeGlow).toFixed(3)})`;
+        ctx.fillText(glyphs[1], this.smoothX - 96, this.smoothY + 54);
+        ctx.restore();
+      }
+
       // Localized crisp ember ring pulse on click
       for (const r of this.ripples) {
         const p = r.age / r.maxAge;
         const rr = 10 + p * 92;
         const alpha = (1 - p) * (1 - p) * 0.24;
-        ctx.strokeStyle = `rgba(196, 154, 98, ${alpha.toFixed(3)})`;
+        const [lr, lg, lb] = this.litRgb;
+        ctx.strokeStyle = `rgba(${lr}, ${lg}, ${lb}, ${alpha.toFixed(3)})`;
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(r.x, r.y, rr, 0, Math.PI * 2);
@@ -465,6 +491,13 @@ export class ObsidianSpatialField {
     }
 
     return needsMore;
+  }
+
+  public setThemePalette(litRgb: [number, number, number], lineRgb: [number, number, number]): void {
+    this.litRgb = litRgb;
+    this.lineRgb = lineRgb;
+    this.cache.clear();
+    this.drawFrame(0);
   }
 
   /** Draws cached geometric background pattern for a single theme in either inactive or lit ink. */
@@ -476,9 +509,11 @@ export class ObsidianSpatialField {
     mobile: boolean,
     lit: boolean
   ): void {
-    const main = lit ? LIT_LINE : INACTIVE_LINE;
-    const sub = lit ? LIT_SUB : INACTIVE_SUB;
-    const accent = lit ? LIT_ACCENT : INACTIVE_ACCENT;
+    const [lr, lg, lb] = this.litRgb;
+    const [dr, dg, db] = this.lineRgb;
+    const main = lit ? `rgba(${dr}, ${dg}, ${db}, 0.84)` : INACTIVE_LINE;
+    const sub = lit ? `rgba(${dr}, ${dg}, ${db}, 0.44)` : INACTIVE_SUB;
+    const accent = lit ? `rgba(${lr}, ${lg}, ${lb}, 0.96)` : INACTIVE_ACCENT;
 
     ctx.lineCap = 'square';
     ctx.lineJoin = 'miter';

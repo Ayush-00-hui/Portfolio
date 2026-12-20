@@ -81,6 +81,7 @@ export interface NexusEngineCallbacks {
   onTransmissionAction?: (action: TerminalPhysicalAction) => void;
   onTransmissionHover?: (hover: TerminalHoverInfo | null) => void;
   onSceneHydrated?: (stage: StageId) => void;
+  onDeskThemePrompt?: (prompt: string) => string | null;
 }
 
 /**
@@ -180,6 +181,7 @@ export class NexusEngine {
       onPromptExternalLink: callbacks.onDeskPromptGithub,
       onOpenResume: callbacks.onOpenResume,
       onJumpToSection: callbacks.onJumpToSection,
+      onThemePrompt: callbacks.onDeskThemePrompt,
       onReadDiagnostics: () => {
         const d = this.sharedRenderer.getDiagnostics();
         return [
@@ -946,6 +948,9 @@ export class NexusEngine {
     this.buildersDesk.triggerGoldConfetti();
     this.buildersDesk.setGoldMode(true);
   }
+  public toggleDeskZeroG(force?: boolean): boolean {
+    return this.buildersDesk.toggleZeroG(force);
+  }
   public subscribeDeskInspect(cb: (spec: InspectObjectSpec | null) => void): () => void {
     return this.buildersDesk.subscribeInspect(cb);
   }
@@ -981,6 +986,13 @@ export class NexusEngine {
     }
     void this.ensureTerritory().then((s) => s.extrudeLoopPolygon(coords));
     return 0;
+  }
+  public scrubTerritoryStory(p: number): ReturnType<TerritoryRunnerScene['scrubStory']> | null {
+    if (this.territoryScene) {
+      return this.territoryScene.scrubStory(p);
+    }
+    void this.ensureTerritory().then((s) => s.scrubStory(p));
+    return null;
   }
   public setPhoneScreen(m: 'map' | 'live' | 'home'): void {
     void this.ensureTerritory().then((s) => s.setPhoneScreen(m));
@@ -1076,6 +1088,9 @@ export class NexusEngine {
   }
   public setRobotSensorSchematics(enabled: boolean): void {
     void this.ensureRobot().then((s) => s.setSensorSchematics(enabled));
+  }
+  public setRobotMicLevel(energy: number): void {
+    this.robotScene?.setMicLevel(energy);
   }
 
   public dispose(): void {

@@ -290,9 +290,11 @@
           <p class="compact-body">
             I'm Ayush, an AI/ML engineering student who enjoys building intelligent systems and turning ideas into working software. Currently pursuing B.Tech in Computer Science (AI &amp; ML) at PIET, graduating in 2028.
           </p>
+          <p class="who-attention-pill" id="who-attention-pill" hidden aria-live="polite"></p>
           <div class="compact-meta">
             <span>Delhi, India / AI &amp; ML / Class of 2028</span>
             <div class="compact-meta-actions">
+              <button type="button" class="text-btn" id="open-arch-sim-btn">Architecture Chaos Sim →</button>
               <button type="button" class="text-btn" id="open-schema-lab-btn">LLM Schema Guard Lab →</button>
               <button type="button" class="text-btn" id="open-neural-lab-btn">2D Neural Playground →</button>
               <button type="button" class="text-btn" id="who-resume-btn">View Résumé →</button>
@@ -441,12 +443,23 @@
                     </div>
                   </div>
 
+                  <div class="slider-inline terr-dvr-bar">
+                    <label for="terr-dvr-slider">DVR Replay <span id="terr-dvr-pct">0%</span></label>
+                    <input id="terr-dvr-slider" type="range" min="0" max="1" step="0.01" value="0" aria-label="Scrub GPS trajectory replay progression" />
+                  </div>
+
                   <div class="draw-drawer" id="terr-draw-box" hidden>
                     <div class="draw-top">
-                      <span>Click 3+ points to draw a custom loop</span>
-                      <button type="button" class="pill-btn" id="terr-draw-clear">Clear</button>
+                      <span>Click 3+ points or drop .geojson / .gpx</span>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <label class="pill-btn geo-upload-lbl" for="terr-geo-file">Load File</label>
+                        <input type="file" id="terr-geo-file" accept=".geojson,.json,.gpx" hidden />
+                        <button type="button" class="pill-btn" id="terr-geo-preset-btn">India Gate .geojson</button>
+                        <button type="button" class="pill-btn" id="terr-draw-clear">Clear</button>
+                      </div>
                     </div>
                     <canvas id="terr-draw-canvas" width="360" height="140"></canvas>
+                    <div class="geo-parse-status" id="terr-geo-status" aria-live="polite"></div>
                   </div>
 
                   <div class="draw-drawer" id="terr-repair-box" hidden>
@@ -541,9 +554,13 @@
 
                   <div class="draw-drawer" id="ulpin-custom-box" hidden>
                     <div class="draw-top">
-                      <span>Click 3+ parcel corners to extrude volumetric floors</span>
-                      <div style="display:flex;gap:6px;">
+                      <span>Click parcel corners, drop .geojson, or export SVG</span>
+                      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <label class="pill-btn geo-upload-lbl" for="ulpin-geo-file">Load .geojson</label>
+                        <input type="file" id="ulpin-geo-file" accept=".geojson,.json" hidden />
+                        <button type="button" class="pill-btn" id="ulpin-geo-preset-btn">CyberHub .geojson</button>
                         <button type="button" class="pill-btn" id="ulpin-custom-apply-btn">Extrude Twin</button>
+                        <button type="button" class="pill-btn" id="ulpin-export-svg-btn">Export CAD SVG</button>
                         <button type="button" class="pill-btn" id="ulpin-custom-reset-btn">Default GLB</button>
                       </div>
                     </div>
@@ -552,6 +569,7 @@
                       <input id="ulpin-custom-floors" type="range" min="2" max="6" step="1" value="4" />
                     </div>
                     <canvas id="ulpin-custom-canvas" width="360" height="126"></canvas>
+                    <div class="geo-parse-status" id="ulpin-geo-status" aria-live="polite"></div>
                   </div>
 
                   <div class="chapter-links">
@@ -599,6 +617,7 @@
                     <button type="button" class="btn-solid sm" id="robot-poke-btn">Poke Me</button>
                     <button type="button" class="pill-btn" id="robot-track-btn" aria-pressed="false" title="Lock 2-DOF optical gaze onto floating calibration target">Track Target</button>
                     <button type="button" class="pill-btn" id="robot-sensor-btn" aria-pressed="false" title="Toggle ultrasonic and camera FOV schematic cone">Sensor FOV</button>
+                    <button type="button" class="pill-btn" id="robot-mic-btn" aria-pressed="false" title="Opt-in local Web Audio microphone EQ & bounce">Mic React</button>
                   </div>
 
                   <div id="robot-knob-mount" class="emotion-knob-mount"></div>
@@ -710,6 +729,13 @@
                 aria-pressed="false"
                 title="Toggle procedural late-night rain ambience"
               >Rain Ambience: Off</button>
+              <button
+                type="button"
+                class="pill-btn"
+                id="after-hours-mic-btn"
+                aria-pressed="false"
+                title="Sync cats to live microphone / ambient audio rhythm"
+              >Mic React: Off</button>
               <a
                 id="open-yt-music-link"
                 class="ext-link lounge-yt-link"
@@ -1235,10 +1261,19 @@
               </ul>
               <div class="cheatsheet-actions">
                 <button type="button" class="pill-btn" id="cs-synth-btn">Toggle Keyboard Synth</button>
+                <button type="button" class="pill-btn" id="cs-zerog-btn">Hero Zero-G Field</button>
                 <button type="button" class="pill-btn" id="cs-perf-btn">WebGL2 Profiler</button>
                 <button type="button" class="pill-btn" id="cs-xray-btn">Engine X-Ray</button>
+                <button type="button" class="pill-btn" id="cs-showcase-btn">Showcase Orbit</button>
                 <button type="button" class="pill-btn" id="cs-photo-btn">Photo Mode</button>
                 <button type="button" class="pill-btn" id="cs-pass-btn">Download Studio Pass</button>
+              </div>
+              <div class="cheatsheet-themes" role="group" aria-label="Prompt-to-Theme Studio Presets">
+                <span class="who-constellation-label" style="margin-right:6px;">THEME //</span>
+                <button type="button" class="pill-btn is-active" data-studio-theme="obsidian">Obsidian</button>
+                <button type="button" class="pill-btn" data-studio-theme="blueprint">Blueprint</button>
+                <button type="button" class="pill-btn" data-studio-theme="phosphor">Phosphor</button>
+                <button type="button" class="pill-btn" data-studio-theme="dojo">Dojo Violet</button>
               </div>
             </div>
           </div>

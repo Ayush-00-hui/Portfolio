@@ -38,6 +38,13 @@ import {
 import { EngineXRayOverlay } from './features/EngineXRayOverlay';
 import { downloadStudioPassPng } from './features/StudioPassGenerator';
 import {
+  StudioThemeEngine,
+  type StudioThemeId,
+} from './features/StudioThemeEngine';
+import { initAttentionBio } from './features/AttentionBio';
+import { ShowcaseOrbitController } from './features/ShowcaseOrbit';
+import { MicReactiveController } from './audio/MicReactive';
+import {
   NexusEngine,
   type GraphicsQuality,
   type RobotTelemetryInfo,
@@ -67,10 +74,21 @@ function init(): void {
   const robotBubble = document.getElementById('robot-bubble');
   const plainBtn = document.getElementById('plain-view-btn');
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const cleanupAttentionBio = initAttentionBio();
   const cursorParticles = new CursorParticles();
   const fieldCanvas = document.getElementById('obsidian-field-canvas') as HTMLCanvasElement | null;
   const obsidianField = fieldCanvas ? new ObsidianSpatialField(fieldCanvas) : null;
   const robotWarning = new RobotWarningOverlay(reducedMotion);
+  const micReactive = new MicReactiveController();
+
+  const applyThemeId = (id: StudioThemeId) => {
+    const preset = StudioThemeEngine.setTheme(id);
+    obsidianField?.setThemePalette(preset.accentRgb, preset.lineRgb);
+    document.querySelectorAll<HTMLButtonElement>('[data-studio-theme]').forEach((b) => {
+      b.classList.toggle('is-active', b.getAttribute('data-studio-theme') === id);
+    });
+    return preset;
+  };
 
   let emotionKnob: EmotionKnob | null = null;
   let engine: NexusEngine | null = null;
@@ -162,6 +180,15 @@ function init(): void {
         },
         onSceneHydrated: () => {
           exhibitionRef?.syncLazySceneHydration();
+        },
+        onDeskThemePrompt: (rawPrompt: string) => {
+          const preset = StudioThemeEngine.applyPrompt(rawPrompt);
+          if (!preset) return null;
+          obsidianField?.setThemePalette(preset.accentRgb, preset.lineRgb);
+          document.querySelectorAll<HTMLButtonElement>('[data-studio-theme]').forEach((b) => {
+            b.classList.toggle('is-active', b.getAttribute('data-studio-theme') === preset.id);
+          });
+          return preset.label;
         },
       });
     } catch {
@@ -974,6 +1001,32 @@ function init(): void {
     });
   }, 1200);
 
+  const showcaseOrbit = new ShowcaseOrbitController({
+    navigateTo: (id) => nav?.scrollToSection(id, 'smooth'),
+    onStateChange: (active) => {
+      document.getElementById('cs-showcase-btn')?.classList.toggle('is-active', active);
+    },
+  });
+
+  document.getElementById('cs-zerog-btn')?.addEventListener('click', () => {
+    const on = engine?.toggleDeskZeroG() ?? false;
+    document.getElementById('cs-zerog-btn')?.classList.toggle('is-active', on);
+    setCheatsheetOpen(false);
+  });
+  document.getElementById('cs-showcase-btn')?.addEventListener('click', () => {
+    setCheatsheetOpen(false);
+    showcaseOrbit.toggle();
+  });
+  document.querySelectorAll<HTMLButtonElement>('[data-studio-theme]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-studio-theme') as StudioThemeId | null;
+      if (id) {
+        applyThemeId(id);
+        StudioAudio.playDetentClick();
+      }
+    });
+  });
+
   document.getElementById('cs-xray-btn')?.addEventListener('click', () => {
     engineXRay.toggle();
     setCheatsheetOpen(false);
@@ -1249,7 +1302,27 @@ function init(): void {
     StudioAudio.playToggleClick();
   });
 
+  const terrDvrSlider = document.getElementById('terr-dvr-slider') as HTMLInputElement | null;
+  const terrDvrPct = document.getElementById('terr-dvr-pct');
+  terrDvrSlider?.addEventListener('input', () => {
+    const p = Number(terrDvrSlider.value);
+    if (terrDvrPct) terrDvrPct.textContent = `${Math.round(p * 100)}%`;
+    const snap = engine?.scrubTerritoryStory(p);
+    if (snap) {
+      drawTerritoryRadar(snap.routeTrail, snap.runnerWorldPos, Boolean(snap.previewPolygon));
+      if (terrLabelEl) {
+        terrLabelEl.textContent = snap.previewPolygon ? 'DVR // LOOP CLOSED' : 'DVR // TRAJECTORY SCRUB';
+      }
+      if (terrAreaEl) {
+        const speedMps = (snap.runnerSpeedWorld * 35.0).toFixed(1);
+        terrAreaEl.textContent = `${Math.round(snap.loopProgress * 100)}% · ${speedMps} m/s`;
+      }
+    }
+  });
+
   document.getElementById('terr-reset-btn')?.addEventListener('click', () => {
+    if (terrDvrSlider) terrDvrSlider.value = '0';
+    if (terrDvrPct) terrDvrPct.textContent = '0%';
     spoofActive = false;
     if (terrSpoofBtn) {
       terrSpoofBtn.classList.remove('active', 'is-spoof-on');
@@ -1410,6 +1483,36 @@ function init(): void {
   const catCanvas = document.getElementById('cat-vibe-canvas') as HTMLCanvasElement | null;
   const catVibe = catCanvas ? new CatVibeCanvas(catCanvas) : null;
   catVibe?.setOnTurntableScratch(() => StudioAudio.playVinylScratch());
+
+  const robotMicBtn = document.getElementById('robot-mic-btn');
+  const afterHoursMicBtn = document.getElementById('after-hours-mic-btn');
+  const syncMicButtons = (active: boolean, sim: boolean) => {
+    if (robotMicBtn) {
+      robotMicBtn.classList.toggle('is-active', active);
+      robotMicBtn.setAttribute('aria-pressed', String(active));
+      robotMicBtn.textContent = active ? (sim ? 'Mic: Pulse' : 'Mic: Live') : 'Mic React';
+    }
+    if (afterHoursMicBtn) {
+      afterHoursMicBtn.classList.toggle('is-active', active);
+      afterHoursMicBtn.setAttribute('aria-pressed', String(active));
+      afterHoursMicBtn.textContent = active
+        ? sim
+          ? 'Mic React: Pulse'
+          : 'Mic React: Live'
+        : 'Mic React: Off';
+    }
+  };
+  micReactive.subscribe((energy, active) => {
+    engine?.setRobotMicLevel(active ? energy : 0);
+    catVibe?.setExternalBeatEnergy(active ? energy : 0);
+  });
+  const handleToggleMic = async () => {
+    const res = await micReactive.toggle();
+    syncMicButtons(res.active, res.simulated);
+    StudioAudio.playToggleClick();
+  };
+  robotMicBtn?.addEventListener('click', () => void handleToggleMic());
+  afterHoursMicBtn?.addEventListener('click', () => void handleToggleMic());
 
   const afterHoursRainBtn = document.getElementById('after-hours-rain-btn');
   afterHoursRainBtn?.addEventListener('click', () => {
@@ -1762,6 +1865,17 @@ function init(): void {
     }
   };
 
+  const openArchitectureSim = async () => {
+    DiscoveryTracker.unlock('territory-explorer');
+    openModal('SYSTEM ARCHITECTURE · CHAOS FAULT SIMULATOR', '<p style="color:var(--ink-muted)">Loading distributed service graph...</p>');
+    const mod = await import('./features/ArchitectureSimulator');
+    if (titleEl) titleEl.textContent = 'SYSTEM ARCHITECTURE · CHAOS FAULT SIMULATOR';
+    if (bodyEl) {
+      bodyEl.innerHTML = mod.buildArchitectureSimHtml();
+      activeModalCleanup = mod.mountArchitectureSimulator(bodyEl);
+    }
+  };
+
   const openCommandPalette = async (triggerEl?: HTMLElement | null) => {
     if (!paletteInstance) {
       const { CommandPalette } = await import('./ui/CommandPalette');
@@ -1787,8 +1901,14 @@ function init(): void {
         openSchemaGuardLab: () => {
           void openSchemaGuardLab();
         },
+        openArchitectureSim: () => {
+          void openArchitectureSim();
+        },
         startDirectorTour: () => {
           director.start();
+        },
+        toggleShowcaseOrbit: () => {
+          showcaseOrbit.toggle();
         },
         enterPhotoMode: () => {
           setPhotoMode(true);
@@ -1804,6 +1924,14 @@ function init(): void {
         toggleEngineXRay: () => {
           engineXRay.toggle();
           StudioAudio.playToggleClick();
+        },
+        toggleHeroZeroG: () => {
+          nav?.scrollToSection('hero', 'smooth');
+          engine?.toggleDeskZeroG();
+        },
+        setTheme: (id) => {
+          applyThemeId(id);
+          StudioAudio.playDetentClick();
         },
         downloadStudioPass: () => {
           triggerDownloadStudioPass();
@@ -1869,6 +1997,9 @@ function init(): void {
   document.getElementById('open-schema-lab-btn')?.addEventListener('click', () => {
     void openSchemaGuardLab();
   });
+  document.getElementById('open-arch-sim-btn')?.addEventListener('click', () => {
+    void openArchitectureSim();
+  });
 
   document.addEventListener('click', (e) => {
     const labBtn = (e.target as HTMLElement).closest('#open-anticheat-lab-btn');
@@ -1923,6 +2054,9 @@ function init(): void {
     if (perfInterval !== null) window.clearInterval(perfInterval);
     window.clearInterval(deskTelemetryInterval);
     engineXRay.dispose();
+    showcaseOrbit.dispose();
+    micReactive.stop();
+    cleanupAttentionBio();
     contactTransmission?.dispose();
     contactBg?.dispose();
     if (certViewerLoaded) {

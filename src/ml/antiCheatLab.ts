@@ -1,4 +1,5 @@
 import modelData from './anticheatModel.json';
+import { buildTreePathSvg, evaluateWithTree0Trace } from './treeInspector';
 
 interface LgbmLeafNode {
   leaf_value: number;
@@ -169,6 +170,17 @@ export function buildAntiCheatLabHtml(): string {
           Rule Baseline (speed &gt; 8.5 m/s or jump &gt; 32 m): F1 <strong>${rule.f1}</strong> · FPR <strong>${rule.fpr}</strong> (FP=${rule.confusionMatrix.fp})
         </p>
       </div>
+      <div class="ml-tree-inspector">
+        <h5 class="ml-subhead">Interactive LightGBM Tree #0 Decision Path Explorer</h5>
+        <div class="ml-tree-sliders">
+          <label>maxSpeedMps <span id="ti-val-1">3.6</span><input type="range" id="ti-slider-1" min="0.5" max="45" step="0.5" value="3.6"></label>
+          <label>meanHeadingChangeRad <span id="ti-val-4">1.4</span><input type="range" id="ti-slider-4" min="0.05" max="3.1" step="0.05" value="1.4"></label>
+          <label>curvatureRatio <span id="ti-val-5">2.1</span><input type="range" id="ti-slider-5" min="1.0" max="6.0" step="0.05" value="2.1"></label>
+          <label>maxStepJumpM <span id="ti-val-7">8.0</span><input type="range" id="ti-slider-7" min="1" max="120" step="1" value="8"></label>
+        </div>
+        <div id="ti-tree-verdict" class="ml-tree-verdict"></div>
+        <div id="ti-tree-svg-wrap"></div>
+      </div>
     </div>
   `;
 }
@@ -206,7 +218,50 @@ export function mountAntiCheatLab(root: HTMLElement): void {
         )
         .join('');
     }
+    syncSlidersFromFeatures(res.features);
   };
+
+  const s1 = root.querySelector<HTMLInputElement>('#ti-slider-1');
+  const s4 = root.querySelector<HTMLInputElement>('#ti-slider-4');
+  const s5 = root.querySelector<HTMLInputElement>('#ti-slider-5');
+  const s7 = root.querySelector<HTMLInputElement>('#ti-slider-7');
+  const treeSvgWrap = root.querySelector('#ti-tree-svg-wrap');
+  const treeVerdictEl = root.querySelector('#ti-tree-verdict');
+  let activeFeatures = [3.1, 3.6, 0.5, 0.2, 1.4, 2.1, 1.0, 8.0];
+
+  const renderTreeInspector = () => {
+    if (s1) activeFeatures[1] = Number(s1.value);
+    if (s4) activeFeatures[4] = Number(s4.value);
+    if (s5) activeFeatures[5] = Number(s5.value);
+    if (s7) activeFeatures[7] = Number(s7.value);
+
+    const v1 = root.querySelector('#ti-val-1');
+    const v4 = root.querySelector('#ti-val-4');
+    const v5 = root.querySelector('#ti-val-5');
+    const v7 = root.querySelector('#ti-val-7');
+    if (v1 && s1) v1.textContent = s1.value;
+    if (v4 && s4) v4.textContent = s4.value;
+    if (v5 && s5) v5.textContent = s5.value;
+    if (v7 && s7) v7.textContent = s7.value;
+
+    const insp = evaluateWithTree0Trace(activeFeatures);
+    if (treeSvgWrap) treeSvgWrap.innerHTML = buildTreePathSvg(insp);
+    if (treeVerdictEl) {
+      const pct = (insp.prob * 100).toFixed(1);
+      treeVerdictEl.innerHTML = `${insp.treeCount}-Tree Ensemble Score: <strong style="color:${insp.prob >= 0.5 ? '#f87171' : '#4ade80'}">${pct}% Anomaly</strong> (margin ${insp.totalMargin.toFixed(2)})`;
+    }
+  };
+
+  function syncSlidersFromFeatures(f: number[]) {
+    activeFeatures = [...f];
+    if (s1) s1.value = String(Math.min(45, Math.max(0.5, Number(f[1].toFixed(1)))));
+    if (s4) s4.value = String(Math.min(3.1, Math.max(0.05, Number(f[4].toFixed(2)))));
+    if (s5) s5.value = String(Math.min(6.0, Math.max(1.0, Number(f[5].toFixed(2)))));
+    if (s7) s7.value = String(Math.min(120, Math.max(1, Number(f[7].toFixed(0)))));
+    renderTreeInspector();
+  }
+
+  [s1, s4, s5, s7].forEach((sl) => sl?.addEventListener('input', renderTreeInspector));
 
   btns.forEach((b) => {
     b.addEventListener('click', () => {

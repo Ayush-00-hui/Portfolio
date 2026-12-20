@@ -109,6 +109,7 @@ export interface BuildersDeskOptions {
   onOpenResume?: () => void;
   onJumpToSection?: (sectionId: string) => void;
   onReadDiagnostics?: () => string[];
+  onThemePrompt?: (prompt: string) => string | null;
 }
 
 interface ProjectSlide {
@@ -244,6 +245,15 @@ export class BuildersDeskScene implements SectionViewportScene {
   private gameModeBlend = 0;
   private gameSwitchBlend = 0;
   private keyWaveTimer = 0;
+  private isZeroG = false;
+  private zeroGBlend = 0;
+  private readonly zeroGProps: Array<{
+    mesh: THREE.Object3D;
+    baseY: number;
+    baseRotX: number;
+    baseRotZ: number;
+    phase: number;
+  }> = [];
 
   // Reusable Object Inspection Camera State
   private inspectedTarget: DeskInspectTarget | null = null;
@@ -347,6 +357,7 @@ export class BuildersDeskScene implements SectionViewportScene {
   private readonly onOpenResume?: () => void;
   private readonly onJumpToSection?: (sectionId: string) => void;
   private readonly onReadDiagnostics?: () => string[];
+  private readonly onThemePrompt?: (prompt: string) => string | null;
 
   constructor(options: BuildersDeskOptions = {}) {
     this.reducedMotion =
@@ -358,6 +369,7 @@ export class BuildersDeskScene implements SectionViewportScene {
     this.onOpenResume = options.onOpenResume;
     this.onJumpToSection = options.onJumpToSection;
     this.onReadDiagnostics = options.onReadDiagnostics;
+    this.onThemePrompt = options.onThemePrompt;
 
     this.slides = SLIDES.map((s) => ({ ...s, imageEl: null, imageLoaded: false }));
     this.preloadSlideScreenshots();
@@ -545,9 +557,9 @@ export class BuildersDeskScene implements SectionViewportScene {
         return {
           outputLines: pushOut(
             [
-              'Commands: help | whoami | projects | skills | resume',
+              'Commands: help | whoami | projects | skills | resume | stats',
               '          experience | credentials | contact | inspect <item>',
-              '          lamp | synth | gold | stats | discoveries | clear | exit',
+              '          lamp | synth | quake | theme <obsidian|blueprint|phosphor|dojo> | clear | exit',
             ],
             'bronze'
           ),
@@ -678,6 +690,36 @@ export class BuildersDeskScene implements SectionViewportScene {
         return {
           outputLines: pushOut([`Arcade Bot Mode ${this.isGameMode ? 'ENGAGED' : 'DISENGAGED'}.`], 'bronze'),
         };
+      case 'quake':
+      case 'zerog': {
+        const on = this.toggleZeroG();
+        DiscoveryTracker.unlock('midnight-engineer');
+        return {
+          outputLines: pushOut(
+            [
+              on
+                ? 'ZERO-G FIELD ENGAGED · Desk props drifting inside bounded spring envelope.'
+                : 'GRAVITY RESTORED · Desk props settled cleanly back to rest datum.',
+            ],
+            on ? 'bronze' : 'muted'
+          ),
+        };
+      }
+      case 'theme': {
+        const arg = rawInput.trim().slice(cmd.length).trim();
+        const applied = this.onThemePrompt?.(arg);
+        if (!applied) {
+          return {
+            outputLines: pushOut(
+              ['Usage: theme obsidian | blueprint | phosphor | dojo'],
+              'muted'
+            ),
+          };
+        }
+        return {
+          outputLines: pushOut([`STUDIO THEME SWITCHED -> ${applied.toUpperCase()}`], 'bronze'),
+        };
+      }
       case 'ping':
         return {
           outputLines: pushOut(['PONG · MIDNIGHT STUDIO KERNEL READY (READ-ONLY SHELL).'], 'bronze'),
@@ -1123,6 +1165,13 @@ export class BuildersDeskScene implements SectionViewportScene {
         }
         if (n.startsWith('mouse')) {
           this.mouseHitMeshes.push(obj);
+          this.zeroGProps.push({
+            mesh: obj,
+            baseY: obj.position.y,
+            baseRotX: obj.rotation.x,
+            baseRotZ: obj.rotation.z,
+            phase: 0.7,
+          });
         }
         if (n.startsWith('gameswitch')) {
           this.gameSwitchHitMeshes.push(obj);
@@ -1135,6 +1184,15 @@ export class BuildersDeskScene implements SectionViewportScene {
         }
         if (n.includes('notebook') || n.includes('pen') || n.includes('architectscale')) {
           this.notebookHitMeshes.push(obj);
+          if (obj instanceof THREE.Mesh) {
+            this.zeroGProps.push({
+              mesh: obj,
+              baseY: obj.position.y,
+              baseRotX: obj.rotation.x,
+              baseRotZ: obj.rotation.z,
+              phase: 1.9,
+            });
+          }
         }
         if (n.includes('workstationpc')) {
           this.pcHitMeshes.push(obj);
@@ -1150,6 +1208,15 @@ export class BuildersDeskScene implements SectionViewportScene {
         }
         if (n.startsWith('coffee')) {
           this.coffeeHitMeshes.push(obj);
+          if (obj instanceof THREE.Mesh) {
+            this.zeroGProps.push({
+              mesh: obj,
+              baseY: obj.position.y,
+              baseRotX: obj.rotation.x,
+              baseRotZ: obj.rotation.z,
+              phase: 3.1,
+            });
+          }
         }
         if (n.startsWith('keytype_') && obj instanceof THREE.Mesh) {
           const idxMatch = n.match(/keytype_(\d+)/);
@@ -2907,6 +2974,31 @@ export class BuildersDeskScene implements SectionViewportScene {
       this.miniCreeperHead.rotation.y = -0.1 + this.springPos.x * 0.18 + this.creeperHoverBlend * 0.18;
     }
 
+    // Zero-G / Desk Quake bounded spring float physics
+    const targetZG = !reducedMotion && this.isZeroG ? 1 : 0;
+    this.zeroGBlend += (targetZG - this.zeroGBlend) * Math.min(1, dt * 6);
+    if (this.zeroGBlend > 0.002 && this.zeroGProps.length > 0) {
+      for (const zp of this.zeroGProps) {
+        const wave = Math.sin(this.localElapsed * 2.1 + zp.phase);
+        const tilt = Math.cos(this.localElapsed * 1.7 + zp.phase);
+        zp.mesh.position.y = zp.baseY + (0.22 + wave * 0.11) * this.zeroGBlend;
+        zp.mesh.rotation.x = zp.baseRotX + tilt * 0.16 * this.zeroGBlend;
+        zp.mesh.rotation.z = zp.baseRotZ + wave * 0.18 * this.zeroGBlend;
+      }
+      if (this.miniCreeperRoot.children.length > 0) {
+        this.miniCreeperRoot.position.y = (0.28 + Math.sin(this.localElapsed * 2.4) * 0.12) * this.zeroGBlend;
+      }
+    } else if (this.zeroGProps.length > 0) {
+      for (const zp of this.zeroGProps) {
+        zp.mesh.position.y = zp.baseY;
+        zp.mesh.rotation.x = zp.baseRotX;
+        zp.mesh.rotation.z = zp.baseRotZ;
+      }
+      if (this.miniCreeperRoot.children.length > 0 && Math.abs(this.miniCreeperRoot.position.y) > 0.001) {
+        this.miniCreeperRoot.position.y = 0;
+      }
+    }
+
     // Headphones smooth aerial animation: fly from desk stand onto Robot's head during Game Mode!
     if (this.headphoneGroup && this.hpRestCaptured) {
       if (gEase <= 0.002) {
@@ -2967,6 +3059,20 @@ export class BuildersDeskScene implements SectionViewportScene {
     } else if (this.miniBurstMesh.count !== 0) {
       this.miniBurstMesh.count = 0;
     }
+  }
+
+  public toggleZeroG(force?: boolean): boolean {
+    this.isZeroG = force !== undefined ? force : !this.isZeroG;
+    if (this.isZeroG) {
+      StudioAudio.playVoxelPop();
+    } else {
+      StudioAudio.playToggleClick();
+    }
+    return this.isZeroG;
+  }
+
+  public isZeroGActive(): boolean {
+    return this.isZeroG;
   }
 
   public dispose(): void {

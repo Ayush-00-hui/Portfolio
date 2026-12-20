@@ -1479,3 +1479,182 @@ body.photo-mode .studio-vernier-rail {
   font-size: 11px;
   color: var(--ink-muted);
 }
+
+/* Attention-Weight Bio Tokens (#who-i-am) */
+.attn-token {
+  appearance: none;
+  border: 1px solid rgba(180, 154, 118, 0.25);
+  background: var(--accent-bronze-tint);
+  color: var(--ink-paper);
+  font: inherit;
+  padding: 0 5px;
+  border-radius: 3px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.attn-token:hover,
+.attn-token:focus-visible {
+  border-color: var(--accent-bronze);
+  background: rgba(180, 154, 118, 0.22);
+}
+.attn-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68em;
+  color: var(--accent-bronze);
+}
+.who-attention-pill {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--accent-bronze);
+  margin: 8px 0 12px;
+  padding: 7px 11px;
+  border-left: 2px solid var(--accent-bronze);
+  background: rgba(16, 18, 22, 0.85);
+}
+
+/* LightGBM Tree Inspector inside Anti-Cheat Lab */
+.ml-tree-inspector {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+.ml-tree-sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.ml-tree-sliders label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--ink-muted);
+}
+.ml-tree-verdict {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  margin-bottom: 10px;
+  color: var(--ink-paper);
+}
+.tree-path-svg {
+  width: 100%;
+  max-height: 240px;
+  background: #08090b;
+  border: 1px solid var(--border-subtle);
+}
+
+/* System Architecture Chaos Simulator Modal */
+.arch-sim-sub {
+  color: var(--ink-muted);
+  font-size: 13px;
+  margin: 10px 0 14px;
+}
+.arch-sim-pipeline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.arch-node-btn {
+  flex: 1 1 135px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  text-align: left;
+  background: rgba(14, 16, 20, 0.9);
+  border: 1px solid var(--border-subtle);
+  color: var(--ink-paper);
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+.arch-node-btn.is-pulse {
+  border-color: var(--mineral-green);
+}
+.arch-node-btn.is-fault {
+  border-color: #ef4444;
+  background: rgba(220, 38, 38, 0.14);
+}
+.arch-node-role,
+.arch-node-ms {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-muted);
+}
+.arch-arrow {
+  font-family: var(--font-mono);
+  color: var(--accent-bronze);
+}
+.arch-sim-telemetry {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.arch-tel-card {
+  padding: 10px;
+  border: 1px solid var(--border-subtle);
+  background: #08090b;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.arch-tel-card span {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+.arch-sim-log {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  padding: 10px 12px;
+  border-left: 2px solid var(--accent-bronze);
+  background: rgba(16, 18, 22, 0.9);
+  color: var(--ink-paper);
+}
+
+/* GeoJSON Upload & DVR Bar */
+.terr-dvr-bar {
+  margin-top: 2px;
+}
+.geo-upload-lbl {
+  cursor: pointer;
+}
+.geo-parse-status {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--mineral-green);
+  margin-top: 6px;
+}
+.cheatsheet-themes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Smooth CSS variable transitions during Prompt-to-Theme swaps */
+body,
+.top-bar,
+.work-chapter,
+.timeline-card,
+.skill-col,
+.cred-card,
+.modal-dialog {
+  transition: background-color 0.35s ease, border-color 0.35s ease, color 0.25s ease;
+}
+
+/* Ambient Showcase Orbit Mode */
+body.showcase-orbit-active .studio-vernier-rail,
+body.showcase-orbit-active .studio-perf-hud {
+  opacity: 0.25;
+}

@@ -18,11 +18,15 @@ export interface CommandPaletteCallbacks {
   openAntiCheatLab: () => void;
   openNeuralPlayground: () => void;
   openSchemaGuardLab: () => void;
+  openArchitectureSim: () => void;
   startDirectorTour: () => void;
+  toggleShowcaseOrbit: () => void;
   enterPhotoMode: () => void;
   openTerminal: () => void;
   togglePerfHud: () => void;
   toggleEngineXRay: () => void;
+  toggleHeroZeroG: () => void;
+  setTheme: (id: 'obsidian' | 'blueprint' | 'phosphor' | 'dojo') => void;
   downloadStudioPass: () => void;
   toggleSynthMode: () => void;
   copyShareViewLink: () => void;
@@ -201,6 +205,62 @@ export class CommandPalette {
         subtitle: 'Test CampaignBriefV2 strict JSON contract repair & FastAPI dispatch trace',
         keywords: 'llm agent schema guard pydantic json repair fastapi prompt validation',
         run: () => cb.openSchemaGuardLab(),
+      },
+      {
+        id: 'arch-chaos-sim',
+        category: 'Systems',
+        title: 'System Architecture Chaos Fault Simulator',
+        subtitle: 'Inject node failures & watch circuit breakers across Territory, ULPIN & LLM Agent',
+        keywords: 'architecture chaos system design simulator postgis go fastapi fault tolerance',
+        run: () => cb.openArchitectureSim(),
+      },
+      {
+        id: 'act-zerog',
+        category: 'Desk Physics',
+        title: "Toggle Hero Builder's Desk Zero-G Field",
+        subtitle: 'Float mouse, coffee mug, notebook & Creeper gently in bounded 3D space',
+        keywords: 'zerog quake physics float desk hero props',
+        run: () => cb.toggleHeroZeroG(),
+      },
+      {
+        id: 'act-showcase',
+        category: 'Experience',
+        title: 'Start Ambient Showcase Orbit (Screensaver)',
+        subtitle: 'Autopilot glide across all 3D exhibitions until pointer or key input',
+        keywords: 'showcase screensaver orbit autopilot demo mode',
+        run: () => cb.toggleShowcaseOrbit(),
+      },
+      {
+        id: 'theme-obsidian',
+        category: 'Theme',
+        title: 'Prompt Theme · Obsidian Bronze (Default)',
+        subtitle: 'Warm antique bronze accents on deep #08090B obsidian surfaces',
+        keywords: 'theme obsidian default bronze dark luxury',
+        run: () => cb.setTheme('obsidian'),
+      },
+      {
+        id: 'theme-blueprint',
+        category: 'Theme',
+        title: 'Prompt Theme · Blueprint CAD Cyan',
+        subtitle: 'Morph CSS tokens and spatial torch glyphs into technical cyan',
+        keywords: 'theme blueprint cad cyan architectural blue',
+        run: () => cb.setTheme('blueprint'),
+      },
+      {
+        id: 'theme-phosphor',
+        category: 'Theme',
+        title: 'Prompt Theme · Phosphor CRT Green',
+        subtitle: 'Matrix / green monochrome terminal palette across UI & spatial field',
+        keywords: 'theme phosphor green matrix terminal crt',
+        run: () => cb.setTheme('phosphor'),
+      },
+      {
+        id: 'theme-dojo',
+        category: 'Theme',
+        title: 'Prompt Theme · Cyber Dojo Violet',
+        subtitle: 'Electric violet arcade theme paired with ObsidianSpatialField',
+        keywords: 'theme dojo violet purple arcade cyber',
+        run: () => cb.setTheme('dojo'),
       },
       {
         id: 'act-perf',

@@ -231,4 +231,74 @@ test.describe('Portfolio V2.0 — Standalone Case Studies, Command Palette, Play
     expect(consoleErrors).toEqual([]);
     expect(pageErrors).toEqual([]);
   });
+
+  test('10/10 Suite: Attention Bio, Architecture Chaos Sim, GeoJSON/SVG Export, DVR Scrubber, Zero-G, Theme Switcher & Mic React', async ({
+    page,
+  }) => {
+    const { consoleErrors, pageErrors } = attachErrorCollectors(page);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/#who-i-am', { waitUntil: 'domcontentloaded' });
+    await skipIntroIfVisible(page);
+    await page.waitForTimeout(450);
+
+    // 1. Attention Bio hover token
+    const attnTok = page.locator('.attn-token').first();
+    await expect(attnTok).toBeVisible();
+    await attnTok.hover();
+    await expect(page.locator('#who-attention-pill')).toBeVisible();
+
+    // 2. System Architecture Chaos Simulator modal
+    await page.locator('#open-arch-sim-btn').click();
+    await expect(page.locator('[data-arch-sim]')).toBeVisible();
+    await page.locator('[data-arch-node]').first().click();
+    await expect(page.locator('#arch-tel-status')).toContainText('DEGRADED');
+    await page.locator('#modal-close-btn').click();
+
+    // 3. Territory Runner GeoJSON Preset + DVR Scrubber
+    await scrollToSection(page, 'territory');
+    await page.locator('#terr-draw-btn').click();
+    await page.locator('#terr-geo-preset-btn').click();
+    await expect(page.locator('#terr-geo-status')).toContainText('India Gate');
+    const dvr = page.locator('#terr-dvr-slider');
+    await dvr.fill('0.9');
+    await dvr.dispatchEvent('input');
+    await expect(page.locator('#terr-dvr-pct')).toHaveText('90%');
+
+    // 4. 3D ULPIN CyberHub GeoJSON + Floorplate CAD SVG Export
+    await scrollToSection(page, 'ulpin');
+    await page.locator('#ulpin-custom-btn').click();
+    await page.locator('#ulpin-geo-preset-btn').click();
+    await expect(page.locator('#ulpin-geo-status')).toContainText('Extruded');
+    const svgDlPromise = page.waitForEvent('download');
+    await page.locator('#ulpin-export-svg-btn').click();
+    const svgDl = await svgDlPromise;
+    expect(svgDl.suggestedFilename()).toBe('3D_ULPIN_Floorplate_CAD.svg');
+
+    // 5. Companion Robot Mic React (graceful pulse fallback in headless Chromium)
+    await scrollToSection(page, 'robot');
+    await page.locator('#robot-mic-btn').click();
+    await expect(page.locator('#robot-mic-btn')).toHaveClass(/is-active/);
+    await page.locator('#robot-mic-btn').click();
+
+    // 6. Hero Zero-G Quake & Prompt-to-Theme via Terminal
+    await scrollToSection(page, 'hero');
+    await page.locator('#studio-terminal-toggle').click();
+    const termIn = page.locator('#studio-terminal-input');
+    await termIn.fill('quake');
+    await termIn.press('Enter');
+    await expect(page.locator('#studio-terminal-output')).toContainText('ZERO-G FIELD ENGAGED');
+    await termIn.fill('theme blueprint');
+    await termIn.press('Enter');
+    await expect(page.locator('body')).toHaveAttribute('data-studio-theme', 'blueprint');
+    await termIn.fill('quake');
+    await termIn.press('Enter');
+    await termIn.fill('theme obsidian');
+    await termIn.press('Enter');
+    await expect(page.locator('body')).toHaveAttribute('data-studio-theme', 'obsidian');
+    await termIn.fill('exit');
+    await termIn.press('Enter');
+
+    expect(consoleErrors).toEqual([]);
+    expect(pageErrors).toEqual([]);
+  });
 });

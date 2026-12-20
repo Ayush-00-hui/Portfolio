@@ -128,6 +128,11 @@ export class CompanionRobot implements RobotExhibitionScene {
   private calibrationOrbGroup = new THREE.Group();
   private sensorFovGroup = new THREE.Group();
   private lastTelemetryMs = 0;
+  private micLevel = 0;
+
+  public setMicLevel(energy: number): void {
+    this.micLevel = Math.max(0, Math.min(1, energy));
+  }
   private readonly headAnchorObj = new THREE.Object3D();
   private readonly tmpHeadWorld = new THREE.Vector3();
   private lastAnchorXPct = 50;
@@ -875,6 +880,20 @@ export class CompanionRobot implements RobotExhibitionScene {
       return;
     }
 
+    // Live Acoustic Equalizer along bottom OLED bezel when Mic React is enabled
+    if (this.micLevel > 0.02) {
+      const bars = 18;
+      const barW = 18;
+      const gap = 10;
+      const startX = (W - (bars * barW + (bars - 1) * gap)) * 0.5;
+      ctx.fillStyle = '#38bdf8';
+      for (let i = 0; i < bars; i++) {
+        const wave = 0.45 + 0.55 * Math.sin(elapsed * 14 + i * 0.65);
+        const h = Math.max(4, Math.round(this.micLevel * wave * 54));
+        ctx.fillRect(startX + i * (barW + gap), H - 24 - h, barW, h);
+      }
+    }
+
     const blinking = this.blinkTimer > 0 && this.blinkTimer < 0.14;
     const ex = this.eyeOffset.x * 38;
     const ey = -this.eyeOffset.y * 26;
@@ -1108,7 +1127,8 @@ export class CompanionRobot implements RobotExhibitionScene {
     this.bounceY += this.bounceVel * dt;
 
     const idleBob = Math.sin(elapsed * 1.4 * m) * 0.025 * smoothstep(0.68, 1.0, this.entranceProgress);
-    this.robotRoot.position.y = Math.max(0, this.bounceY) + idleBob;
+    const micBob = this.micLevel > 0.05 && !reducedMotion ? this.micLevel * Math.abs(Math.sin(elapsed * 16)) * 0.045 : 0;
+    this.robotRoot.position.y = Math.max(0, this.bounceY) + idleBob + micBob;
     if (this.knockTimer > 0 && !reducedMotion) {
       this.robotRoot.position.z = Math.sin((this.knockTimer / 0.72) * Math.PI) * 0.24;
     } else {

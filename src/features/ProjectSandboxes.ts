@@ -1,10 +1,15 @@
 import { StudioAudio } from '../audio/StudioAudio';
 import type { NexusEngine } from '../webgl/NexusEngine';
+import { parseSpatialFileContent, SAMPLE_GEO_PRESETS } from './GeoFileParser';
+import { downloadUlpinFloorplateSvg } from './UlpinSvgExporter';
 
-/** Binds the interactive freehand GPS polygon drawer in the Territory Runner chapter. */
+/** Binds the interactive freehand GPS polygon drawer + GeoJSON/GPX importer in Territory Runner. */
 export function setupTerritoryDraw(engine: NexusEngine | null): void {
   const canvas = document.getElementById('terr-draw-canvas') as HTMLCanvasElement | null;
   const clearBtn = document.getElementById('terr-draw-clear');
+  const fileInput = document.getElementById('terr-geo-file') as HTMLInputElement | null;
+  const presetBtn = document.getElementById('terr-geo-preset-btn');
+  const geoStatus = document.getElementById('terr-geo-status');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -66,7 +71,51 @@ export function setupTerritoryDraw(engine: NexusEngine | null): void {
   clearBtn?.addEventListener('click', () => {
     pts.length = 0;
     redraw();
+    if (geoStatus) geoStatus.textContent = '';
   });
+
+  const applyGeoText = (rawText: string, fallbackName: string) => {
+    try {
+      const parsed = parseSpatialFileContent(rawText, 3.1);
+      pts.length = 0;
+      for (const [wx, wz] of parsed.coordsWorld) {
+        pts.push({
+          x: (wx / 7.5 + 0.5) * canvas.width,
+          y: (wz / 7.5 + 0.5) * canvas.height,
+        });
+      }
+      redraw();
+      engine?.extrudeCustomPolygon(parsed.coordsWorld);
+      StudioAudio.playConfirm();
+      if (geoStatus) {
+        geoStatus.textContent = `Loaded ${parsed.name || fallbackName} (${parsed.rawPointCount} ${parsed.sourceType.toUpperCase()} pts) → 3D Extruded`;
+      }
+    } catch (err) {
+      if (geoStatus) geoStatus.textContent = `Parse error: ${(err as Error).message}`;
+    }
+  };
+
+  fileInput?.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    if (!file) return;
+    applyGeoText(await file.text(), file.name);
+    fileInput.value = '';
+  });
+
+  canvas.addEventListener('dragover', (e) => {
+    e.preventDefault();
+  });
+  canvas.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    applyGeoText(await file.text(), file.name);
+  });
+
+  presetBtn?.addEventListener('click', () => {
+    applyGeoText(SAMPLE_GEO_PRESETS.india_gate.geojson, 'India Gate Loop');
+  });
+
   redraw();
 }
 
@@ -182,7 +231,7 @@ export function setupTerritoryRepair(engine: NexusEngine | null): void {
   render();
 }
 
-/** Binds the 3D ULPIN interactive custom parcel footprint extruder drawer. */
+/** Binds the 3D ULPIN interactive custom parcel extruder, GeoJSON drop-zone & SVG CAD exporter. */
 export function setupUlpinCustomParcel(engine: NexusEngine | null): void {
   const toggleBtn = document.getElementById('ulpin-custom-btn');
   const box = document.getElementById('ulpin-custom-box');
@@ -191,6 +240,10 @@ export function setupUlpinCustomParcel(engine: NexusEngine | null): void {
   const floorsVal = document.getElementById('ulpin-custom-floors-val');
   const applyBtn = document.getElementById('ulpin-custom-apply-btn');
   const resetBtn = document.getElementById('ulpin-custom-reset-btn');
+  const geoFileInput = document.getElementById('ulpin-geo-file') as HTMLInputElement | null;
+  const geoPresetBtn = document.getElementById('ulpin-geo-preset-btn');
+  const exportSvgBtn = document.getElementById('ulpin-export-svg-btn');
+  const geoStatus = document.getElementById('ulpin-geo-status');
   if (!canvas || !box || !toggleBtn) return;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
@@ -272,6 +325,60 @@ export function setupUlpinCustomParcel(engine: NexusEngine | null): void {
   resetBtn?.addEventListener('click', () => {
     engine?.clearUlpinCustomParcel();
     StudioAudio.playToggleClick();
+    if (geoStatus) geoStatus.textContent = '';
+  });
+
+  const applyUlpinGeo = (rawText: string, fallbackName: string) => {
+    try {
+      const parsed = parseSpatialFileContent(rawText, 1.9);
+      pts.length = 0;
+      for (const [wx, wz] of parsed.coordsWorld) {
+        pts.push({
+          x: (wx / 4.4 + 0.5) * canvas.width,
+          y: (wz / 3.6 + 0.5) * canvas.height,
+        });
+      }
+      render();
+      const floors = Number(floorsInput?.value || 4);
+      engine?.setUlpinCustomParcel(parsed.coordsWorld, floors);
+      StudioAudio.playConfirm();
+      if (geoStatus) {
+        geoStatus.textContent = `Extruded ${parsed.name || fallbackName} (${floors} floors · ${parsed.rawPointCount} vertices)`;
+      }
+    } catch (err) {
+      if (geoStatus) geoStatus.textContent = `Parse error: ${(err as Error).message}`;
+    }
+  };
+
+  geoFileInput?.addEventListener('change', async () => {
+    const file = geoFileInput.files?.[0];
+    if (!file) return;
+    applyUlpinGeo(await file.text(), file.name);
+    geoFileInput.value = '';
+  });
+
+  canvas.addEventListener('dragover', (e) => e.preventDefault());
+  canvas.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    const file = e.dataTransfer?.files?.[0];
+    if (!file) return;
+    applyUlpinGeo(await file.text(), file.name);
+  });
+
+  geoPresetBtn?.addEventListener('click', () => {
+    applyUlpinGeo(SAMPLE_GEO_PRESETS.cyberhub_parcel.geojson, 'CyberHub Block');
+  });
+
+  exportSvgBtn?.addEventListener('click', () => {
+    const worldCoords: [number, number][] = pts.map((p) => [
+      (p.x / canvas.width - 0.5) * 4.4,
+      (p.y / canvas.height - 0.5) * 3.6,
+    ]);
+    downloadUlpinFloorplateSvg({
+      coordsWorld: worldCoords,
+      floors: Number(floorsInput?.value || 4),
+      ulpinState: engine?.getUlpinState() ?? null,
+    });
   });
 
   render();

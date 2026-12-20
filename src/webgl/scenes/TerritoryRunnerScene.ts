@@ -15,6 +15,7 @@ import {
   type PolygonValidationResult,
   type TerritoryPhoneScreen,
   type TerritorySimulationState,
+  type TerritoryStorySnapshot,
 } from './TerritorySimulation';
 
 export type TerritoryViewMode = 'overview' | 'runner' | 'topdown' | 'phone';
@@ -1209,6 +1210,16 @@ export class TerritoryRunnerScene implements TerritoryExhibitionScene {
     } else {
       this.clearCapturedPolygonMesh();
     }
+  }
+
+  /** Interactive DVR time-travel scrubber (0..1) across runner loop & territory extrusion. */
+  public scrubStory(progress: number): TerritoryStorySnapshot {
+    if (this.sim.getState().phase !== 'READY') {
+      this.sim.reset();
+    }
+    const p = clamp01(progress);
+    this.setScrollStoryProgress(p);
+    return this.sim.getStorySnapshot(p);
   }
 
   /**

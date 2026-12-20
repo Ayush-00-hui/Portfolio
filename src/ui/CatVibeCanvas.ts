@@ -96,7 +96,12 @@ export class CatVibeCanvas {
   private scratchAngle = 0;
   private rainBlend = 0;
   private rainActive = false;
+  private externalBeatEnergy = 0;
   private onTurntableScratchCb?: () => void;
+
+  public setExternalBeatEnergy(energy: number): void {
+    this.externalBeatEnergy = Math.max(0, Math.min(1, energy));
+  }
 
   private pointerActive = false;
   private pointerX = LOGICAL_W * 0.5;
@@ -493,7 +498,7 @@ export class CatVibeCanvas {
       rt.mood = cat.energetic ? 'idle' : 'sleepy';
     }
 
-    const targetDance = this.state === 'PLAYING' && rt.mood !== 'annoyed' ? 1 : 0;
+    const targetDance = (this.state === 'PLAYING' || this.externalBeatEnergy > 0.12) && rt.mood !== 'annoyed' ? Math.max(this.state === 'PLAYING' ? 1 : 0, this.externalBeatEnergy) : 0;
     rt.localPlayEnergy += (targetDance - rt.localPlayEnergy) * Math.min(1, dt * 6);
 
     const targetLX = this.pointerActive
