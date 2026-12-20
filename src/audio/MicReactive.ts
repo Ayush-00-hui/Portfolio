@@ -46,6 +46,20 @@ export class MicReactiveController {
     if (this.active) return { active: true, simulated: this.simPulseMode };
 
     try {
+      const policy = (
+        document as unknown as {
+          permissionsPolicy?: { allowsFeature?: (feature: string) => boolean };
+          featurePolicy?: { allowsFeature?: (feature: string) => boolean };
+        }
+      ).permissionsPolicy ??
+        (
+          document as unknown as {
+            featurePolicy?: { allowsFeature?: (feature: string) => boolean };
+          }
+        ).featurePolicy;
+      if (policy?.allowsFeature && !policy.allowsFeature('microphone')) {
+        throw new Error('Microphone blocked by Permissions-Policy');
+      }
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error('MediaDevices unavailable');
       }
