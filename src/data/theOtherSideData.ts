@@ -41,7 +41,7 @@ export const IDENTITY = {
   whoMeta: 'Delhi, India / AI & ML / Class of 2028',
   email: 'ayusharya.25a@gmail.com',
   github: 'https://github.com/Ayush-00-hui',
-  linkedin: 'https://linkedin.com/in/ayush-arya-0b7b89331',
+  linkedin: 'https://www.linkedin.com/in/ayush-arya-0b7b89331',
   discord: 'https://discord.com/users/743835311792062495',
 };
 

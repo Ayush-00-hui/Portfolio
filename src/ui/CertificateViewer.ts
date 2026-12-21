@@ -505,7 +505,7 @@ export class CertificateViewer {
             </div>
             <div class="cert-toolbar-group cert-window-controls">
               <button type="button" class="pill-btn" data-cert-action="fullscreen" id="cert-fullscreen-btn" aria-label="Toggle fullscreen">⛶</button>
-              <a href="#" target="_blank" rel="noopener noreferrer" class="pill-btn cert-open-orig" id="cert-open-original">Open Display Copy ↗</a>
+              <a href="#" target="_blank" rel="nofollow noopener noreferrer" class="pill-btn cert-open-orig" id="cert-open-original">Open Display Copy ↗</a>
               <button type="button" class="pill-btn" data-cert-action="close" id="cert-close-btn">Close ✕</button>
             </div>
           </div>

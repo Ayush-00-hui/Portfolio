@@ -9,6 +9,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'index.html'),
+        about: resolve(__dirname, 'about/index.html'),
         territoryRunner: resolve(__dirname, 'projects/territory-runner/index.html'),
         ulpin: resolve(__dirname, 'projects/3d-ulpin/index.html'),
       },

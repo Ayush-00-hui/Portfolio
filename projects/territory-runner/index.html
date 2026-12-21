@@ -1,4 +1,3 @@
-<!--  -->
 <!doctype html>
 <html lang="en">
 
@@ -9,39 +8,100 @@
   <meta name="description"
     content="Case study of Territory Runner by Ayush Arya: a GPS-based multiplayer territory conquest application built with Flutter, Go, PostgreSQL/PostGIS, and ML anti-cheat." />
   <meta name="author" content="Ayush Arya" />
-  <meta name="robots" content="index, follow" />
+  <meta name="robots" content="index, follow, max-image-preview:large" />
   <meta name="theme-color" content="#08090B" />
   <link rel="canonical" href="https://www.ayusharya.online/projects/territory-runner" />
   <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
   <meta property="og:type" content="article" />
+  <meta property="og:locale" content="en_IN" />
   <meta property="og:url" content="https://www.ayusharya.online/projects/territory-runner" />
   <meta property="og:site_name" content="Ayush Arya" />
   <meta property="og:title" content="Territory Runner — Case Study | Ayush Arya" />
   <meta property="og:description"
     content="GPS-based multiplayer territory conquest application turning real-world runs into spatial turf using Flutter, Go, PostGIS, and kinematic/ML anti-cheat." />
-  <meta property="og:image" content="https://www.ayusharya.online/assets/territory/map_screen.png" />
+  <meta property="og:image" content="https://www.ayusharya.online/og-territory-runner.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="Territory Runner 3D simulation and GPS polygon capture case study by Ayush Arya" />
 
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:url" content="https://www.ayusharya.online/projects/territory-runner" />
   <meta name="twitter:title" content="Territory Runner — Case Study | Ayush Arya" />
   <meta name="twitter:description"
     content="GPS-based multiplayer territory conquest application built by Ayush Arya with Flutter, Go, PostGIS, and anti-cheat verification." />
-  <meta name="twitter:image" content="https://www.ayusharya.online/assets/territory/map_screen.png" />
+  <meta name="twitter:image" content="https://www.ayusharya.online/og-territory-runner.jpg" />
+  <meta name="twitter:image:alt" content="Territory Runner 3D simulation and GPS polygon capture case study by Ayush Arya" />
 
   <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareSourceCode",
-        "name": "Territory Runner",
-        "url": "https://www.ayusharya.online/projects/territory-runner",
-        "codeRepository": "https://github.com/Ayush-00-hui/Territory-Runner-Game",
-        "programmingLanguage": ["Dart", "Go", "SQL", "Python"],
-        "author": {
-          "@type": "Person",
-          "name": "Ayush Arya",
-          "url": "https://www.ayusharya.online/"
-        },
-        "description": "A GPS-based multiplayer territory conquest app turning real-world outdoor runs into defensible spatial polygons via PostGIS geometry operations."
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://www.ayusharya.online/#website",
+            "url": "https://www.ayusharya.online/",
+            "name": "Ayush Arya",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://www.ayusharya.online/#person" }
+          },
+          {
+            "@type": "Person",
+            "@id": "https://www.ayusharya.online/#person",
+            "name": "Ayush Arya",
+            "url": "https://www.ayusharya.online/",
+            "sameAs": [
+              "https://github.com/Ayush-00-hui",
+              "https://www.linkedin.com/in/ayush-arya-0b7b89331"
+            ]
+          },
+          {
+            "@type": "SoftwareSourceCode",
+            "@id": "https://www.ayusharya.online/projects/territory-runner#software",
+            "name": "Territory Runner",
+            "url": "https://www.ayusharya.online/projects/territory-runner",
+            "codeRepository": "https://github.com/Ayush-00-hui/Territory-Runner-Game",
+            "programmingLanguage": ["Dart", "Go", "SQL", "Python"],
+            "keywords": "Territory Runner, Flutter, Go, PostGIS, PostgreSQL, GPS, Spatial Gameplay, Anti-Cheat, LightGBM, PyTorch, Ayush Arya",
+            "image": "https://www.ayusharya.online/og-territory-runner.jpg",
+            "inLanguage": "en",
+            "dateModified": "2026-12-21",
+            "isPartOf": { "@id": "https://www.ayusharya.online/#website" },
+            "author": { "@id": "https://www.ayusharya.online/#person" },
+            "description": "A GPS-based multiplayer territory conquest app turning real-world outdoor runs into defensible spatial polygons via PostGIS geometry operations."
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://www.ayusharya.online/projects/territory-runner#webpage",
+            "url": "https://www.ayusharya.online/projects/territory-runner",
+            "name": "Territory Runner — Case Study | Ayush Arya",
+            "description": "Case study of Territory Runner by Ayush Arya: a GPS-based multiplayer territory conquest application built with Flutter, Go, PostgreSQL/PostGIS, and ML anti-cheat.",
+            "inLanguage": "en",
+            "dateModified": "2026-12-21",
+            "isPartOf": { "@id": "https://www.ayusharya.online/#website" },
+            "mainEntity": { "@id": "https://www.ayusharya.online/projects/territory-runner#software" },
+            "author": { "@id": "https://www.ayusharya.online/#person" },
+            "breadcrumb": { "@id": "https://www.ayusharya.online/projects/territory-runner#breadcrumb" }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "@id": "https://www.ayusharya.online/projects/territory-runner#breadcrumb",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://www.ayusharya.online/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "Territory Runner",
+                "item": "https://www.ayusharya.online/projects/territory-runner"
+              }
+            ]
+          }
+        ]
       }
     </script>
 
@@ -62,6 +122,25 @@
       --line: #292B30;
       --green: #4ade80;
       --amber: #B49A76;
+      --mono: 'IBM Plex Mono', monospace;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      z-index: 100;
+      padding: 10px 16px;
+      background: var(--ink);
+      color: #08090B;
+      font-family: var(--mono);
+      font-size: 12px;
+      font-weight: 600;
+      text-decoration: none;
+    }
+
+    .skip-link:focus {
+      left: 16px;
     }
 
     * {
@@ -288,9 +367,11 @@
 </head>
 
 <body>
+  <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="top">
     <a href="/" class="brand">AYUSH ARYA</a>
     <nav class="top-actions" aria-label="Case study navigation">
+      <a href="/about" class="btn-outline">About</a>
       <button type="button" class="btn-outline" id="share-study-btn">Share / Copy Link</button>
       <a href="/#territory" class="btn-outline">Interactive 3D Demo ↗</a>
       <a href="https://github.com/Ayush-00-hui/Territory-Runner-Game" target="_blank" rel="noopener noreferrer"
@@ -298,7 +379,7 @@
     </nav>
   </header>
 
-  <main class="wrap">
+  <main id="main-content" class="wrap">
     <article>
       <span class="kicker">Featured Case Study 01 · Spatial Gameplay &amp; Backend</span>
       <h1>Territory Runner</h1>
@@ -403,7 +484,7 @@
   </main>
 
   <footer class="foot">
-    <span><a href="/">← Back to Ayush Arya Portfolio</a></span>
+    <span><a href="/">← Back to Ayush Arya Portfolio</a> · <a href="/about">About Ayush Arya</a></span>
     <span><a href="/projects/3d-ulpin">Next Case Study: 3D ULPIN →</a></span>
   </footer>
   <script>

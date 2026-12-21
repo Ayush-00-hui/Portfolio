@@ -9,12 +9,13 @@
       content="Case study of 3D ULPIN: turning 2D cadastral land records into volumetric 3D building twins with floor strata and underground utilities using Three.js, FastAPI, and PostGIS."
     />
     <meta name="author" content="Ayush Arya" />
-    <meta name="robots" content="index, follow" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#08090B" />
     <link rel="canonical" href="https://www.ayusharya.online/projects/3d-ulpin" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <meta property="og:type" content="article" />
+    <meta property="og:locale" content="en_IN" />
     <meta property="og:url" content="https://www.ayusharya.online/projects/3d-ulpin" />
     <meta property="og:site_name" content="Ayush Arya" />
     <meta property="og:title" content="3D ULPIN — Case Study | Ayush Arya" />
@@ -22,30 +23,90 @@
       property="og:description"
       content="Volumetric 3D architectural land twin separating property storeys, volumetric units, and subsurface utility lines."
     />
-    <meta property="og:image" content="https://www.ayusharya.online/assets/ulpin/snapshot.png" />
+    <meta property="og:image" content="https://www.ayusharya.online/og-3d-ulpin.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="3D ULPIN volumetric architectural land twin case study by Ayush Arya" />
 
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content="https://www.ayusharya.online/projects/3d-ulpin" />
     <meta name="twitter:title" content="3D ULPIN — Case Study | Ayush Arya" />
     <meta
       name="twitter:description"
       content="Volumetric architectural land twin built with Three.js, React, FastAPI, PostGIS, and Gemini Vision AI."
     />
-    <meta name="twitter:image" content="https://www.ayusharya.online/assets/ulpin/snapshot.png" />
+    <meta name="twitter:image" content="https://www.ayusharya.online/og-3d-ulpin.jpg" />
+    <meta name="twitter:image:alt" content="3D ULPIN volumetric architectural land twin case study by Ayush Arya" />
 
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareSourceCode",
-        "name": "3D ULPIN",
-        "url": "https://www.ayusharya.online/projects/3d-ulpin",
-        "codeRepository": "https://github.com/Ayush-00-hui/3D-ULPIN",
-        "programmingLanguage": ["TypeScript", "Python", "SQL"],
-        "author": {
-          "@type": "Person",
-          "name": "Ayush Arya",
-          "url": "https://www.ayusharya.online/"
-        },
-        "description": "Geospatial application converting flat 2D parcel records into layered 3D building twins separating floors, units, and subsurface infrastructure."
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://www.ayusharya.online/#website",
+            "url": "https://www.ayusharya.online/",
+            "name": "Ayush Arya",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://www.ayusharya.online/#person" }
+          },
+          {
+            "@type": "Person",
+            "@id": "https://www.ayusharya.online/#person",
+            "name": "Ayush Arya",
+            "url": "https://www.ayusharya.online/",
+            "sameAs": [
+              "https://github.com/Ayush-00-hui",
+              "https://www.linkedin.com/in/ayush-arya-0b7b89331"
+            ]
+          },
+          {
+            "@type": "SoftwareSourceCode",
+            "@id": "https://www.ayusharya.online/projects/3d-ulpin#software",
+            "name": "3D ULPIN",
+            "url": "https://www.ayusharya.online/projects/3d-ulpin",
+            "codeRepository": "https://github.com/Ayush-00-hui/3D-ULPIN",
+            "programmingLanguage": ["TypeScript", "Python", "SQL"],
+            "keywords": "3D ULPIN, Geospatial Engineering, Three.js, deck.gl, React, FastAPI, PostGIS, Gemini Vision, Volumetric Cadastre, Ayush Arya",
+            "image": "https://www.ayusharya.online/og-3d-ulpin.jpg",
+            "inLanguage": "en",
+            "dateModified": "2026-12-21",
+            "isPartOf": { "@id": "https://www.ayusharya.online/#website" },
+            "author": { "@id": "https://www.ayusharya.online/#person" },
+            "description": "Geospatial application converting flat 2D parcel records into layered 3D building twins separating floors, units, and subsurface infrastructure."
+          },
+          {
+            "@type": "WebPage",
+            "@id": "https://www.ayusharya.online/projects/3d-ulpin#webpage",
+            "url": "https://www.ayusharya.online/projects/3d-ulpin",
+            "name": "3D ULPIN — Case Study | Ayush Arya",
+            "description": "Case study of 3D ULPIN: turning 2D cadastral land records into volumetric 3D building twins with floor strata and underground utilities using Three.js, FastAPI, and PostGIS.",
+            "inLanguage": "en",
+            "dateModified": "2026-12-21",
+            "isPartOf": { "@id": "https://www.ayusharya.online/#website" },
+            "mainEntity": { "@id": "https://www.ayusharya.online/projects/3d-ulpin#software" },
+            "author": { "@id": "https://www.ayusharya.online/#person" },
+            "breadcrumb": { "@id": "https://www.ayusharya.online/projects/3d-ulpin#breadcrumb" }
+          },
+          {
+            "@type": "BreadcrumbList",
+            "@id": "https://www.ayusharya.online/projects/3d-ulpin#breadcrumb",
+            "itemListElement": [
+              {
+                "@type": "ListItem",
+                "position": 1,
+                "name": "Home",
+                "item": "https://www.ayusharya.online/"
+              },
+              {
+                "@type": "ListItem",
+                "position": 2,
+                "name": "3D ULPIN",
+                "item": "https://www.ayusharya.online/projects/3d-ulpin"
+              }
+            ]
+          }
+        ]
       }
     </script>
 
@@ -67,7 +128,22 @@
         --line: #292B30;
         --green: #4ade80;
         --amber: #B49A76;
+        --mono: 'IBM Plex Mono', monospace;
       }
+      .skip-link {
+        position: absolute;
+        left: -9999px;
+        top: 8px;
+        z-index: 100;
+        padding: 10px 16px;
+        background: var(--ink);
+        color: #08090B;
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 600;
+        text-decoration: none;
+      }
+      .skip-link:focus { left: 16px; }
       * { box-sizing: border-box; }
       body {
         margin: 0;
@@ -200,16 +276,18 @@
     </style>
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <header class="top">
       <a href="/" class="brand">AYUSH ARYA</a>
       <nav class="top-actions" aria-label="Case study navigation">
+        <a href="/about" class="btn-outline">About</a>
         <button type="button" class="btn-outline" id="share-study-btn">Share / Copy Link</button>
         <a href="/#ulpin" class="btn-outline">Interactive 3D Twin ↗</a>
         <a href="https://github.com/Ayush-00-hui/3D-ULPIN" target="_blank" rel="noopener noreferrer" class="btn">GitHub Repository ↗</a>
       </nav>
     </header>
 
-    <main class="wrap">
+    <main id="main-content" class="wrap">
       <article>
         <span class="kicker">Featured Case Study 02 · Volumetric Geospatial Engineering</span>
         <h1>3D ULPIN</h1>
@@ -305,7 +383,7 @@
 
     <footer class="foot">
       <span><a href="/projects/territory-runner">← Previous Case Study: Territory Runner</a></span>
-      <span><a href="/">Return to Ayush Arya Portfolio →</a></span>
+      <span><a href="/about">About Ayush Arya</a> · <a href="/">Return to Portfolio →</a></span>
     </footer>
     <script>
       (function () {

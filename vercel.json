@@ -34,9 +34,19 @@
         { "key": "Cache-Control", "value": "public, max-age=3600, must-revalidate" },
         { "key": "X-Robots-Tag", "value": "noindex, nofollow, noimageindex" }
       ]
+    },
+    {
+      "source": "/404(.html)?",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" }
+      ]
     }
   ],
   "rewrites": [
+    {
+      "source": "/about",
+      "destination": "/about/index.html"
+    },
     {
       "source": "/projects/territory-runner",
       "destination": "/projects/territory-runner/index.html"

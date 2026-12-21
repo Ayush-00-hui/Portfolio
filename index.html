@@ -9,13 +9,14 @@
       content="Ayush Arya is a B.Tech CSE (AI &amp; ML) student at PIET, building spatial applications, intelligent systems and automation software. Explore Territory Runner, 3D ULPIN and robotics."
     />
     <meta name="author" content="Ayush Arya" />
-    <meta name="robots" content="index, follow" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta name="theme-color" content="#0b0c10" />
     <link rel="canonical" href="https://www.ayusharya.online/" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 
     <!-- Open Graph -->
     <meta property="og:type" content="website" />
+    <meta property="og:locale" content="en_IN" />
     <meta property="og:url" content="https://www.ayusharya.online/" />
     <meta property="og:site_name" content="Ayush Arya" />
     <meta property="og:title" content="Ayush Arya | AI/ML &amp; Software Engineering Portfolio" />
@@ -26,7 +27,7 @@
     <meta property="og:image" content="https://www.ayusharya.online/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="Ayush Arya — Builder's Desk 3D Studio & AI/ML Software Engineering Portfolio" />
+    <meta property="og:image:alt" content="Ayush Arya — Builder's Desk 3D Studio &amp; AI/ML Software Engineering Portfolio" />
 
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
@@ -37,48 +38,153 @@
       content="Ayush Arya is a B.Tech CSE (AI &amp; ML) student at PIET, building spatial applications, intelligent systems and automation software. Explore Territory Runner, 3D ULPIN and robotics."
     />
     <meta name="twitter:image" content="https://www.ayusharya.online/og-image.png" />
+    <meta name="twitter:image:alt" content="Ayush Arya — Builder's Desk 3D Studio &amp; AI/ML Software Engineering Portfolio" />
 
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "ProfilePage",
-        "url": "https://www.ayusharya.online/",
-        "name": "Ayush Arya | AI/ML & Software Engineering Portfolio",
-        "mainEntity": {
-          "@type": "Person",
-          "name": "Ayush Arya",
-          "url": "https://www.ayusharya.online/",
-          "jobTitle": "AI/ML Engineering, Software Development & Automation",
-          "description": "B.Tech Computer Science and Engineering (AI & ML) undergraduate at Panipat Institute of Engineering and Technology (PIET), building spatial applications, intelligent systems, and automation software.",
-          "affiliation": {
-            "@type": "EducationalOrganization",
-            "name": "Panipat Institute of Engineering and Technology (PIET)"
-          },
-          "knowsAbout": [
-            "Machine Learning",
-            "Spatial Computing & 3D WebGL",
-            "Automation Software",
-            "Python",
-            "TypeScript",
-            "Flutter"
-          ],
-          "sameAs": [
-            "https://github.com/Ayush-00-hui",
-            "https://linkedin.com/in/ayush-arya-0b7b89331"
-          ]
-        },
-        "hasPart": [
+        "@graph": [
           {
-            "@type": "SoftwareSourceCode",
-            "name": "Territory Runner",
-            "url": "https://www.ayusharya.online/projects/territory-runner",
-            "codeRepository": "https://github.com/Ayush-00-hui/Territory-Runner-Game"
+            "@type": "WebSite",
+            "@id": "https://www.ayusharya.online/#website",
+            "url": "https://www.ayusharya.online/",
+            "name": "Ayush Arya",
+            "alternateName": "Ayush Arya Portfolio",
+            "description": "Personal engineering portfolio of Ayush Arya featuring Territory Runner, 3D ULPIN, Companion Robotics Concept (in progress), experience, skills, and verified credentials.",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://www.ayusharya.online/#person" }
           },
           {
-            "@type": "SoftwareSourceCode",
-            "name": "3D ULPIN",
-            "url": "https://www.ayusharya.online/projects/3d-ulpin",
-            "codeRepository": "https://github.com/Ayush-00-hui/3D-ULPIN"
+            "@type": "Person",
+            "@id": "https://www.ayusharya.online/#person",
+            "name": "Ayush Arya",
+            "url": "https://www.ayusharya.online/",
+            "image": "https://www.ayusharya.online/og-image.png",
+            "jobTitle": "AI/ML Engineering Student & Software Developer",
+            "description": "B.Tech Computer Science and Engineering (AI & ML) undergraduate at Panipat Institute of Engineering and Technology (PIET), Class of 2028, from Delhi, India, building spatial applications, intelligent systems, and automation software.",
+            "email": "mailto:ayusharya.25a@gmail.com",
+            "homeLocation": {
+              "@type": "Place",
+              "name": "Delhi, India"
+            },
+            "address": {
+              "@type": "PostalAddress",
+              "addressLocality": "Delhi",
+              "addressCountry": "IN"
+            },
+            "affiliation": {
+              "@type": "EducationalOrganization",
+              "name": "Panipat Institute of Engineering and Technology (PIET)"
+            },
+            "hasOccupation": {
+              "@type": "Occupation",
+              "name": "Freelance Automation Developer",
+              "occupationLocation": {
+                "@type": "Country",
+                "name": "India"
+              }
+            },
+            "knowsAbout": [
+              "Artificial Intelligence",
+              "Machine Learning",
+              "LLM Agents",
+              "Workflow Automation",
+              "Spatial Computing",
+              "3D WebGL",
+              "Three.js",
+              "Python",
+              "Dart",
+              "Flutter",
+              "Go",
+              "TypeScript",
+              "FastAPI",
+              "React",
+              "PostgreSQL",
+              "PostGIS",
+              "PyTorch",
+              "scikit-learn",
+              "Docker",
+              "CI/CD",
+              "MLOps"
+            ],
+            "hasCredential": [
+              {
+                "@type": "EducationalOccupationalCredential",
+                "name": "Oracle Cloud Infrastructure 2025 Certified AI Foundations Associate",
+                "credentialCategory": "certification",
+                "recognizedBy": {
+                  "@type": "Organization",
+                  "name": "Oracle University"
+                }
+              },
+              {
+                "@type": "EducationalOccupationalCredential",
+                "name": "ML & DevOps Training",
+                "credentialCategory": "training",
+                "recognizedBy": {
+                  "@type": "Organization",
+                  "name": "CertEd Technologies"
+                }
+              },
+              {
+                "@type": "EducationalOccupationalCredential",
+                "name": "Gen AI Academy 2.0 — Security Track",
+                "credentialCategory": "course",
+                "recognizedBy": {
+                  "@type": "Organization",
+                  "name": "Google Cloud & H2S"
+                }
+              },
+              {
+                "@type": "EducationalOccupationalCredential",
+                "name": "Gen AI Academy 2.0 — Data Track",
+                "credentialCategory": "course",
+                "recognizedBy": {
+                  "@type": "Organization",
+                  "name": "Google Cloud & H2S"
+                }
+              }
+            ],
+            "award": [
+              "2nd Position, Pixel Forge — Ignite AI 2K26 (Panipat Institute of Engineering & Technology)",
+              "Internal Finalist, Internal Smart India Hackathon 2025 (Panipat Institute of Engineering & Technology)"
+            ],
+            "sameAs": [
+              "https://github.com/Ayush-00-hui",
+              "https://www.linkedin.com/in/ayush-arya-0b7b89331"
+            ]
+          },
+          {
+            "@type": "ProfilePage",
+            "@id": "https://www.ayusharya.online/#profilepage",
+            "url": "https://www.ayusharya.online/",
+            "name": "Ayush Arya | AI/ML & Software Engineering Portfolio",
+            "inLanguage": "en",
+            "dateModified": "2026-12-21",
+            "isPartOf": { "@id": "https://www.ayusharya.online/#website" },
+            "mainEntity": { "@id": "https://www.ayusharya.online/#person" },
+            "about": { "@id": "https://www.ayusharya.online/#person" },
+            "hasPart": [
+              {
+                "@type": "ProfilePage",
+                "name": "About Ayush Arya",
+                "url": "https://www.ayusharya.online/about"
+              },
+              {
+                "@type": "SoftwareSourceCode",
+                "name": "Territory Runner",
+                "url": "https://www.ayusharya.online/projects/territory-runner",
+                "codeRepository": "https://github.com/Ayush-00-hui/Territory-Runner-Game",
+                "author": { "@id": "https://www.ayusharya.online/#person" }
+              },
+              {
+                "@type": "SoftwareSourceCode",
+                "name": "3D ULPIN",
+                "url": "https://www.ayusharya.online/projects/3d-ulpin",
+                "codeRepository": "https://github.com/Ayush-00-hui/3D-ULPIN",
+                "author": { "@id": "https://www.ayusharya.online/#person" }
+              }
+            ]
           }
         ]
       }
@@ -124,6 +230,7 @@
           pointer-events: auto !important;
         }
         #skip-intro-btn, .stage-viewport { display: none !important; }
+        #ulpin[hidden], #robot[hidden] { display: block !important; opacity: 1 !important; }
       </style>
     </noscript>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -297,6 +404,7 @@
               <button type="button" class="text-btn" id="open-arch-sim-btn">Architecture Chaos Sim →</button>
               <button type="button" class="text-btn" id="open-schema-lab-btn">LLM Schema Guard Lab →</button>
               <button type="button" class="text-btn" id="open-neural-lab-btn">2D Neural Playground →</button>
+              <a href="/about" class="text-btn">About Page ↗</a>
               <button type="button" class="text-btn" id="who-resume-btn">View Résumé →</button>
             </div>
           </div>
@@ -1087,7 +1195,7 @@
                   <span class="contact-card-helper">Code &amp; Experiments</span>
                 </a>
 
-                <a href="https://linkedin.com/in/ayush-arya-0b7b89331" target="_blank" rel="noopener noreferrer" class="contact-card contact-port">
+                <a href="https://www.linkedin.com/in/ayush-arya-0b7b89331" target="_blank" rel="noopener noreferrer" class="contact-card contact-port">
                   <div class="contact-card-head">
                     <span class="contact-port-id">
                       <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true">
@@ -1173,6 +1281,9 @@
             <div class="footer-colophon-brand">
               <span>© 2026 AYUSH ARYA</span>
               <span class="footer-closing-note">Built with curiosity and deliberate engineering.</span>
+              <a href="/about" style="color:var(--ink-muted);text-decoration:none;">About</a>
+              <a href="/projects/territory-runner" style="color:var(--ink-muted);text-decoration:none;">Territory Runner</a>
+              <a href="/projects/3d-ulpin" style="color:var(--ink-muted);text-decoration:none;">3D ULPIN</a>
             </div>
 
             <div class="footer-utility-pills" aria-label="Experience utilities">
