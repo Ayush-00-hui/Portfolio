@@ -11,9 +11,9 @@
 [![Vite](https://img.shields.io/badge/Vite-6.2-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
 [![Playwright](https://img.shields.io/badge/Playwright-E2E_Verified-2EAD33?style=flat-square&logo=playwright&logoColor=white)](https://playwright.dev/)
 
-**[Live Portfolio](https://www.ayusharya.online)** · **[Territory Runner Case Study](https://www.ayusharya.online/projects/territory-runner)** · **[3D ULPIN Case Study](https://www.ayusharya.online/projects/3d-ulpin)** · **[GitHub](https://github.com/Ayush-00-hui)**
+**[Live Portfolio](https://www.ayusharya.online)** · **[About](https://www.ayusharya.online/about)** · **[Territory Runner Case Study](https://www.ayusharya.online/projects/territory-runner)** · **[3D ULPIN Case Study](https://www.ayusharya.online/projects/3d-ulpin)** · **[GitHub](https://github.com/Ayush-00-hui)**
 
-<sub>Single shared WebGL2 context (`SharedRenderer`) · Blender 5.x OptiX AO GLBs · Client-side ML & Schema Sandboxes · 15 Playwright E2E Suites</sub>
+<sub>Single shared WebGL2 context (`SharedRenderer`) · Blender 5.x OptiX AO GLBs · Client-side ML & Schema Sandboxes · 16 Playwright E2E Suites</sub>
 
 </div>
 
@@ -37,7 +37,7 @@ A production multi-entry web experience built around a **single shared WebGL2 co
 - **Wall-Clock Decoupled Simulation Timers** — Visual spring damping remains clamped to safe physics deltas while interactive countdowns (Robot 5-poke cooldown, Sleepy inactivity, After Hours animations) read real `performance.now()` deltas so timings stay accurate even under low-FPS software WebGL.
 - **Blender GLB Pipeline + Cycles Contact AO** — Custom `.glb` scenes grounded with baked `1024×1024` OptiX Cycles ambient occlusion (`desk_contact_ao.webp`), paired with procedural dynamic canvas textures for monitors, CRT screens, notebooks, and OLED robot faces.
 - **Role-Adaptive Lens, Vernier Scroll Rail & Shareable Deep-Links** — Switch portfolio focus (`Overview`, `AI / ML Focus`, `Systems & 3D Focus`), jump across sections via the desktop architectural **Vernier Scroll Rail** (`VernierScrollRail.ts`), or export deep-link URLs (`?lens=spatial&work=ulpin&explode=0.75&xray=1`) that hydrate the exact section, 3D parameters, and Master Key theme on load.
-- **Multi-Entry Code Splitting & Prerendered SEO** — `vite.config.ts` compiles `/` plus standalone crawlable project pages (`/projects/territory-runner`, `/projects/3d-ulpin`) into isolated lazy chunks alongside `scripts/build/prerender-seo.mjs` semantic snapshot injection, JSON-LD metadata, `sitemap.xml`, and strict CSP headers (`vercel.json`).
+- **Multi-Entry Code Splitting, Entity SEO & Privacy Guardrails** — `vite.config.ts` compiles `/` plus standalone crawlable pages (`/about`, `/projects/territory-runner`, `/projects/3d-ulpin`) with unified `@graph` JSON-LD (`WebSite`, `Person`, `ProfilePage`, `SoftwareSourceCode`, `BreadcrumbList`), verified `sameAs` links, optimized `1200×630` Open Graph images, and `<noscript>` fallback visibility. `scripts/build/prerender-seo.mjs` injects verified Experience, Skills, and Credentials HTML into `dist/index.html` and validates headings, canonicals, JSON-LD, privacy rules, `robots.txt`, and `sitemap.xml` across every built page, paired with strict CSP and `X-Robots-Tag` rules in `vercel.json`.
 
 ---
 
@@ -119,12 +119,13 @@ On desktop (`> 900px`), `WorkExhibitionController` maps scroll across a sticky s
 
 ---
 
-## Standalone Case Studies (`/projects/*`)
+## Standalone SEO Pages (`/about`, `/projects/*`)
 
-Built as independent zero-bundle HTML/Canvas/CSS routes with self-referencing canonicals, Open Graph metadata, JSON-LD `SoftwareSourceCode` schema, and interactive sandboxes:
+Built as independent zero-bundle HTML/CSS routes (zero WebGL, zero Three.js) with self-referencing canonicals, `1200×630` Open Graph & Twitter metadata, skip links, and unified `@graph` JSON-LD referencing `https://www.ayusharya.online/#person` and `https://www.ayusharya.online/#website`:
 
-- **`/projects/territory-runner`** — Problem framing, Go + PostGIS + Clipper2 architecture, mobile screens, and interactive Canvas 2D **Loop Closure & Anti-Cheat Speed-Spike Sandbox** (`11.4 m/s` gate).
-- **`/projects/3d-ulpin`** — Volumetric cadastral data model, FastAPI + PostGIS + Gemini Vision notes, and interactive isometric **Volumetric Strata & Footprint Inspector** (`Storey Explosion`, parcel scaling, subsurface → penthouse layers).
+- **`/about`** — Lightweight, accessible profile page (`about/index.html`) presenting verified education, professional experience, featured projects (with the Companion Robotics Concept accurately labelled **Upcoming Project — In Progress**), technical skills, public-safe credential metadata, quick facts, and `ProfilePage` / `Person` / `BreadcrumbList` schema.
+- **`/projects/territory-runner`** — Problem framing, Go + PostGIS + Clipper2 architecture, mobile screens, `og-territory-runner.jpg` (`1200×630`), `BreadcrumbList` + `SoftwareSourceCode` schema, and interactive Canvas 2D **Loop Closure & Anti-Cheat Speed-Spike Sandbox** (`11.4 m/s` gate).
+- **`/projects/3d-ulpin`** — Volumetric cadastral data model, FastAPI + PostGIS + Gemini Vision notes, `og-3d-ulpin.jpg` (`1200×630`), `BreadcrumbList` + `SoftwareSourceCode` schema, and interactive isometric **Volumetric Strata & Footprint Inspector** (`Storey Explosion`, parcel scaling, subsurface → penthouse layers).
 
 ---
 
@@ -135,8 +136,8 @@ Built as independent zero-bundle HTML/Canvas/CSS routes with self-referencing ca
 | **Frontend & 3D** | TypeScript `5.7`, Three.js `0.174` (`GLTFLoader`, `PMREMGenerator`, `InstancedMesh`, custom GLSL dissolve/clipping shaders), GSAP `3.15`, Canvas 2D, Web Audio API (`StereoPannerNode`) |
 | **Asset & Build Tooling** | Blender Python scripts (`scripts/blender/*.py`), Cycles OptiX AO baking (`scripts/blender/bake_desk_ao.py`), Vite `6.2` multi-entry bundler, `scripts/build/prerender-seo.mjs` |
 | **Client-Side ML & Spatial** | Pure-TS binary MLP playground (`src/ml/neuralPlayground.ts`), LLM `CampaignBriefV2` schema validator & repair simulator (`src/ml/schemaGuardLab.ts`), synthetic GPS anti-cheat scorer (`src/ml/antiCheatLab.ts`), deterministic stack Q&A (`src/ml/studioQa.ts`) |
-| **Verification Suite** | Playwright `1.66` (`accessibility`, `contact`, `credentials`, `cursor`, `intro`, `music`, `navigation`, `performance`, `responsive`, `robot`, `territory-runner`, `ulpin`, `unreal-edition`, `v2-features`, `work-exhibition`) |
-| **Deployment & Security** | Vercel (`vercel.json` strict CSP headers, immutable hashed asset caching, `/certificates/*` `X-Robots-Tag: noindex, nofollow, noimageindex`, clean rewrites), `robots.txt` & `sitemap.xml` |
+| **Verification Suite** | Playwright `1.66` (`accessibility`, `contact`, `credentials`, `cursor`, `intro`, `music`, `navigation`, `performance`, `responsive`, `robot`, `seo`, `territory-runner`, `ulpin`, `unreal-edition`, `v2-features`, `work-exhibition`) |
+| **Deployment & Security** | Vercel (`vercel.json` strict CSP headers, `microphone=(self)` Permissions-Policy, immutable hashed asset caching, `/certificates/*` `X-Robots-Tag: noindex, nofollow, noimageindex`, `/404` `noindex, nofollow`, clean rewrites for `/about` & `/projects/*`), `robots.txt` & `sitemap.xml` |
 
 ---
 
@@ -159,10 +160,13 @@ npm ci
 # 3. Start local Vite dev server (http://localhost:5173)
 npm run dev
 
-# 4. Type-check, build multi-entry bundle, and prerender SEO HTML into dist/
+# 4. Type-check only
+npm run typecheck
+
+# 5. Type-check, build multi-entry bundle, prerender SEO HTML & validate all 4 pages
 npm run build
 
-# 5. Serve production preview locally (http://localhost:4173)
+# 6. Serve production preview locally (http://localhost:4173)
 npm run preview
 ```
 
@@ -171,6 +175,9 @@ npm run preview
 ```bash
 # Install Chromium browser binaries once
 npx playwright install chromium
+
+# Run E2E suite (or via npm script)
+npm run test:e2e
 
 # Run full E2E verification against built production preview
 PW_PREVIEW=1 npx playwright test --reporter=list
@@ -184,30 +191,32 @@ $env:PW_PREVIEW='1'; npx playwright test --reporter=list
 ### GitHub → Vercel Deployment Workflow
 
 Pushing verified commits to **`main`** triggers Vercel production deployment automatically:
-1. Build command executes `npm run build` (`tsc` strict type-check → multi-entry `vite build` → `scripts/build/prerender-seo.mjs` semantic snapshot injection into `dist/index.html`).
-2. `vercel.json` enforces strict CSP headers, `X-Robots-Tag: noindex, nofollow, noimageindex` on `/certificates/*`, immutable asset caching, canonical `https://www.ayusharya.online` routing, and standalone clean rewrites for `/projects/territory-runner` and `/projects/3d-ulpin`.
+1. Build command executes `npm run build` (`tsc` strict type-check → multi-entry `vite build` → `scripts/build/prerender-seo.mjs` semantic snapshot injection + SEO/JSON-LD/privacy validation across `/`, `/about`, `/projects/territory-runner`, and `/projects/3d-ulpin`).
+2. `vercel.json` enforces strict CSP headers, `Permissions-Policy: camera=(), microphone=(self), geolocation=()`, `X-Robots-Tag: noindex, nofollow, noimageindex` on `/certificates/*`, `X-Robots-Tag: noindex, nofollow` on `/404(.html)?`, immutable asset caching, canonical `https://www.ayusharya.online` routing, and standalone clean rewrites for `/about`, `/projects/territory-runner`, and `/projects/3d-ulpin`.
 
 ---
 
 ## Project Structure
 
 ```text
-├── index.html                  # Primary portfolio shell, semantic sections & JSON-LD metadata
+├── index.html                  # Primary portfolio shell, semantic sections & @graph JSON-LD metadata
+├── about/                      # Lightweight, WebGL-free, accessible About Me page
+│   └── index.html
 ├── projects/                   # Standalone SEO case studies & interactive Canvas sandboxes
 │   ├── territory-runner/
 │   └── 3d-ulpin/
 ├── vite.config.ts              # Multi-entry build configuration & isolated manualChunks
-├── vercel.json                 # CSP, security headers, certificate noindex & static rewrites
+├── vercel.json                 # CSP, Permissions-Policy, certificate/404 noindex & clean rewrites
 ├── public/
 │   ├── assets/                 # Case-study screenshots, Cycles baked AO & sculpture maps (.webp)
-│   ├── certificates/           # Lazy click-to-load archival certificates (.webp)
+│   ├── certificates/           # Lazy click-to-load archival certificates (.webp, noindex)
 │   ├── cursors/                # Crisp 32×32 45° Minecraft torch pointer PNG frames
 │   ├── models/                 # Optimized Blender GLBs (desk, park, runner, building, robot, terminal, trophies)
-│   └── favicon.svg / og-image.png / robots.txt / sitemap.xml
+│   └── favicon.svg / og-image.png / og-territory-runner.jpg / og-3d-ulpin.jpg / robots.txt / sitemap.xml / 404.html
 ├── scripts/                    # Organized script pipelines
 │   ├── blender/                # 3D scene generators, cursors & Cycles OptiX AO baking scripts
 │   ├── ml/                     # Synthetic trajectory trainer (`train_anticheat.py`)
-│   └── build/                  # Post-build SEO HTML prerenderer (`prerender-seo.mjs`)
+│   └── build/                  # Post-build SEO HTML prerenderer & validator (`prerender-seo.mjs`)
 ├── src/
 │   ├── audio/                  # StudioAudio (opt-in stereo SFX, Rhodes synth, Morse tones & rain) + MicReactive FFT listener
 │   ├── core/                   # IntroController, WorkExhibitionController, NavigationController, Director, DiscoveryTracker
@@ -222,11 +231,11 @@ Pushing verified commits to **`main`** triggers Vercel production deployment aut
 │   │                           # ObsidianSpatialField, CatVibeCanvas, CatThumbsUpToast, CursorParticles, RobotWarningOverlay, VoxelContactBg
 │   └── webgl/                  # SharedRenderer, ViewportRegistry, SceneManager, CameraFraming, BuildersDeskScene,
 │                               # TerritoryRunnerScene, UlpinArchitecturalModel, CompanionRobot, AchievementVaultScene, FinalTransmissionScene
-└── tests/                      # 15 Playwright E2E specification suites
+└── tests/                      # 16 Playwright E2E specification suites (incl. seo.spec.ts)
 ```
 
 ---
 
 <p align="center">
-  Engineered by <strong>Ayush Arya</strong> · <a href="https://www.ayusharya.online">www.ayusharya.online</a> · <a href="https://github.com/Ayush-00-hui">GitHub</a> · <a href="https://linkedin.com/in/ayush-arya-0b7b89331">LinkedIn</a> · <a href="mailto:ayusharya.25a@gmail.com">Email</a>
+  Engineered by <strong>Ayush Arya</strong> · <a href="https://www.ayusharya.online">www.ayusharya.online</a> · <a href="https://github.com/Ayush-00-hui">GitHub</a> · <a href="https://www.linkedin.com/in/ayush-arya-0b7b89331">LinkedIn</a> · <a href="mailto:ayusharya.25a@gmail.com">Email</a>
 </p>
