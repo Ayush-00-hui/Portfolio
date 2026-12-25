@@ -1,5 +1,12 @@
+import * as path from 'node:path';
 import { test, expect } from '@playwright/test';
-import { saveReviewScreenshot, scrollToSection, skipIntroIfVisible } from './helpers';
+import {
+  ensureDirs,
+  saveReviewScreenshot,
+  SCREENSHOTS_V2_DIR,
+  scrollToSection,
+  skipIntroIfVisible,
+} from './helpers';
 
 const MOCK_YT_SHUFFLE_SCRIPT = `
   window.__ytCalls = [];
@@ -262,8 +269,9 @@ test.describe('After Hours Compact Listening Lounge, Auto-Shuffle & Interactive 
 
     // Allow entrance transition to settle and capture visual check
     await page.waitForTimeout(700);
+    ensureDirs();
     await page.locator('#after-hours .lounge-wrap').screenshot({
-      path: 'C:/Users/AYUSH/.gemini/antigravity/brain/d65f2f86-557a-4f8a-a9e5-22686bc855fa/scratch/doge-party-active.png',
+      path: path.join(SCREENSHOTS_V2_DIR, 'doge-party-active.png'),
     });
 
     // Repeated clicks while active do not interrupt music or stack triggers

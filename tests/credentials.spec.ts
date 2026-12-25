@@ -2,13 +2,15 @@ import { test, expect } from '@playwright/test';
 import * as path from 'node:path';
 import {
   attachErrorCollectors,
+  ensureDirs,
+  SCREENSHOTS_V2_DIR,
   skipIntroIfVisible,
   scrollToSection,
   assertNoHorizontalOverflow,
 } from './helpers';
 
-const SCRATCH_DIR =
-  'C:\\Users\\AYUSH\\.gemini\\antigravity\\brain\\d65f2f86-557a-4f8a-a9e5-22686bc855fa\\scratch';
+ensureDirs();
+const SCRATCH_DIR = SCREENSHOTS_V2_DIR;
 
 const EXPECTED_CREDS = [
   {

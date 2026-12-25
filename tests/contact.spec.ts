@@ -4,12 +4,14 @@ import * as path from 'node:path';
 import {
   attachErrorCollectors,
   assertNoHorizontalOverflow,
+  ensureDirs,
+  SCREENSHOTS_V2_DIR,
   scrollToSection,
   skipIntroIfVisible,
 } from './helpers';
 
-const SCRATCH_DIR =
-  'C:\\Users\\AYUSH\\.gemini\\antigravity\\brain\\d65f2f86-557a-4f8a-a9e5-22686bc855fa\\scratch';
+ensureDirs();
+const SCRATCH_DIR = SCREENSHOTS_V2_DIR;
 
 test.describe('THE FINAL TRANSMISSION — Contact Exhibition & Station', () => {
   test('renders full-width editorial composition, modes, vCard, draft composer, torch backdrop, Copy Email & utilities', async ({
